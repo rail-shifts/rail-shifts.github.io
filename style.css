@@ -1011,6 +1011,15 @@ body.month-picker-open #shiftsContainer {
     opacity: 0.85;
     pointer-events: none;
 }
+.btn-popover-export .export-spinner-icon {
+    display: none;
+}
+.btn-popover-export.is-loading .export-default-icon {
+    display: none !important;
+}
+.btn-popover-export.is-loading .export-spinner-icon {
+    display: inline-block !important;
+}
 
 /* Integrated Selection Nav Bar Elements */
 .selection-nav-right {
@@ -3302,7 +3311,6 @@ select.form-control option {
         font-family: 'Assistant', sans-serif;
         font-size: 11px !important;
         page-break-inside: auto !important;
-        border: 1.5px solid #132247 !important;
     }
     .print-table th, .print-table td {
         border: 1px solid #cbd5e1 !important;

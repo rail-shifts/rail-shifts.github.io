@@ -21,7 +21,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- External CSS Style Sheet -->
-    <link rel="stylesheet" href="style.css?v=17.2">
+    <link rel="stylesheet" href="style.css?v=17.3">
 </head>
 <body>
 
@@ -203,10 +203,13 @@
                         </div>
                     </div>
                     <button class="btn-popover-export" id="modalExportBtn">
-                        <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24">
+                        <svg class="svg-icon export-default-icon" width="16" height="16" viewBox="0 0 24 24">
                             <path d="M16 5l-4-4-4 4h3v8h2V5h3zm4 4v11c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2V9c0-1.1.9-2 2-2h3v2H6v11h12V9h-3V7h3c1.1 0 2 .9 2 2z"/>
                         </svg>
-                        <span>הפק דוח חודשי</span>
+                        <svg class="svg-icon rotating export-spinner-icon" width="16" height="16" viewBox="0 0 24 24">
+                            <path fill="currentColor" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
+                        </svg>
+                        <span class="export-btn-text">הפק דוח חודשי</span>
                     </button>
                 </div>
             </div>
@@ -687,7 +690,7 @@
 </div>
 
 <!-- External JavaScript File -->
-<script type="module" src="script.js?v=12.5"></script>
+<script type="module" src="script.js?v=12.6"></script>
 
 <!-- Test Environment Tools (Loaded strictly in Test environment, never in production) -->
 <script>

@@ -2539,24 +2539,54 @@ window.buildMonthPrintReport = function(mk) {
 window.printMonthReport = function(mk) {
     const btn = document.getElementById('modalExportBtn');
     if (btn) {
-        btn.classList.add('active-touch');
-        setTimeout(() => btn.classList.remove('active-touch'), 600);
+        btn.classList.add('is-loading');
     }
+
+    const restoreBtn = () => {
+        if (btn) btn.classList.remove('is-loading');
+        window.removeEventListener('afterprint', restoreBtn);
+    };
 
     window.buildMonthPrintReport(mk);
 
     const mShifts = (window.shifts || []).filter(s => s.date && s.date.startsWith(mk));
     if (mShifts.length === 0) {
+        restoreBtn();
         if (typeof showStatusBubbleToast === 'function') {
             showStatusBubbleToast('אין משמרות להפקה בחודש זה');
         }
         return;
     }
 
+    window.addEventListener('afterprint', restoreBtn, { once: true });
+    setTimeout(restoreBtn, 4000);
+
+    const isIOSStandalone = (window.navigator.standalone === true) || (window.matchMedia('(display-mode: standalone)').matches && /iPad|iPhone|iPod/.test(navigator.userAgent));
+
+    if (isIOSStandalone) {
+        try {
+            const payload = encodeURIComponent(JSON.stringify({ month: mk, shifts: mShifts }));
+            const printUrl = window.location.origin + window.location.pathname + '?printMonth=' + encodeURIComponent(mk) + '#' + payload;
+            
+            const a = document.createElement('a');
+            a.href = printUrl;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(restoreBtn, 1000);
+            return;
+        } catch (e) {
+            console.warn('[Print] Failed to open in Safari:', e);
+        }
+    }
+
     try {
         window.print();
     } catch (e) {
         console.warn('print error:', e);
+        restoreBtn();
     }
 };
 
@@ -4067,6 +4097,48 @@ function triggerPostLaunchCompositorFlush() {
         updateActiveShiftUI();
     }
 }
+function checkAutoPrintFromURL() {
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const mk = urlParams.get('printMonth');
+        if (!mk) return;
+
+        let passedShifts = null;
+        if (window.location.hash && window.location.hash.length > 1) {
+            try {
+                const dataStr = decodeURIComponent(window.location.hash.substring(1));
+                const parsed = JSON.parse(dataStr);
+                if (parsed && Array.isArray(parsed.shifts)) {
+                    passedShifts = parsed.shifts;
+                }
+            } catch (e) {
+                console.warn('[Print] Could not parse hash payload:', e);
+            }
+        }
+
+        if (passedShifts && passedShifts.length > 0) {
+            window.shifts = passedShifts;
+        }
+
+        window.buildMonthPrintReport(mk);
+
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        setTimeout(() => {
+            try {
+                window.print();
+            } catch (e) {
+                console.warn('[Print] Auto print error:', e);
+            }
+        }, 350);
+    } catch (e) {
+        console.warn('[Print] checkAutoPrintFromURL error:', e);
+    }
+}
+
 setTimeout(triggerPostLaunchCompositorFlush, 350);
 setTimeout(triggerPostLaunchCompositorFlush, 750);
+setTimeout(checkAutoPrintFromURL, 400);
 
