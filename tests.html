@@ -528,47 +528,132 @@ function formatMonthName(mk) {
     return months[parseInt(m, 10) - 1] + ' ' + y;
 }
 
-function buildMonthPrintReportContent(shifts, mk) {
+function buildMonthReportData(shifts, mk) {
     const mShifts = (shifts || [])
         .filter(s => s.date && s.date.startsWith(mk))
         .slice()
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
-    if (mShifts.length === 0) {
-        return '';
-    }
+    if (mShifts.length === 0) return null;
 
     let totWorkMins = 0;
     let totPremMins = 0;
     let totNaltMins = 0;
-    let tableRows = '';
 
-    mShifts.forEach(s => {
-         let wMins = 0;
-         if (s.startTime && s.endTime) {
-             wMins = calculateDurationMinutes(s.startTime, s.endTime);
-             totWorkMins += wMins;
-         }
-         let pMins = 0;
-         if (s.premStartTime && s.premEndTime) {
-             pMins = calculateDurationMinutes(s.premStartTime, s.premEndTime);
-             totPremMins += pMins;
-         }
-         const naltMins = (Number(s.naltStartMinutes)||0) + (Number(s.naltEndMinutes)||0);
-         totNaltMins += naltMins;
+    const rows = mShifts.map(s => {
+        const wMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
+        const pMins = (s.premStartTime && s.premEndTime) ? calculateDurationMinutes(s.premStartTime, s.premEndTime) : 0;
+        const naltMins = (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+        totWorkMins += wMins;
+        totPremMins += pMins;
+        totNaltMins += naltMins;
 
-         const dateParts = (s.date || '').split('-');
-         const dFmt = dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : (s.date || '-');
-         
-         tableRows += '<tr><td>' + dFmt + '</td><td>' + (s.siddur || '-') + '</td></tr>';
+        const dateParts = (s.date || '').split('-');
+        return {
+            date: dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : (s.date || '-'),
+            siddur: s.siddur || '-',
+            hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
+            work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
+            prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
+            nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
+        };
     });
 
     return {
-        shiftsCount: mShifts.length,
-        totalWorkMinutes: totWorkMins,
         monthName: formatMonthName(mk),
-        hasTable: tableRows.length > 0
+        rows: rows,
+        totalMinutes: { work: totWorkMins, prem: totPremMins, nalt: totNaltMins },
+        totals: {
+            work: formatMinutesToHM(totWorkMins),
+            prem: formatMinutesToHM(totPremMins),
+            nalt: formatMinutesToHM(totNaltMins)
+        }
     };
+}
+
+function escapeReportHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function paginateReportRows(rowCount, perPage) {
+    const pages = [];
+    const size = Math.max(1, perPage | 0);
+    for (let start = 0; start < rowCount; start += size) {
+        pages.push({ start: start, end: Math.min(rowCount, start + size) });
+    }
+    return pages;
+}
+
+function buildPdfFromJpegs(images, pageW, pageH) {
+    const chunks = [];
+    const offsets = [];
+    let offset = 0;
+
+    const pushBytes = b => { chunks.push(b); offset += b.length; };
+    const pushStr = s => {
+        const b = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+        pushBytes(b);
+    };
+    const beginObj = id => { offsets[id] = offset; pushStr(id + ' 0 obj\n'); };
+
+    const W = pageW.toFixed(2);
+    const H = pageH.toFixed(2);
+    const totalObjs = 2 + images.length * 3;
+
+    pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    beginObj(1);
+    pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    beginObj(2);
+    pushStr('<< /Type /Pages /Kids [' + images.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + images.length + ' >>\nendobj\n');
+
+    images.forEach((img, i) => {
+        const pageId = 3 + i * 3;
+        const imgId = pageId + 1;
+        const contentId = pageId + 2;
+        const content = 'q\n' + W + ' 0 0 ' + H + ' 0 0 cm\n/Im0 Do\nQ\n';
+
+        beginObj(pageId);
+        pushStr('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + imgId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>\nendobj\n');
+
+        beginObj(imgId);
+        pushStr('<< /Type /XObject /Subtype /Image /Width ' + img.width + ' /Height ' + img.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.bytes.length + ' >>\nstream\n');
+        pushBytes(img.bytes);
+        pushStr('\nendstream\nendobj\n');
+
+        beginObj(contentId);
+        pushStr('<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream\nendobj\n');
+    });
+
+    const xrefOffset = offset;
+    let xref = 'xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f\r\n';
+    for (let id = 1; id <= totalObjs; id++) {
+        xref += String(offsets[id]).padStart(10, '0') + ' 00000 n\r\n';
+    }
+    pushStr(xref + 'trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n');
+
+    const out = new Uint8Array(offset);
+    let pos = 0;
+    chunks.forEach(c => { out.set(c, pos); pos += c.length; });
+    return out;
+}
+
+// Test helper: verifies every xref entry points exactly at "N 0 obj"
+function pdfXrefIsValid(pdfStr) {
+    const m = pdfStr.match(/startxref\n(\d+)\n%%EOF\n$/);
+    if (!m) return false;
+    const xrefPos = Number(m[1]);
+    if (pdfStr.substr(xrefPos, 4) !== 'xref') return false;
+    const header = pdfStr.substr(xrefPos).match(/^xref\n0 (\d+)\n/);
+    if (!header) return false;
+    const count = Number(header[1]);
+    const entriesStart = xrefPos + header[0].length;
+    for (let id = 1; id < count; id++) {
+        const entry = pdfStr.substr(entriesStart + id * 20, 20);
+        const objPos = Number(entry.substr(0, 10));
+        if (pdfStr.substr(objPos, (id + ' 0 obj').length) !== id + ' 0 obj') return false;
+    }
+    return true;
 }
 
 function checkIsShiftActive(shift, currentTimeMs) {
@@ -938,22 +1023,59 @@ function runAllTests() {
             ]
         },
         {
-            title: '10. הפקת דוח סיכום חודשי (buildMonthPrintReportContent)',
+            title: '10. הפקת דוח סיכום חודשי (buildMonthReportData)',
             tests: (() => {
                 const sampleShifts = [
-                    { id: '1', date: '2026-10-01', startTime: '06:00', endTime: '14:00', siddur: '101' },
-                    { id: '2', date: '2026-10-15', startTime: '14:00', endTime: '22:00', siddur: '102' },
-                    { id: '3', date: '2026-11-01', startTime: '08:00', endTime: '16:00', siddur: '103' }
+                    { id: '2', date: '2026-10-15', startTime: '14:00', endTime: '22:00', siddur: '102', premStartTime: '15:00', premEndTime: '17:30', naltStartMinutes: 20, naltEndMinutes: 25 },
+                    { id: '1', date: '2026-10-01', startTime: '22:00', endTime: '06:00', siddur: '101' },
+                    { id: '3', date: '2026-11-01', startTime: '08:00', endTime: '16:00', siddur: '103' },
+                    { id: '4', date: '2026-12-03', startTime: '07:00' }
                 ];
-                const resOct = buildMonthPrintReportContent(sampleShifts, '2026-10');
-                const resNov = buildMonthPrintReportContent(sampleShifts, '2026-11');
-                const resEmpty = buildMonthPrintReportContent(sampleShifts, '2026-12');
+                const resOct = buildMonthReportData(sampleShifts, '2026-10');
+                const resOpen = buildMonthReportData(sampleShifts, '2026-12');
+                const resEmpty = buildMonthReportData(sampleShifts, '2027-01');
 
                 return [
-                    { desc: 'דוח אוקטובר מסנן נכון רק את משמרות אוקטובר (2 משמרות)', actual: resOct.shiftsCount, expected: 2 },
-                    { desc: 'דוח אוקטובר מחשב סה"כ שעות עבודה (960 דקות = 16 שעות)', actual: resOct.totalWorkMinutes, expected: 960 },
-                    { desc: 'דוח חודש ללא משמרות מחזיר ריק', actual: resEmpty, expected: '' },
-                    { desc: 'שם החודש מומר נכון לעברית (אוקטובר 2026)', actual: resOct.monthName, expected: 'אוקטובר 2026' }
+                    { desc: 'דוח אוקטובר מסנן נכון רק את משמרות אוקטובר (2 משמרות)', actual: resOct.rows.length, expected: 2 },
+                    { desc: 'שורות הדוח ממוינות לפי תאריך עולה', actual: resOct.rows.map(r => r.date).join(','), expected: '01/10/2026,15/10/2026' },
+                    { desc: 'משמרת לילה חוצת חצות נספרת 8 שעות', actual: resOct.rows[0].work, expected: '08:00' },
+                    { desc: 'סה"כ שעות עבודה באוקטובר (960 דקות)', actual: resOct.totalMinutes.work, expected: 960 },
+                    { desc: 'סה"כ עבודה מוצג בפורמט שעות (16 שעות)', actual: resOct.totals.work, expected: '16 שעות' },
+                    { desc: 'שעות פרמיה מחושבות (150 דקות = 2:30)', actual: resOct.totals.prem, expected: '2:30' },
+                    { desc: 'נל"ת מסוכם מתחילה וסיום (45 דקות)', actual: resOct.rows[1].nalt, expected: '00:45' },
+                    { desc: 'שדה ללא ערך מוצג כמקף', actual: resOct.rows[0].prem, expected: '-' },
+                    { desc: 'משמרת פתוחה מציגה מקף בשעת סיום', actual: resOpen.rows[0].hours, expected: '07:00 - -' },
+                    { desc: 'משמרת ללא סידור מוצגת כמקף', actual: resOpen.rows[0].siddur, expected: '-' },
+                    { desc: 'דוח חודש ללא משמרות מחזיר null', actual: resEmpty, expected: null },
+                    { desc: 'שם החודש מומר נכון לעברית (אוקטובר 2026)', actual: resOct.monthName, expected: 'אוקטובר 2026' },
+                    { desc: 'תווי HTML בסידור עוברים escape', actual: escapeReportHtml('<b>"4717"</b> & co'), expected: '&lt;b&gt;&quot;4717&quot;&lt;/b&gt; &amp; co' }
+                ];
+            })()
+        },
+        {
+            title: '11. דוח PDF לאייפון (paginateReportRows / buildPdfFromJpegs)',
+            tests: (() => {
+                const fakeJpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xD9]);
+                const toStr = bytes => Array.from(bytes, b => String.fromCharCode(b)).join('');
+                const pdf1 = toStr(buildPdfFromJpegs([{ bytes: fakeJpeg, width: 10, height: 14 }], 595.28, 841.89));
+                const pdf2 = toStr(buildPdfFromJpegs([
+                    { bytes: fakeJpeg, width: 10, height: 14 },
+                    { bytes: fakeJpeg, width: 10, height: 14 }
+                ], 595.28, 841.89));
+
+                return [
+                    { desc: '31 שורות עם 35 לעמוד = עמוד אחד', actual: paginateReportRows(31, 35).length, expected: 1 },
+                    { desc: '40 שורות עם 35 לעמוד = שני עמודים, השני מתחיל בשורה 35', actual: JSON.stringify(paginateReportRows(40, 35)), expected: JSON.stringify([{ start: 0, end: 35 }, { start: 35, end: 40 }]) },
+                    { desc: 'בדיוק 35 שורות לא יוצרות עמוד ריק נוסף', actual: paginateReportRows(35, 35).length, expected: 1 },
+                    { desc: '0 שורות = אין עמודים', actual: paginateReportRows(0, 35).length, expected: 0 },
+                    { desc: 'קובץ PDF מתחיל בכותרת %PDF-1.4', actual: pdf1.startsWith('%PDF-1.4\n'), expected: true },
+                    { desc: 'קובץ PDF מסתיים ב-%%EOF', actual: pdf1.endsWith('%%EOF\n'), expected: true },
+                    { desc: 'PDF של עמוד אחד מכיל /Count 1', actual: pdf1.includes('/Count 1 '), expected: true },
+                    { desc: 'PDF של שני עמודים מכיל /Count 2', actual: pdf2.includes('/Count 2 '), expected: true },
+                    { desc: 'גודל העמוד A4 (595.28 x 841.89)', actual: pdf1.includes('/MediaBox [0 0 595.28 841.89]'), expected: true },
+                    { desc: 'אורך זרם התמונה תואם לגודל ה-JPEG', actual: pdf1.includes('/Filter /DCTDecode /Length 4 '), expected: true },
+                    { desc: 'טבלת xref תקינה (עמוד אחד)', actual: pdfXrefIsValid(pdf1), expected: true },
+                    { desc: 'טבלת xref תקינה (שני עמודים)', actual: pdfXrefIsValid(pdf2), expected: true }
                 ];
             })()
         }

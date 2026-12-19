@@ -1007,20 +1007,6 @@ body.month-picker-open #shiftsContainer {
     transform: scale(0.97);
 }
 
-.btn-popover-export.is-loading {
-    opacity: 0.85;
-    pointer-events: none;
-}
-.btn-popover-export .export-spinner-icon {
-    display: none;
-}
-.btn-popover-export.is-loading .export-default-icon {
-    display: none !important;
-}
-.btn-popover-export.is-loading .export-spinner-icon {
-    display: inline-block !important;
-}
-
 /* Integrated Selection Nav Bar Elements */
 .selection-nav-right {
     display: flex;
@@ -2096,53 +2082,6 @@ body.month-picker-open .month-title-wrapper {
 .stat-work .stat-label-modal { color: var(--accent-cyan); }
 .stat-prem .stat-label-modal { color: var(--accent-purple); }
 .stat-nalt .stat-label-modal { color: var(--accent-taxi); }
-
-.btn-export-full {
-    width: 100%;
-    background: var(--accent-blue);
-    border: none;
-    color: #ffffff;
-    padding: 13px 20px;
-    border-radius: 14px;
-    font-size: 0.98rem;
-    font-weight: 700;
-    font-family: inherit;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    box-shadow: 0 4px 14px rgba(0, 136, 255, 0.35);
-    transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    -webkit-user-select: none;
-    user-select: none;
-}
-
-.btn-export-full:hover {
-    background: #1a94ff;
-    box-shadow: 0 6px 18px rgba(0, 136, 255, 0.45);
-}
-
-.btn-export-full:active,
-.btn-export-full.active-touch {
-    transform: scale(0.97);
-}
-
-.btn-export-full.is-loading {
-    opacity: 0.85;
-    pointer-events: none;
-}
-
-@keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-
-.rotating {
-    animation: spin 1s linear infinite;
-}
 
 .shifts-list {
     display: flex;

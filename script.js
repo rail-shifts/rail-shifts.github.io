@@ -1208,13 +1208,10 @@ window.openMonthlySummaryModal = function(mk) {
 
     const exportBtn = document.getElementById('modalExportBtn');
     if (exportBtn) {
-        exportBtn.setAttribute('data-month', mk);
         exportBtn.onclick = function() {
             window.printMonthReport(mk);
         };
     }
-
-    window.buildMonthPrintReport(mk);
 
     if (popover) popover.classList.add('open');
     if (backdrop) backdrop.classList.add('open');
@@ -1522,14 +1519,6 @@ function setupGlobalInteractions() {
             if (tooltip) tooltip.classList.remove('show');
         });
     });
-
-    const exportBtn = document.getElementById('modalExportBtn');
-    if (exportBtn && !exportBtn.dataset.touchInit) {
-        exportBtn.dataset.touchInit = 'true';
-        exportBtn.addEventListener('touchstart', () => exportBtn.classList.add('active-touch'), {passive: true});
-        exportBtn.addEventListener('touchend', () => exportBtn.classList.remove('active-touch'));
-        exportBtn.addEventListener('touchcancel', () => exportBtn.classList.remove('active-touch'));
-    }
 
     document.querySelectorAll('.btn-month-nav').forEach(btn => {
         if (btn.dataset.navTouchInit) return;
@@ -2459,134 +2448,356 @@ window.toggleMonthAccordion = function(mk) {
     renderShifts();
 };
 
-window.buildMonthPrintReport = function(mk) {
-    const printDiv = document.getElementById('printArea');
-    if (!printDiv) return;
+// ===== Monthly report (print on desktop, PDF + share sheet on iPhone/iPad) =====
+const REPORT_TITLE_PREFIX = 'רכבת ישראל - סיכום משמרות לחודש ';
+const REPORT_COLUMNS = ['תאריך', 'סידור/רכבת', 'שעות משמרת', 'משך עבודה', 'שעות פרמיה', 'זמן נל"ת'];
+const REPORT_PAGE_W = 595.28; // A4 width in PDF points
+const REPORT_PAGE_H = 841.89; // A4 height in PDF points
 
-    const mShifts = (window.shifts || [])
+function buildMonthReportData(shifts, mk) {
+    const mShifts = (shifts || [])
         .filter(s => s.date && s.date.startsWith(mk))
         .slice()
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
-    if (mShifts.length === 0) {
-        printDiv.innerHTML = '';
-        return;
-    }
+    if (mShifts.length === 0) return null;
 
     let totWorkMins = 0;
     let totPremMins = 0;
     let totNaltMins = 0;
-    let tableRows = '';
 
-    mShifts.forEach(s => {
-         let wMins = 0;
-         if (s.startTime && s.endTime) {
-             wMins = window.calculateDurationMinutes(s.startTime, s.endTime);
-             totWorkMins += wMins;
-         }
-         let pMins = 0;
-         if (s.premStartTime && s.premEndTime) {
-             pMins = window.calculateDurationMinutes(s.premStartTime, s.premEndTime);
-             totPremMins += pMins;
-         }
-         const naltMins = (Number(s.naltStartMinutes)||0) + (Number(s.naltEndMinutes)||0);
-         totNaltMins += naltMins;
+    const rows = mShifts.map(s => {
+        const wMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
+        const pMins = (s.premStartTime && s.premEndTime) ? calculateDurationMinutes(s.premStartTime, s.premEndTime) : 0;
+        const naltMins = (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+        totWorkMins += wMins;
+        totPremMins += pMins;
+        totNaltMins += naltMins;
 
-         const dateParts = (s.date || '').split('-');
-         const dFmt = dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : (s.date || '-');
-         
-         tableRows += '\
-            <tr>\
-                <td>' + dFmt + '</td>\
-                <td>' + (s.siddur || '-') + '</td>\
-                <td dir="ltr">' + (s.startTime || '-') + ' - ' + (s.endTime || '-') + '</td>\
-                <td>' + (wMins > 0 ? formatMinutesToDisplay(wMins) : '-') + '</td>\
-                <td>' + (pMins > 0 ? formatMinutesToDisplay(pMins) : '-') + '</td>\
-                <td>' + (naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-') + '</td>\
-            </tr>\
-         ';
+        const dateParts = (s.date || '').split('-');
+        return {
+            date: dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : (s.date || '-'),
+            siddur: s.siddur || '-',
+            hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
+            work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
+            prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
+            nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
+        };
     });
 
-    const monthName = formatMonthName(mk);
-    printDiv.innerHTML = '\
-        <div class="print-header">רכבת ישראל - סיכום משמרות לחודש ' + monthName + '</div>\
-        <table class="print-table">\
-            <thead>\
-                <tr>\
-                    <th>תאריך</th>\
-                    <th>סידור/רכבת</th>\
-                    <th>שעות משמרת</th>\
-                    <th>משך עבודה</th>\
-                    <th>שעות פרמיה</th>\
-                    <th>זמן נל"ת</th>\
-                </tr>\
-            </thead>\
-            <tbody>\
-                ' + tableRows + '\
-            </tbody>\
-            <tfoot>\
-                <tr class="print-summary-row">\
-                    <td colspan="3" class="print-total-label">סה\"כ</td>\
-                    <td class="print-total-val">' + window.formatMinutesToHM(totWorkMins) + '</td>\
-                    <td class="print-total-val">' + window.formatMinutesToHM(totPremMins) + '</td>\
-                    <td class="print-total-val">' + window.formatMinutesToHM(totNaltMins) + '</td>\
-                </tr>\
-            </tfoot>\
-        </table>\
-    ';
-};
+    return {
+        monthName: formatMonthName(mk),
+        rows: rows,
+        totalMinutes: { work: totWorkMins, prem: totPremMins, nalt: totNaltMins },
+        totals: {
+            work: formatMinutesToHM(totWorkMins),
+            prem: formatMinutesToHM(totPremMins),
+            nalt: formatMinutesToHM(totNaltMins)
+        }
+    };
+}
 
-window.printMonthReport = function(mk) {
-    const btn = document.getElementById('modalExportBtn');
-    if (btn) {
-        btn.classList.add('is-loading');
+function escapeReportHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Fills #printArea (used by window.print on desktop) and returns the report data, or null if the month is empty.
+window.buildMonthPrintReport = function(mk) {
+    const printDiv = document.getElementById('printArea');
+    const data = buildMonthReportData(window.shifts, mk);
+    if (!printDiv) return data;
+    if (!data) {
+        printDiv.innerHTML = '';
+        return null;
     }
 
-    const restoreBtn = () => {
-        if (btn) btn.classList.remove('is-loading');
-        window.removeEventListener('afterprint', restoreBtn);
-    };
+    const e = escapeReportHtml;
+    const head = REPORT_COLUMNS.map(c => '<th>' + e(c) + '</th>').join('');
+    const body = data.rows.map(r =>
+        '<tr><td>' + e(r.date) + '</td><td>' + e(r.siddur) + '</td><td dir="ltr">' + e(r.hours) + '</td>' +
+        '<td>' + e(r.work) + '</td><td>' + e(r.prem) + '</td><td>' + e(r.nalt) + '</td></tr>'
+    ).join('');
 
-    window.buildMonthPrintReport(mk);
+    printDiv.innerHTML =
+        '<div class="print-header">' + e(REPORT_TITLE_PREFIX + data.monthName) + '</div>' +
+        '<table class="print-table">' +
+            '<thead><tr>' + head + '</tr></thead>' +
+            '<tbody>' + body + '</tbody>' +
+            '<tfoot><tr class="print-summary-row">' +
+                '<td colspan="3" class="print-total-label">סה"כ</td>' +
+                '<td class="print-total-val">' + e(data.totals.work) + '</td>' +
+                '<td class="print-total-val">' + e(data.totals.prem) + '</td>' +
+                '<td class="print-total-val">' + e(data.totals.nalt) + '</td>' +
+            '</tr></tfoot>' +
+        '</table>';
+    return data;
+};
 
-    const mShifts = (window.shifts || []).filter(s => s.date && s.date.startsWith(mk));
-    if (mShifts.length === 0) {
-        restoreBtn();
-        if (typeof showStatusBubbleToast === 'function') {
-            showStatusBubbleToast('אין משמרות להפקה בחודש זה');
+// Splits rowCount rows into pages of up to perPage rows: [{start, end}] (end exclusive).
+function paginateReportRows(rowCount, perPage) {
+    const pages = [];
+    const size = Math.max(1, perPage | 0);
+    for (let start = 0; start < rowCount; start += size) {
+        pages.push({ start: start, end: Math.min(rowCount, start + size) });
+    }
+    return pages;
+}
+
+// Draws the report onto A4 canvases (one per page), mirroring the print stylesheet.
+function renderMonthReportPages(data) {
+    const SCALE = 3; // canvas pixels per PDF point (~216 dpi)
+    const MARGIN_X = 28, MARGIN_TOP = 26, MARGIN_BOTTOM = 26;
+    const TITLE_H = 38, HEAD_H = 24, ROW_H = 20, FOOT_H = 24, PAGE_NUM_H = 16;
+    const HEB = '"Assistant", "Arial Hebrew", Arial, sans-serif';
+    const NUM = '"Inter", "Helvetica Neue", Arial, sans-serif';
+    const NAVY = '#132247', GRID = '#cbd5e1', HEAD_BG = '#f1f5f9', ZEBRA = '#f8fafc';
+
+    const contentW = REPORT_PAGE_W - MARGIN_X * 2;
+    const colW = [62, 0, 84, 66, 66, 66];
+    colW[1] = contentW - colW.reduce((a, b) => a + b, 0);
+    const xRight = MARGIN_X + contentW;
+    const xLeft = MARGIN_X;
+    // Column i spans [colEdges[i + 1], colEdges[i]] (columns run right-to-left).
+    const colEdges = [xRight];
+    colW.forEach((w, i) => colEdges.push(colEdges[i] - w));
+
+    const perPage = Math.floor((REPORT_PAGE_H - MARGIN_TOP - MARGIN_BOTTOM - TITLE_H - HEAD_H - FOOT_H - PAGE_NUM_H) / ROW_H);
+    const pages = paginateReportRows(data.rows.length, perPage);
+
+    function drawText(ctx, text, x, y, maxW, size, weight, family, align, dir, color) {
+        let s = size;
+        const setFont = () => { ctx.font = weight + ' ' + s + 'px ' + family; };
+        ctx.direction = dir;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = color;
+        setFont();
+        while (ctx.measureText(text).width > maxW && s > size * 0.75) {
+            s -= 0.5;
+            setFont();
         }
+        let t = String(text);
+        if (ctx.measureText(t).width > maxW) {
+            while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+            t += '…';
+        }
+        ctx.fillText(t, x, y);
+    }
+
+    function hLine(ctx, y, x1, x2, width, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+    }
+
+    function vLine(ctx, x, y1, y2, width, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x, y1);
+        ctx.lineTo(x, y2);
+        ctx.stroke();
+    }
+
+    return pages.map((page, pageIndex) => {
+        const isLast = pageIndex === pages.length - 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(REPORT_PAGE_W * SCALE);
+        canvas.height = Math.round(REPORT_PAGE_H * SCALE);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(SCALE, SCALE);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, REPORT_PAGE_W, REPORT_PAGE_H);
+
+        drawText(ctx, REPORT_TITLE_PREFIX + data.monthName, REPORT_PAGE_W / 2, MARGIN_TOP + 12, contentW, 16, 800, HEB, 'center', 'rtl', NAVY);
+
+        const headTop = MARGIN_TOP + TITLE_H;
+        const bodyTop = headTop + HEAD_H;
+        const rowCount = page.end - page.start;
+        const footTop = bodyTop + rowCount * ROW_H;
+        const tableBottom = footTop + (isLast ? FOOT_H : 0);
+
+        // Backgrounds
+        ctx.fillStyle = HEAD_BG;
+        ctx.fillRect(xLeft, headTop, contentW, HEAD_H);
+        for (let i = 0; i < rowCount; i++) {
+            if ((page.start + i) % 2 === 1) {
+                ctx.fillStyle = ZEBRA;
+                ctx.fillRect(xLeft, bodyTop + i * ROW_H, contentW, ROW_H);
+            }
+        }
+        if (isLast) {
+            ctx.fillStyle = HEAD_BG;
+            ctx.fillRect(xLeft, footTop, contentW, FOOT_H);
+        }
+
+        // Thin grid
+        for (let i = 1; i < rowCount; i++) hLine(ctx, bodyTop + i * ROW_H, xLeft, xRight, 0.75, GRID);
+        if (!isLast) hLine(ctx, footTop, xLeft, xRight, 0.75, GRID);
+        colEdges.forEach((x, i) => {
+            vLine(ctx, x, headTop, footTop, 0.75, GRID);
+            // Footer: first three columns are merged into the "total" label cell
+            if (isLast && (i === 0 || i >= 3)) vLine(ctx, x, footTop, tableBottom, 0.75, GRID);
+        });
+
+        // Navy accent lines (header top/bottom, footer top/bottom)
+        hLine(ctx, headTop, xLeft, xRight, 2, NAVY);
+        hLine(ctx, bodyTop, xLeft, xRight, 1.5, NAVY);
+        if (isLast) {
+            hLine(ctx, footTop, xLeft, xRight, 2, NAVY);
+            hLine(ctx, tableBottom, xLeft, xRight, 2, NAVY);
+        }
+
+        const PAD = 6;
+        const cellCenter = i => (colEdges[i] + colEdges[i + 1]) / 2;
+        const cellInner = i => colW[i] - PAD * 2;
+
+        // Header row
+        REPORT_COLUMNS.forEach((label, i) => {
+            const y = headTop + HEAD_H / 2;
+            if (i === 1) drawText(ctx, label, colEdges[i] - PAD, y, cellInner(i), 9, 800, HEB, 'right', 'rtl', NAVY);
+            else drawText(ctx, label, cellCenter(i), y, cellInner(i), 9, 800, HEB, 'center', 'rtl', NAVY);
+        });
+
+        // Body rows
+        for (let i = 0; i < rowCount; i++) {
+            const r = data.rows[page.start + i];
+            const y = bodyTop + i * ROW_H + ROW_H / 2;
+            drawText(ctx, r.date, cellCenter(0), y, cellInner(0), 8.5, 400, NUM, 'center', 'ltr', '#000000');
+            drawText(ctx, r.siddur, colEdges[1] - PAD, y, cellInner(1), 9, 600, HEB, 'right', 'rtl', '#000000');
+            drawText(ctx, r.hours, cellCenter(2), y, cellInner(2), 8.5, 400, NUM, 'center', 'ltr', '#000000');
+            drawText(ctx, r.work, cellCenter(3), y, cellInner(3), 8.5, 400, NUM, 'center', 'ltr', '#000000');
+            drawText(ctx, r.prem, cellCenter(4), y, cellInner(4), 8.5, 400, NUM, 'center', 'ltr', '#000000');
+            drawText(ctx, r.nalt, cellCenter(5), y, cellInner(5), 8.5, 400, NUM, 'center', 'ltr', '#000000');
+        }
+
+        // Totals row (last page only)
+        if (isLast) {
+            const y = footTop + FOOT_H / 2;
+            drawText(ctx, 'סה"כ', (colEdges[0] + colEdges[3]) / 2, y, colW[0] + colW[1] + colW[2], 10, 800, HEB, 'center', 'rtl', NAVY);
+            drawText(ctx, data.totals.work, cellCenter(3), y, cellInner(3), 9.5, 800, HEB, 'center', 'rtl', NAVY);
+            drawText(ctx, data.totals.prem, cellCenter(4), y, cellInner(4), 9.5, 800, HEB, 'center', 'rtl', NAVY);
+            drawText(ctx, data.totals.nalt, cellCenter(5), y, cellInner(5), 9.5, 800, HEB, 'center', 'rtl', NAVY);
+        }
+
+        if (pages.length > 1) {
+            drawText(ctx, 'עמוד ' + (pageIndex + 1) + ' מתוך ' + pages.length, REPORT_PAGE_W / 2, REPORT_PAGE_H - MARGIN_BOTTOM / 2 - 4, contentW, 8, 400, HEB, 'center', 'rtl', '#64748b');
+        }
+
+        return canvas;
+    });
+}
+
+// Builds a minimal PDF (one full-page JPEG image per page). images: [{ bytes: Uint8Array, width, height }]
+function buildPdfFromJpegs(images, pageW, pageH) {
+    const chunks = [];
+    const offsets = [];
+    let offset = 0;
+
+    const pushBytes = b => { chunks.push(b); offset += b.length; };
+    const pushStr = s => {
+        const b = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+        pushBytes(b);
+    };
+    const beginObj = id => { offsets[id] = offset; pushStr(id + ' 0 obj\n'); };
+
+    const W = pageW.toFixed(2);
+    const H = pageH.toFixed(2);
+    const totalObjs = 2 + images.length * 3;
+
+    pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    beginObj(1);
+    pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    beginObj(2);
+    pushStr('<< /Type /Pages /Kids [' + images.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + images.length + ' >>\nendobj\n');
+
+    images.forEach((img, i) => {
+        const pageId = 3 + i * 3;
+        const imgId = pageId + 1;
+        const contentId = pageId + 2;
+        const content = 'q\n' + W + ' 0 0 ' + H + ' 0 0 cm\n/Im0 Do\nQ\n';
+
+        beginObj(pageId);
+        pushStr('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + imgId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>\nendobj\n');
+
+        beginObj(imgId);
+        pushStr('<< /Type /XObject /Subtype /Image /Width ' + img.width + ' /Height ' + img.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.bytes.length + ' >>\nstream\n');
+        pushBytes(img.bytes);
+        pushStr('\nendstream\nendobj\n');
+
+        beginObj(contentId);
+        pushStr('<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream\nendobj\n');
+    });
+
+    const xrefOffset = offset;
+    let xref = 'xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f\r\n';
+    for (let id = 1; id <= totalObjs; id++) {
+        xref += String(offsets[id]).padStart(10, '0') + ' 00000 n\r\n';
+    }
+    pushStr(xref + 'trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n');
+
+    const out = new Uint8Array(offset);
+    let pos = 0;
+    chunks.forEach(c => { out.set(c, pos); pos += c.length; });
+    return out;
+}
+
+function dataUrlToBytes(dataUrl) {
+    const bin = atob(dataUrl.split(',')[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+}
+
+function createMonthReportPdfFile(data) {
+    const images = renderMonthReportPages(data).map(c => ({
+        bytes: dataUrlToBytes(c.toDataURL('image/jpeg', 0.92)),
+        width: c.width,
+        height: c.height
+    }));
+    const pdfBytes = buildPdfFromJpegs(images, REPORT_PAGE_W, REPORT_PAGE_H);
+    return new File([pdfBytes], 'דוח משמרות ' + data.monthName + '.pdf', { type: 'application/pdf' });
+}
+
+function isIOSDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+window.printMonthReport = function(mk) {
+    const data = window.buildMonthPrintReport(mk);
+    if (!data) {
+        showStatusBubbleToast('אין משמרות להפקה בחודש זה');
         return;
     }
 
-    window.addEventListener('afterprint', restoreBtn, { once: true });
-    setTimeout(restoreBtn, 4000);
-
-    const isIOSStandalone = (window.navigator.standalone === true) || (window.matchMedia('(display-mode: standalone)').matches && /iPad|iPhone|iPod/.test(navigator.userAgent));
-
-    if (isIOSStandalone) {
+    // iOS blocks window.print() in home-screen apps and is very slow in Safari,
+    // so on iPhone/iPad we build a real PDF and hand it to the native share sheet.
+    // Everything up to navigator.share() is synchronous to keep the tap's user activation.
+    if (isIOSDevice()) {
+        let file = null;
         try {
-            const payload = encodeURIComponent(JSON.stringify({ month: mk, shifts: mShifts }));
-            const printUrl = window.location.origin + window.location.pathname + '?printMonth=' + encodeURIComponent(mk) + '#' + payload;
-            
-            const a = document.createElement('a');
-            a.href = printUrl;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(restoreBtn, 1000);
-            return;
+            file = createMonthReportPdfFile(data);
         } catch (e) {
-            console.warn('[Print] Failed to open in Safari:', e);
+            console.warn('[Report] PDF build failed:', e);
+        }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'דוח משמרות - ' + data.monthName }).catch(err => {
+                if (err && err.name === 'AbortError') return;
+                console.warn('[Report] Share failed:', err);
+                showStatusBubbleToast('לא הצלחתי לפתוח את חלון השיתוף, נסה שוב');
+            });
+            return;
         }
     }
 
     try {
         window.print();
     } catch (e) {
-        console.warn('print error:', e);
-        restoreBtn();
+        console.warn('[Report] print error:', e);
     }
 };
 
@@ -4097,48 +4308,7 @@ function triggerPostLaunchCompositorFlush() {
         updateActiveShiftUI();
     }
 }
-function checkAutoPrintFromURL() {
-    try {
-        const urlParams = new URLSearchParams(window.location.search);
-        const mk = urlParams.get('printMonth');
-        if (!mk) return;
-
-        let passedShifts = null;
-        if (window.location.hash && window.location.hash.length > 1) {
-            try {
-                const dataStr = decodeURIComponent(window.location.hash.substring(1));
-                const parsed = JSON.parse(dataStr);
-                if (parsed && Array.isArray(parsed.shifts)) {
-                    passedShifts = parsed.shifts;
-                }
-            } catch (e) {
-                console.warn('[Print] Could not parse hash payload:', e);
-            }
-        }
-
-        if (passedShifts && passedShifts.length > 0) {
-            window.shifts = passedShifts;
-        }
-
-        window.buildMonthPrintReport(mk);
-
-        if (window.history && window.history.replaceState) {
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
-
-        setTimeout(() => {
-            try {
-                window.print();
-            } catch (e) {
-                console.warn('[Print] Auto print error:', e);
-            }
-        }, 350);
-    } catch (e) {
-        console.warn('[Print] checkAutoPrintFromURL error:', e);
-    }
-}
 
 setTimeout(triggerPostLaunchCompositorFlush, 350);
 setTimeout(triggerPostLaunchCompositorFlush, 750);
-setTimeout(checkAutoPrintFromURL, 400);
 
