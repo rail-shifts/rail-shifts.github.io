@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מדריך פקודות Git - יומן משמרות</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: #121826;
+            --card-border: #1f293d;
+            --accent-cyan: #00e5ff;
+            --accent-blue: #58a6ff;
+            --accent-green: #2ea043;
+            --accent-green-hover: #3fb950;
+            --text-main: #f0f6fc;
+            --text-muted: #8b949e;
+            --code-bg: #1a2234;
+            --code-color: #79c0ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Assistant', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 20px 16px 60px;
+            max-width: 900px;
+            margin: auto;
+            direction: rtl;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .page-header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .page-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--accent-cyan);
+            letter-spacing: -0.5px;
+        }
+
+        .page-subtitle {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Search Bar */
+        .search-wrap {
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 12px 42px 12px 16px;
+            color: var(--text-main);
+            font-size: 1rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 14px rgba(0, 229, 255, 0.2);
+        }
+
+        .search-icon {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+            width: 18px;
+            height: 18px;
+        }
+
+        /* Section Category */
+        .category-title {
+            color: var(--accent-blue);
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin: 28px 0 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .category-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 16px;
+            background: var(--accent-cyan);
+            border-radius: 2px;
+        }
+
+        /* Command Row */
+        .row {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            transition: transform 0.15s, border-color 0.15s, background 0.15s;
+        }
+
+        .row:hover {
+            border-color: rgba(0, 229, 255, 0.3);
+            background: #151d2f;
+        }
+
+        .desc {
+            color: #e6edf3;
+            font-size: 0.95rem;
+            font-weight: 600;
+            flex: 1;
+            line-height: 1.4;
+        }
+
+        .cmd-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            direction: ltr;
+            flex-shrink: 0;
+        }
+
+        code {
+            background-color: var(--code-bg);
+            color: var(--code-color);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', Consolas, monospace;
+            font-size: 0.9rem;
+            border: 1px solid rgba(88, 166, 255, 0.2);
+            white-space: nowrap;
+            user-select: all;
+        }
+
+        .btn-copy {
+            background: var(--accent-green);
+            color: #ffffff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-family: inherit;
+            transition: background 0.2s, transform 0.1s;
+            white-space: nowrap;
+            min-width: 65px;
+            text-align: center;
+        }
+
+        .btn-copy:hover {
+            background: var(--accent-green-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-copy:active {
+            transform: translateY(0);
+        }
+
+        .btn-copy.copied {
+            background: #1f6feb !important;
+        }
+
+        /* Quick Tools: Newline Helper */
+        .quick-tools-box {
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.08) 0%, rgba(18, 24, 38, 0.95) 100%);
+            border: 1px solid rgba(0, 229, 255, 0.25);
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .quick-tools-header {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .quick-tools-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .quick-tools-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .quick-tools-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-newline {
+            background: linear-gradient(135deg, #0096c7 0%, #023e8a 100%);
+            color: #ffffff;
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            padding: 10px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.92rem;
+            font-weight: 700;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 2px 10px rgba(0, 150, 199, 0.25);
+            transition: transform 0.15s, box-shadow 0.15s, background 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-newline:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(0, 229, 255, 0.4);
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-newline:active {
+            transform: translateY(0);
+        }
+
+        .btn-newline.copied {
+            background: #2ea043 !important;
+            border-color: #3fb950 !important;
+            box-shadow: 0 2px 12px rgba(46, 160, 67, 0.4) !important;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 30px;
+            color: var(--text-muted);
+            font-size: 1rem;
+            display: none;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            body {
+                padding: 16px 12px 50px;
+            }
+
+            .quick-tools-actions {
+                flex-direction: column;
+            }
+
+            .btn-newline {
+                width: 100%;
+                padding: 12px 16px;
+                font-size: 0.95rem;
+            }
+
+            .row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+                padding: 12px 14px;
+            }
+
+            .desc {
+                font-size: 0.9rem;
+            }
+
+            .cmd-wrap {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            code {
+                flex: 1;
+                overflow-x: auto;
+                font-size: 0.82rem;
+                padding: 8px 10px;
+            }
+
+            .btn-copy {
+                padding: 8px 12px;
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="page-header">
+        <h1 class="page-title">מדריך פקודות Git</h1>
+        <p class="page-subtitle">מדריך מהיר לשליטה ב-Git ו-GitHub • למחשב ולטלפון</p>
+    </header>
+
+    <!-- כלי עזר: ירידת שורה להעתקה -->
+    <section class="quick-tools-box">
+        <div class="quick-tools-header">
+            <span class="quick-tools-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 10 4 15 9 20"></polyline>
+                    <path d="M20 4v7a4 4 0 0 1-4 4H4"></path>
+                </svg>
+                כלי עזר: ירידת שורה (Line Break / Enter)
+            </span>
+            <span class="quick-tools-desc">מעתיק תו ירידת שורה ללוח בלחיצה אחת — הדבק (Paste) בצ'אט בטאבלט או בנייד כדי לרדת שורה בלי לשלוח את ההודעה</span>
+        </div>
+        <div class="quick-tools-actions">
+            <button class="btn-newline" id="btnCopySingleNewline" data-lines="1">
+                <span>העתק שורה אחת ↵</span>
+            </button>
+            <button class="btn-newline" id="btnCopyDoubleNewline" data-lines="2">
+                <span>העתק 2 שורות (רווח פסקה) ↵↵</span>
+            </button>
+        </div>
+    </section>
+
+    <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" class="search-input" id="searchBox" placeholder="חיפוש פקודה או תיאור (למשל: סטאטוס, merge, מחיקה)...">
+    </div>
+
+    <div id="commandsContainer">
+        <!-- 1. שגרת עבודה -->
+        <h2 class="category-title">1. שגרת עבודה יומיומית</h2>
+        
+        <div class="row" data-search="סטאטוס בדיקת מצב ענף שינויים git status">
+            <span class="desc">בדיקת מצב (אילו קבצים שונו, מה מוכן לשמירה ובאיזה ענף אתה)</span>
+            <div class="cmd-wrap">
+                <code>git status</code>
+                <button class="btn-copy" data-cmd="git status">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="הכנת קבצים שמירה שלב ראשון git add .">
+            <span class="desc">מכין את כל הקבצים ששונו בתיקייה לקראת שמירה</span>
+            <div class="cmd-wrap">
+                <code>git add .</code>
+                <button class="btn-copy" data-cmd="git add .">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="קומיט שמירה מקומית הסבר git commit">
+            <span class="desc">שומר נקודת ציון מקומית עם הסבר על מה ששינית</span>
+            <div class="cmd-wrap">
+                <code>git commit -m "הסבר כאן"</code>
+                <button class="btn-copy" data-cmd="git commit -m &quot;&quot;">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="פוש העלאה לגיטהאב ענן git push">
+            <span class="desc">מעלה את כל השמירות מהמחשב ל-GitHub</span>
+            <div class="cmd-wrap">
+                <code>git push</code>
+                <button class="btn-copy" data-cmd="git push">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="משיכה הורדת עדכונים מגיטהאב git pull">
+            <span class="desc">מוריד שינויים מ-GitHub ומעדכן את המחשב המקומי</span>
+            <div class="cmd-wrap">
+                <code>git pull</code>
+                <button class="btn-copy" data-cmd="git pull">העתק</button>
+            </div>
+        </div>
+
+        <!-- 2. ענפים ומיזוגים -->
+        <h2 class="category-title">2. ענפים ומיזוגים (Branches & Merges)</h2>
+
+        <div class="row" data-search="רשימת ענפים בראנצ'ים git branch">
+            <span class="desc">מציג את רשימת הענפים ובאיזה מהם אתה עובד כרגע</span>
+            <div class="cmd-wrap">
+                <code>git branch</code>
+                <button class="btn-copy" data-cmd="git branch">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="מעבר ענף החלפה git checkout">
+            <span class="desc">עובר לענף קיים אחר (למשל Test)</span>
+            <div class="cmd-wrap">
+                <code>git checkout Test</code>
+                <button class="btn-copy" data-cmd="git checkout Test">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="יצירת ענף חדש שכפול ומעבר git checkout -b">
+            <span class="desc">יוצר ענף חדש מתוך המצב הנוכחי ועובר אליו מיד</span>
+            <div class="cmd-wrap">
+                <code>git checkout -b new-branch</code>
+                <button class="btn-copy" data-cmd="git checkout -b new-branch">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="מיזוג איחוד ענפים שילוב שינויים git merge">
+            <span class="desc">ממזג לתוך הענף הנוכחי שלך שינויים מענף אחר</span>
+            <div class="cmd-wrap">
+                <code>git merge branch-name</code>
+                <button class="btn-copy" data-cmd="git merge branch-name">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="מחיקת ענף מקומי במחשב git branch -d">
+            <span class="desc">מוחק ענף מקומי במחשב (שרק אם כבר מוזג בהצלחה)</span>
+            <div class="cmd-wrap">
+                <code>git branch -d branch-name</code>
+                <button class="btn-copy" data-cmd="git branch -d branch-name">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="מחיקת ענף מגיטהאב בענן git push origin --delete">
+            <span class="desc">מוחק ענף מרוחק מהאתר של GitHub</span>
+            <div class="cmd-wrap">
+                <code>git push origin --delete branch-name</code>
+                <button class="btn-copy" data-cmd="git push origin --delete branch-name">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="דריסה בכוח force push החלפה">
+            <span class="desc">דריסה בכוח של ענף מרוחק ב-GitHub (שימוש זהיר בלבד)</span>
+            <div class="cmd-wrap">
+                <code>git push origin main --force</code>
+                <button class="btn-copy" data-cmd="git push origin main --force">העתק</button>
+            </div>
+        </div>
+
+        <!-- 3. בדיקות והשוואת גרסאות -->
+        <h2 class="category-title">3. בדיקות והשוואת גרסאות</h2>
+
+        <div class="row" data-search="בדיקת עדכונים שקטה ללא משיכה git fetch">
+            <span class="desc">בודק אם יש חדש ב-GitHub בלי לשנות שום קובץ במחשב</span>
+            <div class="cmd-wrap">
+                <code>git fetch</code>
+                <button class="btn-copy" data-cmd="git fetch">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="הבדלים מה השתנה שורה אחר שורה git diff">
+            <span class="desc">מציג שורה-אחר-שורה את השינויים שביצעת וטרם נשמרו</span>
+            <div class="cmd-wrap">
+                <code>git diff</code>
+                <button class="btn-copy" data-cmd="git diff">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="היסטוריית שמירות קודמות לוג git log">
+            <span class="desc">מציג רשימה מקוצרת של 5 השמירות האחרונות שבוצעו</span>
+            <div class="cmd-wrap">
+                <code>git log --oneline -5</code>
+                <button class="btn-copy" data-cmd="git log --oneline -5">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="מי כתב שורה מי אשם תאריך git blame">
+            <span class="desc">מציג מי כתב כל שורה בקובץ ובאיזה תאריך וקומיט</span>
+            <div class="cmd-wrap">
+                <code>git blame index.html</code>
+                <button class="btn-copy" data-cmd="git blame index.html">העתק</button>
+            </div>
+        </div>
+
+        <!-- 4. ביטולים, שחזורים ומכונת זמן -->
+        <h2 class="category-title">4. ביטולים, שחזורים ומכונת זמן</h2>
+
+        <div class="row" data-search="ביטול שינוי בקובץ שחזור לקודם git restore">
+            <span class="desc">מבטל שינויים בקובץ מקומי ומחזיר אותו לשמירה האחרונה</span>
+            <div class="cmd-wrap">
+                <code>git restore index.html</code>
+                <button class="btn-copy" data-cmd="git restore index.html">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="הוצאה מהכנה ביטול add git restore --staged">
+            <span class="desc">מבטל git add (מוציא את הקובץ מההכנה לשמירה)</span>
+            <div class="cmd-wrap">
+                <code>git restore --staged index.html</code>
+                <button class="btn-copy" data-cmd="git restore --staged index.html">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="חזרה קומיט אחד אחורה ביטול שמירה git reset --hard HEAD~1">
+            <span class="desc">מחזיר את הבראנץ' הנוכחי קומיט אחד שלם אחורה</span>
+            <div class="cmd-wrap">
+                <code>git reset --hard HEAD~1</code>
+                <button class="btn-copy" data-cmd="git reset --hard HEAD~1">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="מכונת זמן יומן פעולות שחזור מוחלט git reflog">
+            <span class="desc">יומן כל הפעולות שבוצעו במחשב (מכונת זמן לכל נקודה)</span>
+            <div class="cmd-wrap">
+                <code>git reflog</code>
+                <button class="btn-copy" data-cmd="git reflog">העתק</button>
+            </div>
+        </div>
+
+        <!-- 5. הגדרות משתמש -->
+        <h2 class="category-title">5. הגדרות משתמש וזהות ב-Git</h2>
+
+        <div class="row" data-search="בדיקת שם משתמש הגדרה git config user.name">
+            <span class="desc">בדיקת שם המשתמש שמוגדר כרגע במחשב שלך</span>
+            <div class="cmd-wrap">
+                <code>git config user.name</code>
+                <button class="btn-copy" data-cmd="git config user.name">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="שינוי שם משתמש הגדרה גלובלית git config --global user.name">
+            <span class="desc">הגדרת שם המשתמש שייחתם על כל קומיט עתידי</span>
+            <div class="cmd-wrap">
+                <code>git config --global user.name "rail-shifts"</code>
+                <button class="btn-copy" data-cmd="git config --global user.name &quot;rail-shifts&quot;">העתק</button>
+            </div>
+        </div>
+
+        <div class="row" data-search="שינוי אימייל הגדרה גלובלית git config --global user.email">
+            <span class="desc">הגדרת האימייל שיקושר לחשבון ה-GitHub שלך</span>
+            <div class="cmd-wrap">
+                <code>git config --global user.email "..."</code>
+                <button class="btn-copy" data-cmd="git config --global user.email &quot;&quot;">העתק</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="no-results" id="noResults">לא נמצאו פקודות התואמות לחיפוש שלך</div>
+
+    <script>
+        // Universal copy helper with fallback for iPad / mobile browsers
+        function copyText(text, btn, successText = 'הועתק! ✓') {
+            const handleSuccess = () => {
+                const orig = btn.innerHTML;
+                btn.innerHTML = `<span>${successText}</span>`;
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.innerHTML = orig;
+                    btn.classList.remove('copied');
+                }, 1400);
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(handleSuccess).catch(() => {
+                    fallbackCopy(text, handleSuccess);
+                });
+            } else {
+                fallbackCopy(text, handleSuccess);
+            }
+        }
+
+        function fallbackCopy(text, cb) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            ta.style.top = '0';
+            ta.setAttribute('readonly', '');
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {
+                document.execCommand('copy');
+                if (cb) cb();
+            } catch (err) {
+                alert('העתקה נכשלה: ' + err);
+            }
+            document.body.removeChild(ta);
+        }
+
+        // Newline helper buttons
+        document.getElementById('btnCopySingleNewline')?.addEventListener('click', function() {
+            copyText('\n', this, 'שורה אחת הועתקה! ✓');
+        });
+
+        document.getElementById('btnCopyDoubleNewline')?.addEventListener('click', function() {
+            copyText('\n\n', this, '2 שורות הועתקו! ✓');
+        });
+
+        // Copy command handling
+        document.querySelectorAll('.btn-copy').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cmd = btn.getAttribute('data-cmd') || '';
+                copyText(cmd, btn, 'הועתק! ✓');
+            });
+        });
+
+        // Search filtering
+        const searchBox = document.getElementById('searchBox');
+        searchBox.addEventListener('input', () => {
+            const query = searchBox.value.trim().toLowerCase();
+            const rows = document.querySelectorAll('.row');
+            const categories = document.querySelectorAll('.category-title');
+            let visibleCount = 0;
+
+            rows.forEach(row => {
+                const searchText = (row.getAttribute('data-search') + ' ' + row.innerText).toLowerCase();
+                if (!query || searchText.includes(query)) {
+                    row.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            categories.forEach(cat => {
+                let next = cat.nextElementSibling;
+                let hasVisible = false;
+                while (next && next.classList.contains('row')) {
+                    if (next.style.display !== 'none') {
+                        hasVisible = true;
+                        break;
+                    }
+                    next = next.nextElementSibling;
+                }
+                cat.style.display = (hasVisible || !query) ? 'flex' : 'none';
+            });
+
+            document.getElementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
+        });
+    </script>
+</body>
+</html>

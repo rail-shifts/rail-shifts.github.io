@@ -381,9 +381,35 @@ function parseInputToMinutes(val) {
         const cleaned = str.replace(',', '.');
         return Math.round(parseFloat(cleaned) * 60) || 0;
     }
+    const cleanDigits = str.replace(/\D/g, '');
+    if (cleanDigits.length === 3) {
+        const h = parseInt(cleanDigits[0], 10);
+        const m = parseInt(cleanDigits.slice(1, 3), 10);
+        return h * 60 + m;
+    }
+    if (cleanDigits.length === 4) {
+        const h = parseInt(cleanDigits.slice(0, 2), 10);
+        const m = parseInt(cleanDigits.slice(2, 4), 10);
+        return h * 60 + m;
+    }
     const num = parseFloat(str);
     if (isNaN(num)) return 0;
     return num <= 12 ? Math.round(num * 60) : Math.round(num);
+}
+
+function timeToMinutes(timeStr) {
+    if (!timeStr) return 0;
+    const [h, m] = timeStr.split(':').map(Number);
+    return h * 60 + m;
+}
+
+function getShiftTypeByStart(startTime) {
+    if (!startTime || startTime.indexOf(':') === -1) return '';
+    const mins = timeToMinutes(startTime);
+    if (isNaN(mins)) return '';
+    if (mins >= 180 && mins < 600) return 'morning';
+    if (mins >= 600 && mins < 1080) return 'noon';
+    return 'night';
 }
 
 function formatMinutesToDisplay(mins) {
@@ -418,6 +444,42 @@ function subtractMinutesFromTime(timeStr, minsToSub) {
     return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
 }
 
+function parseSiddurDisplay(siddur) {
+    if (!siddur || !siddur.trim()) return { primary: '', secondary: '' };
+    const text = siddur.trim();
+
+    const routeRegex = /((?:[\u0590-\u05FFa-zA-Z"'\.]+(?:\s+[\u0590-\u05FFa-zA-Z"'\.]+)*\s*[-–—]\s*)+[\u0590-\u05FFa-zA-Z"'\.]+(?:\s+[\u0590-\u05FFa-zA-Z"'\.]+)*)/;
+
+    const match = text.match(routeRegex);
+
+    if (match) {
+        let route = match[0].trim();
+        let beforeRoute = text.slice(0, match.index).trim();
+        let afterRoute = text.slice(match.index + match[0].length).trim();
+
+        const plusAddon = route.match(/^\+?\s*עיתוק\s+/);
+        if (plusAddon) {
+            beforeRoute = (beforeRoute + ' ' + plusAddon[0]).trim();
+            route = route.slice(plusAddon[0].length).trim();
+        }
+
+        route = route.replace(/^[-–—]\s*/, '').replace(/\s*[-–—]$/, '').trim();
+
+        let primary = beforeRoute.replace(/[,;|/]\s*$/, '').replace(/\s*[-–—]\s*$/, '').trim();
+        if (afterRoute) {
+            primary = (primary + ' ' + afterRoute).trim();
+        }
+
+        if (!primary) {
+            return { primary: route, secondary: '' };
+        }
+
+        return { primary, secondary: route };
+    }
+
+    return { primary: text, secondary: '' };
+}
+
 function calculateDuration(start, end) {
     if (!start || !end) return '--';
     const [h1, m1] = start.split(':').map(Number);
@@ -439,6 +501,159 @@ function calculateDurationMinutes(start, end) {
     let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
     if (diff < 0) diff += 1440;
     return diff;
+}
+
+function formatCompactDuration(start, end) {
+    if (!start || !end) return '(0:00)';
+    const mins = calculateDurationMinutes(start, end);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return '(' + h + ':' + String(m).padStart(2, '0') + ')';
+}
+
+function formatDurationHoursUnit(start, end) {
+    if (!start || !end) return '--';
+    const mins = calculateDurationMinutes(start, end);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h === 0) {
+        return '0:' + String(m).padStart(2, '0') + ' דק׳';
+    }
+    return h + ':' + String(m).padStart(2, '0') + ' שעות';
+}
+
+function formatMonthName(mk) {
+    const [y, m] = mk.split('-');
+    const months = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+    return months[parseInt(m, 10) - 1] + ' ' + y;
+}
+
+function buildMonthReportData(shifts, mk) {
+    const mShifts = (shifts || [])
+        .filter(s => s.date && s.date.startsWith(mk))
+        .slice()
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+    if (mShifts.length === 0) return null;
+
+    let totWorkMins = 0;
+    let totPremMins = 0;
+    let totNaltMins = 0;
+
+    const rows = mShifts.map(s => {
+        const wMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
+        const pMins = (s.premStartTime && s.premEndTime) ? calculateDurationMinutes(s.premStartTime, s.premEndTime) : 0;
+        const naltMins = (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+        totWorkMins += wMins;
+        totPremMins += pMins;
+        totNaltMins += naltMins;
+
+        const dateParts = (s.date || '').split('-');
+        return {
+            date: dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : (s.date || '-'),
+            siddur: s.siddur || '-',
+            hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
+            work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
+            prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
+            nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
+        };
+    });
+
+    return {
+        monthName: formatMonthName(mk),
+        rows: rows,
+        totalMinutes: { work: totWorkMins, prem: totPremMins, nalt: totNaltMins },
+        totals: {
+            work: formatMinutesToHM(totWorkMins),
+            prem: formatMinutesToHM(totPremMins),
+            nalt: formatMinutesToHM(totNaltMins)
+        }
+    };
+}
+
+function escapeReportHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function paginateReportRows(rowCount, perPage) {
+    const pages = [];
+    const size = Math.max(1, perPage | 0);
+    for (let start = 0; start < rowCount; start += size) {
+        pages.push({ start: start, end: Math.min(rowCount, start + size) });
+    }
+    return pages;
+}
+
+function buildPdfFromJpegs(images, pageW, pageH) {
+    const chunks = [];
+    const offsets = [];
+    let offset = 0;
+
+    const pushBytes = b => { chunks.push(b); offset += b.length; };
+    const pushStr = s => {
+        const b = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+        pushBytes(b);
+    };
+    const beginObj = id => { offsets[id] = offset; pushStr(id + ' 0 obj\n'); };
+
+    const W = pageW.toFixed(2);
+    const H = pageH.toFixed(2);
+    const totalObjs = 2 + images.length * 3;
+
+    pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    beginObj(1);
+    pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    beginObj(2);
+    pushStr('<< /Type /Pages /Kids [' + images.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + images.length + ' >>\nendobj\n');
+
+    images.forEach((img, i) => {
+        const pageId = 3 + i * 3;
+        const imgId = pageId + 1;
+        const contentId = pageId + 2;
+        const content = 'q\n' + W + ' 0 0 ' + H + ' 0 0 cm\n/Im0 Do\nQ\n';
+
+        beginObj(pageId);
+        pushStr('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + imgId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>\nendobj\n');
+
+        beginObj(imgId);
+        pushStr('<< /Type /XObject /Subtype /Image /Width ' + img.width + ' /Height ' + img.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.bytes.length + ' >>\nstream\n');
+        pushBytes(img.bytes);
+        pushStr('\nendstream\nendobj\n');
+
+        beginObj(contentId);
+        pushStr('<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream\nendobj\n');
+    });
+
+    const xrefOffset = offset;
+    let xref = 'xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f\r\n';
+    for (let id = 1; id <= totalObjs; id++) {
+        xref += String(offsets[id]).padStart(10, '0') + ' 00000 n\r\n';
+    }
+    pushStr(xref + 'trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n');
+
+    const out = new Uint8Array(offset);
+    let pos = 0;
+    chunks.forEach(c => { out.set(c, pos); pos += c.length; });
+    return out;
+}
+
+// Test helper: verifies every xref entry points exactly at "N 0 obj"
+function pdfXrefIsValid(pdfStr) {
+    const m = pdfStr.match(/startxref\n(\d+)\n%%EOF\n$/);
+    if (!m) return false;
+    const xrefPos = Number(m[1]);
+    if (pdfStr.substr(xrefPos, 4) !== 'xref') return false;
+    const header = pdfStr.substr(xrefPos).match(/^xref\n0 (\d+)\n/);
+    if (!header) return false;
+    const count = Number(header[1]);
+    const entriesStart = xrefPos + header[0].length;
+    for (let id = 1; id < count; id++) {
+        const entry = pdfStr.substr(entriesStart + id * 20, 20);
+        const objPos = Number(entry.substr(0, 10));
+        if (pdfStr.substr(objPos, (id + ' 0 obj').length) !== id + ' 0 obj') return false;
+    }
+    return true;
 }
 
 function checkIsShiftActive(shift, currentTimeMs) {
@@ -491,6 +706,132 @@ function calculateOverlapsForShifts(shiftsList) {
     return overlappingIds;
 }
 
+function mergeCloudAndLocalShifts(cloudShifts = [], localShifts = [], nowMs = Date.now()) {
+    const cloudIds = new Set((cloudShifts || []).map(s => String(s.id)));
+    const merged = Array.isArray(cloudShifts) ? [...cloudShifts] : [];
+
+    const extraLocalShifts = (localShifts || []).filter(s => {
+        if (!s || !s.id || cloudIds.has(String(s.id))) return false;
+        const isActive = s.startTime && !s.endTime;
+        const isRecentlyCreated = s.startTimestamp && (nowMs - s.startTimestamp < 300000);
+        return isActive || isRecentlyCreated;
+    });
+
+    if (extraLocalShifts.length > 0) {
+        merged.unshift(...extraLocalShifts);
+    }
+
+    return {
+        mergedShifts: merged,
+        extraLocalShifts: extraLocalShifts
+    };
+}
+
+function normalizeSearchText(str) {
+    if (!str) return '';
+    return str
+        .toLowerCase()
+        .replace(/["'״׳`]/g, '')       // מסיר גרשיים וגרשים
+        .replace(/[\u0591-\u05C7]/g, '')// מסיר ניקוד
+        .trim();
+}
+
+function matchesShiftSearch(shift, rawQuery) {
+    if (!rawQuery) return true;
+    const qTrim = rawQuery.trim();
+    const qNorm = normalizeSearchText(qTrim);
+    if (!qNorm) return true;
+
+    // 1. חיפוש תגיות בזמן אמת (Prefix Matching תוך כדי הקלדה)
+    // פרמיה / פרימיה (פ, פר, פרי, פרמ, פרמי, פרימיה, פרמיה)
+    const isPremMatch = ['פרמיה', 'פרימיה'].some(w => w.startsWith(qNorm) || qNorm.startsWith(w));
+    if (isPremMatch) {
+        if (shift.premStartTime && shift.premEndTime) return true;
+    }
+
+    // נל"ת / נלת (נ, נל, נלת)
+    const isNaltMatch = ['נלת', 'נל"ת'].some(w => normalizeSearchText(w).startsWith(qNorm));
+    if (isNaltMatch && qNorm.length >= 2) {
+        const nalt = (Number(shift.naltStartMinutes) || 0) + (Number(shift.naltEndMinutes) || 0);
+        if (nalt > 0) return true;
+    }
+
+    // הדרכה (הד, הדר, הדרכ, הדרכה)
+    if ('הדרכה'.startsWith(qNorm) && qNorm.length >= 2) {
+        if (shift.instructorStartTime && shift.instructorEndTime) return true;
+    }
+
+    // הערות (ה, הע, הער, הערה, הערות)
+    const isNotesMatch = ['הערות', 'הערה'].some(w => w.startsWith(qNorm) || qNorm.startsWith(w));
+    if (isNotesMatch) {
+        if (shift.notes && shift.notes.trim()) return true;
+    }
+
+    // 2. חיפוש סוגי משמרות בזמן אמת (בוקר / צהריים / לילה)
+    let isMorning = 'בוקר'.startsWith(qNorm) && qNorm.length >= 2;
+    let isNoon = ('צהרים'.startsWith(qNorm) || 'צהריים'.startsWith(qNorm)) && qNorm.length >= 2;
+    let isNight = 'לילה'.startsWith(qNorm) && qNorm.length >= 2;
+
+    if (shift.startTime && (isMorning || isNoon || isNight)) {
+        const sType = getShiftTypeByStart(shift.startTime);
+        if (isMorning && sType === 'morning') return true;
+        if (isNoon && sType === 'noon') return true;
+        if (isNight && sType === 'night') return true;
+    }
+
+    // 3. חיפוש תאריכים מתמשך בזמן אמת (2, 2., 2.9, 02/09, 2/9/26, 2026-09-02)
+    if (shift.date) {
+        const [sYear, sMonth, sDay] = shift.date.split('-');
+        const sDayNum = parseInt(sDay, 10);
+        const sMonthNum = parseInt(sMonth, 10);
+        const sYearShort = sYear ? sYear.slice(-2) : '';
+
+        const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+        const dayIdx = new Date(Number(sYear), sMonthNum - 1, sDayNum).getDay();
+        const dayName = dayNames[dayIdx] || '';
+        if (dayName.startsWith(qNorm) || dayName.includes(qNorm) || ('יום ' + dayName).includes(qNorm)) {
+            return true;
+        }
+
+        const dateQueryParts = qTrim.split(/[./\-]/).map(p => p.trim());
+        if (dateQueryParts.length > 1) {
+            const qD = parseInt(dateQueryParts[0], 10);
+            const rawM = dateQueryParts[1];
+            const qM = rawM ? parseInt(rawM, 10) : null;
+            const qY = dateQueryParts[2] ? dateQueryParts[2].trim() : null;
+
+            if (!isNaN(qD) && qD === sDayNum) {
+                if (!rawM) return true;
+                if (!isNaN(qM) && qM === sMonthNum) {
+                    if (!qY) return true;
+                    if (qY === sYear || qY === sYearShort || sYear.startsWith(qY)) return true;
+                }
+            }
+        } else if (!isNaN(Number(qTrim)) && Number(qTrim) > 0 && Number(qTrim) <= 31) {
+            if (parseInt(qTrim, 10) === sDayNum) {
+                return true;
+            }
+        }
+    }
+
+    // 4. בדיקת טקסט חופשי: סידור והערות תוך כדי הקלדה
+    if (shift.siddur) {
+        const sNorm = normalizeSearchText(shift.siddur);
+        if (sNorm.includes(qNorm)) return true;
+    }
+
+    if (shift.notes) {
+        const nNorm = normalizeSearchText(shift.notes);
+        if (nNorm.includes(qNorm)) return true;
+    }
+
+    // 5. בדיקת שעות ישירה (08, 08:, 08:00 וכו')
+    if (shift.startTime && shift.startTime.includes(qTrim)) return true;
+    if (shift.endTime && shift.endTime.includes(qTrim)) return true;
+
+    return false;
+}
+
 // -------------------------------------------------------------
 // Test Suite Runner
 // -------------------------------------------------------------
@@ -504,7 +845,31 @@ function runAllTests() {
                 { desc: 'מספר עשרוני "2.5" מומר ל-150 דקות', actual: parseInputToMinutes("2.5"), expected: 150 },
                 { desc: 'מספר עשרוני עם פסיק "1,5" מומר ל-90 דקות', actual: parseInputToMinutes("1,5"), expected: 90 },
                 { desc: 'דקות בודדות "45" מומרות ל-45 דקות', actual: parseInputToMinutes("45"), expected: 45 },
-                { desc: 'ערך ריק או 0 מומר ל-0', actual: parseInputToMinutes(""), expected: 0 }
+                { desc: 'ערך ריק או 0 מומר ל-0', actual: parseInputToMinutes(""), expected: 0 },
+                { desc: '3 ספרות "123" מפורשות כ-1:23 (83 דקות)', actual: parseInputToMinutes("123"), expected: 83 },
+                { desc: '3 ספרות "355" מפורשות כ-3:55 (235 דקות)', actual: parseInputToMinutes("355"), expected: 235 },
+                { desc: '4 ספרות "0123" מפורשות כ-01:23 (83 דקות)', actual: parseInputToMinutes("0123"), expected: 83 },
+                { desc: '4 ספרות "0355" מפורשות כ-03:55 (235 דקות)', actual: parseInputToMinutes("0355"), expected: 235 },
+                { desc: '"01:23" עם נקודתיים מפורש כ-83 דקות', actual: parseInputToMinutes("01:23"), expected: 83 },
+                { desc: '2 ספרות "50" מפורשות כ-50 דקות', actual: parseInputToMinutes("50"), expected: 50 }
+            ]
+        },
+        {
+            title: '1ב. סיווג סוג משמרת לפי שעת כניסה (getShiftTypeByStart)',
+            tests: [
+                { desc: '03:00 הוא בוקר (תחילת טווח הבוקר)', actual: getShiftTypeByStart("03:00"), expected: "morning" },
+                { desc: '03:05 הוא בוקר', actual: getShiftTypeByStart("03:05"), expected: "morning" },
+                { desc: '06:00 הוא בוקר (משמרת 06:00-18:00)', actual: getShiftTypeByStart("06:00"), expected: "morning" },
+                { desc: '09:59 הוא בוקר (סוף טווח הבוקר)', actual: getShiftTypeByStart("09:59"), expected: "morning" },
+                { desc: '10:00 הוא צהריים (תחילת טווח הצהריים)', actual: getShiftTypeByStart("10:00"), expected: "noon" },
+                { desc: '10:09 הוא צהריים', actual: getShiftTypeByStart("10:09"), expected: "noon" },
+                { desc: '13:00 הוא צהריים', actual: getShiftTypeByStart("13:00"), expected: "noon" },
+                { desc: '17:59 הוא צהריים (סוף טווח הצהריים)', actual: getShiftTypeByStart("17:59"), expected: "noon" },
+                { desc: '18:00 הוא לילה (משמרת 18:00-06:00)', actual: getShiftTypeByStart("18:00"), expected: "night" },
+                { desc: '20:49 הוא לילה', actual: getShiftTypeByStart("20:49"), expected: "night" },
+                { desc: '00:02 אחרי חצות הוא לילה', actual: getShiftTypeByStart("00:02"), expected: "night" },
+                { desc: '02:59 הוא לילה (סוף טווח הלילה)', actual: getShiftTypeByStart("02:59"), expected: "night" },
+                { desc: 'שעה ריקה לא מקבלת סוג', actual: getShiftTypeByStart(""), expected: "" }
             ]
         },
         {
@@ -579,6 +944,138 @@ function runAllTests() {
                     { desc: 'משמרות נפרדות ללא חפיפה מחזירות רשימה ריקה', actual: calculateOverlapsForShifts(nonOverlapping).size, expected: 0 },
                     { desc: 'חפיפת צהריים (14:00-16:00) מזוהה בשתי המשמרות', actual: resOverlap.has('shift_a') && resOverlap.has('shift_b'), expected: true },
                     { desc: 'חפיפת לילה במעבר חצות מזוהה בשתי המשמרות', actual: resMidnight.has('night') && resMidnight.has('morning_next_day'), expected: true }
+                ];
+            })()
+        },
+        {
+            title: '7. סינון וחיפוש משמרות (matchesShiftSearch)',
+            tests: (() => {
+                const shiftPrem = { id: '1', date: '2026-10-05', startTime: '07:00', endTime: '15:00', premStartTime: '08:00', premEndTime: '12:00', siddur: '104' };
+                const shiftRegular = { id: '2', date: '2026-10-05', startTime: '15:00', endTime: '23:00', siddur: '205', notes: 'משמרת רגילה' };
+
+                return [
+                    { desc: 'חיפוש "פ" מסנן ומוצא משמרת פרמיה', actual: matchesShiftSearch(shiftPrem, 'פ'), expected: true },
+                    { desc: 'חיפוש "פ" לא מוצא משמרת ללא פרמיה (שאין בה פ בטקסט)', actual: matchesShiftSearch(shiftRegular, 'פ'), expected: false },
+                    { desc: 'חיפוש "פר" מסנן ומוצא משמרת פרמיה', actual: matchesShiftSearch(shiftPrem, 'פר'), expected: true },
+                    { desc: 'חיפוש "פרמיה" מוצא משמרת פרמיה', actual: matchesShiftSearch(shiftPrem, 'פרמיה'), expected: true },
+                    { desc: 'חיפוש "הערה" מוצא משמרת עם הערות', actual: matchesShiftSearch(shiftRegular, 'הערה'), expected: true },
+                    { desc: 'חיפוש "בוקר" מוצא משמרת בוקר 07:00', actual: matchesShiftSearch(shiftPrem, 'בוקר'), expected: true },
+                    { desc: 'חיפוש סידור "104" מוצא משמרת', actual: matchesShiftSearch(shiftPrem, '104'), expected: true }
+                ];
+            })()
+        },
+        {
+            title: 'פורמט משך קומפקטי בתצוגת שורות (formatCompactDuration)',
+            tests: [
+                { desc: 'שעות מלאות 19:19 עד 23:19 מחזיר (4:00)', actual: formatCompactDuration('19:19', '23:19'), expected: '(4:00)' },
+                { desc: 'שעות ודקות 07:00 עד 14:06 מחזיר (7:06)', actual: formatCompactDuration('07:00', '14:06'), expected: '(7:06)' },
+                { desc: 'מעבר חצות 22:00 עד 06:15 מחזיר (8:15)', actual: formatCompactDuration('22:00', '06:15'), expected: '(8:15)' },
+                { desc: 'ללא שעת סיום מחזיר (0:00)', actual: formatCompactDuration('07:00', ''), expected: '(0:00)' },
+                { desc: 'ללא שעת התחלה מחזיר (0:00)', actual: formatCompactDuration('', '15:00'), expected: '(0:00)' }
+            ]
+        },
+        {
+            title: 'פורמט משך עם יחידות בשורת פרטים (formatDurationHoursUnit)',
+            tests: [
+                { desc: 'שעות ודקות 03:44 עד 10:50 מחזיר "7:06 שעות"', actual: formatDurationHoursUnit('03:44', '10:50'), expected: '7:06 שעות' },
+                { desc: 'פחות משעה 08:00 עד 08:40 מחזיר "0:40 דק׳"', actual: formatDurationHoursUnit('08:00', '08:40'), expected: '0:40 דק׳' },
+                { desc: 'שעות עגולות 06:00 עד 14:00 מחזיר "8:00 שעות"', actual: formatDurationHoursUnit('06:00', '14:00'), expected: '8:00 שעות' },
+                { desc: 'מעבר חצות 23:00 עד 07:30 מחזיר "8:30 שעות"', actual: formatDurationHoursUnit('23:00', '07:30'), expected: '8:30 שעות' },
+                { desc: 'ללא זמנים מחזיר "--"', actual: formatDurationHoursUnit('', ''), expected: '--' }
+            ]
+        },
+        {
+            title: '8. מניעת דריסת משמרות בעת סנכרון ענן (mergeCloudAndLocalShifts)',
+            tests: (() => {
+                const nowMs = 1700000000000;
+                const cloudShift = { id: 'c1', startTime: '07:00', endTime: '15:00', startTimestamp: nowMs - 3600000 };
+                const localActiveShift = { id: 'active_1', startTime: '20:00', endTime: null, startTimestamp: nowMs - 5000 };
+                const localRecentClosed = { id: 'recent_1', startTime: '15:00', endTime: '16:00', startTimestamp: nowMs - 60000 };
+                const localOldDeleted = { id: 'old_1', startTime: '08:00', endTime: '16:00', startTimestamp: nowMs - 86400000 };
+
+                const res1 = mergeCloudAndLocalShifts([cloudShift], [cloudShift, localActiveShift], nowMs);
+                const res2 = mergeCloudAndLocalShifts([cloudShift], [cloudShift, localOldDeleted], nowMs);
+                const res3 = mergeCloudAndLocalShifts([cloudShift], [cloudShift, localRecentClosed], nowMs);
+                const res4 = mergeCloudAndLocalShifts([cloudShift], [cloudShift], nowMs);
+
+                return [
+                    { desc: 'משמרת פעילה שנוצרה מקומית נשמרת ולא נדרסת על ידי סנכרון ענן', actual: res1.mergedShifts.some(s => s.id === 'active_1'), expected: true },
+                    { desc: 'משמרת פעילה מזוהה כ-extraLocalShift לסנכרון חוזר לענן', actual: res1.extraLocalShifts.length, expected: 1 },
+                    { desc: 'משמרת ישנה סגורה שנמחקה בענן אינה מוחזרת מחדש בטעות', actual: res2.mergedShifts.length, expected: 1 },
+                    { desc: 'משמרת שנוצרה ונסגרה בדקות האחרונות בזמן שהסנכרון רץ נשמרת', actual: res3.mergedShifts.some(s => s.id === 'recent_1'), expected: true },
+                    { desc: 'כאשר אין משמרות מקומיות חדשות, רשימת הענן נשארת ללא שינוי', actual: res4.extraLocalShifts.length, expected: 0 }
+                ];
+            })()
+        },
+        {
+            title: '9. חילוץ סידור ומסלול (parseSiddurDisplay)',
+            tests: [
+                { desc: 'סידור עם עיתוק "4717 + עיתוק" נשאר כולו בסידור ראשי ללא מסלול', actual: parseSiddurDisplay('4717 + עיתוק').primary, expected: '4717 + עיתוק' },
+                { desc: 'סידור עם עיתוק "4717 + עיתוק" מחזיר מסלול ריק', actual: parseSiddurDisplay('4717 + עיתוק').secondary, expected: '' },
+                { desc: 'סידור מילולי "עיתוק אשדוד" נשאר כולו בסידור ראשי', actual: parseSiddurDisplay('עיתוק אשדוד').primary, expected: 'עיתוק אשדוד' },
+                { desc: 'סידור מספר ומסלול "4717 בני ברק - דימונה" מפריד את המסלול למשני', actual: parseSiddurDisplay('4717 בני ברק - דימונה').secondary, expected: 'בני ברק - דימונה' },
+                { desc: 'סידור מספר ומסלול "4717 בני ברק - דימונה" משאיר את 4717 בראשי', actual: parseSiddurDisplay('4717 בני ברק - דימונה').primary, expected: '4717' },
+                { desc: 'סידור עם עיתוק ומסלול מפריד נכון את המסלול', actual: parseSiddurDisplay('4717 + עיתוק בני ברק - דימונה').secondary, expected: 'בני ברק - דימונה' },
+                { desc: 'סידור עם עיתוק ומסלול משאיר "4717 + עיתוק" בראשי', actual: parseSiddurDisplay('4717 + עיתוק בני ברק - דימונה').primary, expected: '4717 + עיתוק' },
+                { desc: 'מספרי רכבות עם מקף ומסלול רב-תחנות מפריד נכון את המסלול', actual: parseSiddurDisplay('4607-4608 אשדוד - דימונה - אשדוד').secondary, expected: 'אשדוד - דימונה - אשדוד' },
+                { desc: 'מספרי רכבות עם מקף ומסלול רב-תחנות משאיר את המספר בראשי', actual: parseSiddurDisplay('4607-4608 אשדוד - דימונה - אשדוד').primary, expected: '4607-4608' },
+                { desc: 'מסלול בלבד "בני ברק - דימונה" ללא מספר נשאר בראשי', actual: parseSiddurDisplay('בני ברק - דימונה').primary, expected: 'בני ברק - דימונה' }
+            ]
+        },
+        {
+            title: '10. הפקת דוח סיכום חודשי (buildMonthReportData)',
+            tests: (() => {
+                const sampleShifts = [
+                    { id: '2', date: '2026-10-15', startTime: '14:00', endTime: '22:00', siddur: '102', premStartTime: '15:00', premEndTime: '17:30', naltStartMinutes: 20, naltEndMinutes: 25 },
+                    { id: '1', date: '2026-10-01', startTime: '22:00', endTime: '06:00', siddur: '101' },
+                    { id: '3', date: '2026-11-01', startTime: '08:00', endTime: '16:00', siddur: '103' },
+                    { id: '4', date: '2026-12-03', startTime: '07:00' }
+                ];
+                const resOct = buildMonthReportData(sampleShifts, '2026-10');
+                const resOpen = buildMonthReportData(sampleShifts, '2026-12');
+                const resEmpty = buildMonthReportData(sampleShifts, '2027-01');
+
+                return [
+                    { desc: 'דוח אוקטובר מסנן נכון רק את משמרות אוקטובר (2 משמרות)', actual: resOct.rows.length, expected: 2 },
+                    { desc: 'שורות הדוח ממוינות לפי תאריך עולה', actual: resOct.rows.map(r => r.date).join(','), expected: '01/10/2026,15/10/2026' },
+                    { desc: 'משמרת לילה חוצת חצות נספרת 8 שעות', actual: resOct.rows[0].work, expected: '08:00' },
+                    { desc: 'סה"כ שעות עבודה באוקטובר (960 דקות)', actual: resOct.totalMinutes.work, expected: 960 },
+                    { desc: 'סה"כ עבודה מוצג בפורמט שעות (16 שעות)', actual: resOct.totals.work, expected: '16 שעות' },
+                    { desc: 'שעות פרמיה מחושבות (150 דקות = 2:30)', actual: resOct.totals.prem, expected: '2:30' },
+                    { desc: 'נל"ת מסוכם מתחילה וסיום (45 דקות)', actual: resOct.rows[1].nalt, expected: '00:45' },
+                    { desc: 'שדה ללא ערך מוצג כמקף', actual: resOct.rows[0].prem, expected: '-' },
+                    { desc: 'משמרת פתוחה מציגה מקף בשעת סיום', actual: resOpen.rows[0].hours, expected: '07:00 - -' },
+                    { desc: 'משמרת ללא סידור מוצגת כמקף', actual: resOpen.rows[0].siddur, expected: '-' },
+                    { desc: 'דוח חודש ללא משמרות מחזיר null', actual: resEmpty, expected: null },
+                    { desc: 'שם החודש מומר נכון לעברית (אוקטובר 2026)', actual: resOct.monthName, expected: 'אוקטובר 2026' },
+                    { desc: 'תווי HTML בסידור עוברים escape', actual: escapeReportHtml('<b>"4717"</b> & co'), expected: '&lt;b&gt;&quot;4717&quot;&lt;/b&gt; &amp; co' }
+                ];
+            })()
+        },
+        {
+            title: '11. דוח PDF לאייפון (paginateReportRows / buildPdfFromJpegs)',
+            tests: (() => {
+                const fakeJpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xD9]);
+                const toStr = bytes => Array.from(bytes, b => String.fromCharCode(b)).join('');
+                const pdf1 = toStr(buildPdfFromJpegs([{ bytes: fakeJpeg, width: 10, height: 14 }], 595.28, 841.89));
+                const pdf2 = toStr(buildPdfFromJpegs([
+                    { bytes: fakeJpeg, width: 10, height: 14 },
+                    { bytes: fakeJpeg, width: 10, height: 14 }
+                ], 595.28, 841.89));
+
+                return [
+                    { desc: '31 שורות עם 35 לעמוד = עמוד אחד', actual: paginateReportRows(31, 35).length, expected: 1 },
+                    { desc: '40 שורות עם 35 לעמוד = שני עמודים, השני מתחיל בשורה 35', actual: JSON.stringify(paginateReportRows(40, 35)), expected: JSON.stringify([{ start: 0, end: 35 }, { start: 35, end: 40 }]) },
+                    { desc: 'בדיוק 35 שורות לא יוצרות עמוד ריק נוסף', actual: paginateReportRows(35, 35).length, expected: 1 },
+                    { desc: '0 שורות = אין עמודים', actual: paginateReportRows(0, 35).length, expected: 0 },
+                    { desc: 'קובץ PDF מתחיל בכותרת %PDF-1.4', actual: pdf1.startsWith('%PDF-1.4\n'), expected: true },
+                    { desc: 'קובץ PDF מסתיים ב-%%EOF', actual: pdf1.endsWith('%%EOF\n'), expected: true },
+                    { desc: 'PDF של עמוד אחד מכיל /Count 1', actual: pdf1.includes('/Count 1 '), expected: true },
+                    { desc: 'PDF של שני עמודים מכיל /Count 2', actual: pdf2.includes('/Count 2 '), expected: true },
+                    { desc: 'גודל העמוד A4 (595.28 x 841.89)', actual: pdf1.includes('/MediaBox [0 0 595.28 841.89]'), expected: true },
+                    { desc: 'אורך זרם התמונה תואם לגודל ה-JPEG', actual: pdf1.includes('/Filter /DCTDecode /Length 4 '), expected: true },
+                    { desc: 'טבלת xref תקינה (עמוד אחד)', actual: pdfXrefIsValid(pdf1), expected: true },
+                    { desc: 'טבלת xref תקינה (שני עמודים)', actual: pdfXrefIsValid(pdf2), expected: true }
                 ];
             })()
         }

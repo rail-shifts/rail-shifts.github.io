@@ -11,7 +11,7 @@
 
     <!-- iOS PWA Settings -->
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="יומן משמרות">
     <link id="dynamic-touch-icon" rel="apple-touch-icon" href="">
     <link id="dynamic-favicon" rel="icon" type="image/png" href="">
@@ -21,12 +21,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- External CSS Style Sheet -->
-    <link rel="stylesheet" href="style.css?v=3.1">
+    <link rel="stylesheet" href="style.css?v=17.4">
 </head>
 <body>
 
 <div id="menuBackdrop" class="menu-backdrop" onclick="closeUserMenu(event)"></div>
-<div id="toolsDrawerBackdrop" class="tools-drawer-backdrop" onclick="closeToolsDrawer(event)"></div>
 
 <div id="userDropdownMenu" class="user-dropdown-menu">
     <button class="dropdown-item" onclick="goToProfileView()">
@@ -47,8 +46,8 @@
 <div class="app-container">
     <header id="mainHeader">
         <div class="header-right">
-            <div class="logo-area">
-                <svg class="rail-icon-svg" viewBox="0 0 512 512">
+            <div class="logo-area" onclick="refreshApp()" role="button" tabindex="0" title="רענון וחזרה לראשי">
+                <svg class="rail-icon-svg" viewBox="0 0 512 512" aria-hidden="true">
                     <defs>
                         <linearGradient id="hdrBg" x1="0%" y1="0%" x2="100%" y2="100%">
                             <stop offset="0%" stop-color="#132247"/>
@@ -91,9 +90,12 @@
                     <polyline points="365,315 365,365 408,365" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
                     <circle cx="365" cy="365" r="6.5" fill="#00d2ff"/>
                 </svg>
-                <div class="logo-text" style="text-align: right;">
-                    <h1>יומן משמרות</h1>
-                    <span>רכבת ישראל</span>
+                <div class="logo-text">
+                    <h1 class="logo-title">RailShift</h1>
+                    <div id="headerLiveStatus" class="header-live-status">
+                        <span class="pulse-dot"></span>
+                        <span id="headerShiftDuration">00:00:00</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -113,19 +115,7 @@
                 </div>
             </div>
         </div>
-
-        <div class="header-progress-container" id="headerProgressWrap">
-            <div class="header-progress-fill fill-green" id="headerProgressFill"></div>
-        </div>
     </header>
-
-    <div id="activeShiftFloatingBar" class="active-shift-floating-bar">
-        <div id="statusIndicator" class="status-badge active">
-            <span class="pulse-dot"></span>
-            <span id="statusText">במשמרת</span>
-        </div>
-        <div class="header-live-timer" id="headerShiftDuration">00:00:00</div>
-    </div>
 
     <div id="viewClock" class="app-view">
         <div class="clock-screen-card">
@@ -152,29 +142,162 @@
                         </div>
                     </button>
                 </div>
-
-                <svg id="btnPlusManual" class="svg-plus-btn" viewBox="0 0 36 36" onclick="openShiftModal(null)" ontouchstart="this.classList.add('pressed')" ontouchend="this.classList.remove('pressed')" ontouchcancel="this.classList.remove('pressed')" onmousedown="this.classList.add('pressed')" onmouseup="this.classList.remove('pressed')" onmouseleave="this.classList.remove('pressed')">
-                    <path class="glow-layer" d="M15,6 a3,3 0 0,1 6,0 v9 h9 a3,3 0 0,1 0,6 h-9 v9 a3,3 0 0,1 -6,0 v-9 h-9 a3,3 0 0,1 0,-6 h9 z"/>
-                    <path class="main-plus-path" d="M15,6 a3,3 0 0,1 6,0 v9 h9 a3,3 0 0,1 0,6 h-9 v9 a3,3 0 0,1 -6,0 v-9 h-9 a3,3 0 0,1 0,-6 h9 z"/>
-                </svg>
             </div>
         </div>
     </div>
 
     <div id="viewHistory" class="app-view" style="display: none;">
-        <div id="selectionToolbar" class="selection-toolbar">
-            <span id="selectedCountText" style="font-size: 0.85rem; font-weight: 700; color: var(--accent-cyan);">0 נבחרו</span>
-            <div class="toolbar-buttons">
-                <button class="btn-toolbar btn-toolbar-select" onclick="selectAllShifts()">בחר הכל</button>
-                <button class="btn-toolbar btn-toolbar-delete" onclick="deleteSelectedShifts()">מחק נבחרים</button>
-            </div>
-        </div>
+        <!-- Month Navigation Bar -->
+        <div class="month-nav-bar" id="monthNavBar">
+            <!-- Right Actions Group (Search & Monthly Summary) -->
+            <div class="month-nav-group-side month-nav-group-right">
+                <button class="btn-month-action btn-month-search-action" id="btnSearchToggle" onclick="toggleShiftSearch()" title="חיפוש משמרות">
+                    <svg class="icon-search-magnifier" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="7"/>
+                        <line x1="21" y1="21" x2="16.5" y2="16.5"/>
+                    </svg>
+                    <svg class="icon-search-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <button class="btn-month-action btn-month-summary-action" id="btnMonthSummary" onclick="openActiveMonthSummary(); this.blur();" title="סיכום חודשי">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <rect class="summary-bar bar-1" x="3.5" y="13" width="4.5" height="8" rx="2.25"/>
+                        <rect class="summary-bar bar-2" x="9.75" y="4" width="4.5" height="17" rx="2.25"/>
+                        <rect class="summary-bar bar-3" x="16" y="9" width="4.5" height="12" rx="2.25"/>
+                    </svg>
+                </button>
+                <button class="btn-month-action btn-month-view-toggle" id="btnToggleCompactView" onclick="toggleCompactShiftView(); this.blur();" title="החלף מצב תצוגה">
+                    <svg class="icon-mode-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="8" y1="6" x2="21" y2="6"/>
+                        <line x1="8" y1="12" x2="21" y2="12"/>
+                        <line x1="8" y1="18" x2="21" y2="18"/>
+                        <circle cx="4" cy="6" r="1.3" fill="currentColor"/>
+                        <circle cx="4" cy="12" r="1.3" fill="currentColor"/>
+                        <circle cx="4" cy="18" r="1.3" fill="currentColor"/>
+                    </svg>
+                    <svg class="icon-mode-cards" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3.5" width="18" height="7.5" rx="2"/>
+                        <rect x="3" y="13" width="18" height="7.5" rx="2"/>
+                    </svg>
+                </button>
 
-        <div id="sortingToolbar" class="selection-toolbar">
-            <span style="font-size: 0.85rem; font-weight: 700; color: var(--accent-cyan);">גרור לסידור מחדש</span>
-            <div class="toolbar-buttons">
-                <button class="btn-toolbar btn-toolbar-select" onclick="sortShiftsByDate()">איפוס לתאריכים</button>
-                <button class="btn-toolbar btn-toolbar-save" onclick="saveManualSorting()">שמור סדר</button>
+                <!-- Floating Popover for Monthly Summary (Anchored to right actions) -->
+                <div id="monthSummaryPopover" class="month-summary-popover" onclick="event.stopPropagation();">
+                    <div class="summary-popover-header">
+                        <span class="summary-popover-title" id="summaryModalTitle">סיכום חודשי</span>
+                    </div>
+                    <div class="summary-popover-stats">
+                        <div class="summary-popover-row stat-work">
+                            <span class="popover-stat-label">עבודה:</span>
+                            <span class="popover-stat-val" id="modalWorkVal">00:00</span>
+                        </div>
+                        <div class="summary-popover-row stat-prem">
+                            <span class="popover-stat-label">פרמיה:</span>
+                            <span class="popover-stat-val" id="modalPremVal">00:00</span>
+                        </div>
+                        <div class="summary-popover-row stat-nalt">
+                            <span class="popover-stat-label">נל״ת:</span>
+                            <span class="popover-stat-val" id="modalNaltVal">00:00</span>
+                        </div>
+                    </div>
+                    <button class="btn-popover-export" id="modalExportBtn">
+                        <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24">
+                            <path d="M16 5l-4-4-4 4h3v8h2V5h3zm4 4v11c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2V9c0-1.1.9-2 2-2h3v2H6v11h12V9h-3V7h3c1.1 0 2 .9 2 2z"/>
+                        </svg>
+                        <span>הפק דוח חודשי</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Standard Month Selector Group (Center) -->
+            <div class="month-nav-center-group" id="monthNavCenterGroup">
+                <button class="btn-month-nav" id="btnPrevMonth" onclick="changeMonth(-1); this.blur();" title="חודש קודם">
+                    <svg viewBox="0 0 24 20" width="24" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 4.5l9 5.5-9 5.5"/>
+                    </svg>
+                </button>
+                <div class="month-title-wrapper" id="monthTitleWrapper" onclick="toggleMonthPickerPopover()" title="בחר חודש">
+                    <span class="month-title-text" id="monthNavTitle">טוען...</span>
+                    <span class="month-count-badge" id="monthNavCount">(0)</span>
+                    <svg class="month-title-chevron" viewBox="0 0 24 24" width="16" height="16"><path d="M7 10l5 5 5-5z"/></svg>
+                </div>
+                <button class="btn-month-nav" id="btnNextMonth" onclick="changeMonth(1); this.blur();" title="חודש הבא">
+                    <svg viewBox="0 0 24 20" width="24" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 4.5l-9 5.5 9 5.5"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Floating Popover for Month Picker (Anchored to month navigation bar) -->
+            <div id="monthPickerPopover" class="month-picker-popover" onclick="event.stopPropagation();">
+                <div class="month-picker-header">
+                    <div class="month-picker-year-selector">
+                        <button class="btn-picker-year-nav" id="btnPickerYearPrev" onclick="changePickerYear(-1)" title="שנה קודמת">
+                            <svg viewBox="0 0 24 20" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 4.5l9 5.5-9 5.5"/>
+                            </svg>
+                        </button>
+                        <span class="month-picker-year-title" id="monthPickerYearTitle">2026</span>
+                        <button class="btn-picker-year-nav" id="btnPickerYearNext" onclick="changePickerYear(1)" title="שנה הבאה">
+                            <svg viewBox="0 0 24 20" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 4.5l-9 5.5 9 5.5"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 12 Month Grid -->
+                <div class="month-picker-grid" id="monthPickerGrid">
+                    <!-- Dynamic 12 Month Cells -->
+                </div>
+            </div>
+
+            <!-- Integrated Search Input in Center (Shown when searching) -->
+            <div class="month-search-center" id="monthSearchCenter" onclick="document.getElementById('shiftSearchInput')?.focus()">
+                <input type="text" id="shiftSearchInput" class="shift-search-input" placeholder="חיפוש סידור, תאריך, הערה, פרמיה..." oninput="handleShiftSearchInput(this.value)">
+                <button class="btn-search-clear" id="btnSearchClear" onclick="event.stopPropagation(); clearShiftSearch()" title="נקה שדה">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Selection Mode Elements (Integrated inside bar) -->
+            <div class="selection-nav-right" id="selectionNavRight">
+                <span id="selectedCountText" class="selection-count-text">0 נבחרו</span>
+            </div>
+            <div class="selection-nav-buttons" id="selectionNavButtons">
+                <button id="btnSelectAllToggle" class="btn-selection-nav-action" onclick="selectAllShifts(); this.blur();">בחר הכל</button>
+                <button id="btnSelectionDelete" class="btn-selection-nav-action btn-selection-nav-delete" onclick="deleteSelectedShifts(); this.blur();">מחק</button>
+            </div>
+
+            <!-- Left Actions Group (Multi-panel & Selection/Edit) -->
+            <div class="month-nav-group-side month-nav-group-left">
+                <button class="btn-month-action" id="btnToggleMultiPanel" onclick="toggleMultiPanelMode(); this.blur();" title="ריבוי פאנלים">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <defs>
+                            <mask id="multiPanelMask">
+                                <rect width="24" height="24" fill="white"/>
+                                <polygon class="layer-mask-shape" points="12 3.5 3 8.5 12 13.5 21 8.5 12 3.5" fill="black" stroke="black" stroke-width="2.3"/>
+                            </mask>
+                        </defs>
+                        <polygon class="layer-bottom" mask="url(#multiPanelMask)" points="12 9.5 3 14.5 12 19.5 21 14.5"/>
+                        <polygon class="layer-top" points="12 3.5 3 8.5 12 13.5 21 8.5 12 3.5"/>
+                    </svg>
+                </button>
+                <button class="btn-month-action btn-month-selection-action" id="btnToggleSelection" onclick="toggleSelectionMode(); this.blur();" title="מצב בחירה ועריכה">
+                    <svg class="icon-selection-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path class="box-path" d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                        <path class="check-path" d="M9 11l3 3L20 6"/>
+                    </svg>
+                    <svg class="icon-selection-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
         </div>
 
@@ -279,50 +402,23 @@
 
 <div class="bottom-nav-wrapper">
     <div class="bottom-nav-container">
-        <div id="toolsDrawerWrap" class="tools-drawer-wrap">
-            <button id="btnToolsMain" class="btn-tools-main" onclick="toggleToolsDrawer()" title="כלים">
-                <svg viewBox="0 0 24 24">
-                    <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
-                </svg>
-            </button>
-            <div class="tools-popup-drawer">
-                <button id="btnToggleMultiPanel" class="btn-drawer-item" data-action="multipanel" data-tooltip="ריבוי פאנלים">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/>
-                    </svg>
-                    <span class="drawer-item-label">ריבוי פאנלים</span>
-                    <span class="drawer-tooltip">ריבוי פאנלים</span>
-                </button>
-                <button id="btnToggleSorting" class="btn-drawer-item" data-action="sorting" data-tooltip="מיון">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M9 3L5 6.99h3V14h2V6.99h3L9 3zm7 14.01V10h-2v7.01h-3L15 21l4-3.99h-3z"/>
-                    </svg>
-                    <span class="drawer-item-label">מיון משמרות</span>
-                    <span class="drawer-tooltip">מיון</span>
-                </button>
-                <button id="btnToggleSelection" class="btn-drawer-item" data-action="selection" data-tooltip="בחירה">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                    </svg>
-                    <span class="drawer-item-label">מצב בחירה</span>
-                    <span class="drawer-tooltip">בחירה</span>
-                </button>
-            </div>
-        </div>
-
         <div class="bottom-nav" id="bottomNav">
             <div class="nav-indicator" id="navIndicator"></div>
-            <div class="nav-tab active" data-target="clock" onclick="handleNavClick('clock')">
-                <svg viewBox="0 0 24 24">
+            <div class="nav-tab active" data-target="clock" onclick="handleNavClick('clock')" title="ראשי">
+                <svg viewBox="0 0 24 24" class="svg-nav-icon">
                     <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
                 </svg>
-                <span>ראשי</span>
             </div>
-            <div class="nav-tab" data-target="history" onclick="handleNavClick('history')">
-                <svg viewBox="0 0 24 24">
+            <button id="btnNavAddShift" class="btn-nav-action" onclick="openShiftModal(null)" ontouchstart="this.classList.add('pressed')" ontouchend="this.classList.remove('pressed')" ontouchcancel="this.classList.remove('pressed')" onmousedown="this.classList.add('pressed')" onmouseup="this.classList.remove('pressed')" onmouseleave="this.classList.remove('pressed')" title="הוספת משמרת">
+                <svg viewBox="0 0 24 24" class="svg-nav-action-plus">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </button>
+            <div class="nav-tab" data-target="history" onclick="handleNavClick('history')" title="משמרות">
+                <svg viewBox="0 0 24 24" class="svg-nav-icon">
                     <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
                 </svg>
-                <span>משמרות</span>
             </div>
         </div>
     </div>
@@ -330,41 +426,9 @@
 
 <div id="statusBubbleToast" class="status-bubble-toast"></div>
 
-<!-- Modal for Monthly Summary -->
-<div class="modal-overlay" id="monthlySummaryModal">
-    <div class="modal-sheet">
-        <div class="modal-header">
-            <h2 class="modal-title" id="summaryModalTitle">סיכום חודשי</h2>
-            <button class="btn-close" onclick="closeMonthlySummaryModal()">
-                <svg class="svg-icon" width="22" height="22" viewBox="0 0 24 24">
-                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                </svg>
-            </button>
-        </div>
-        <div class="summary-modal-content">
-            <div class="summary-stats-grid-modal">
-                <div class="summary-stat-block-modal stat-work">
-                    <span class="stat-label-modal">עבודה</span>
-                    <span class="stat-val-modal" id="modalWorkVal">0 שעות</span>
-                </div>
-                <div class="summary-stat-block-modal stat-prem">
-                    <span class="stat-label-modal">פרמיה</span>
-                    <span class="stat-val-modal" id="modalPremVal">0 שעות</span>
-                </div>
-                <div class="summary-stat-block-modal stat-nalt">
-                    <span class="stat-label-modal">נל״ת</span>
-                    <span class="stat-val-modal" id="modalNaltVal">0 שעות</span>
-                </div>
-            </div>
-            <button class="btn-export-full" id="modalExportBtn">
-                <svg class="svg-icon" width="18" height="18" viewBox="0 0 24 24">
-                    <path d="M16 5l-4-4-4 4h3v8h2V5h3zm4 4v11c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2V9c0-1.1.9-2 2-2h3v2H6v11h12V9h-3V7h3c1.1 0 2 .9 2 2z"/>
-                </svg>
-                <span>הפק / שתף דוח חודשי</span>
-            </button>
-        </div>
-    </div>
-</div>
+<!-- Floating Popover Backdrops -->
+<div id="monthSummaryBackdrop" class="month-summary-backdrop" onclick="closeMonthlySummaryPopover()"></div>
+<div id="monthPickerBackdrop" class="month-summary-backdrop" onclick="closeMonthPickerPopover()"></div>
 
 <div class="modal-overlay" id="shiftModal">
     <div class="modal-sheet">
@@ -439,31 +503,35 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">נל״ת הלוך</label>
-                        <select id="selectNaltStart" class="form-control" onchange="handleNaltSelectChange('Start')">
-                            <option value="0">ללא</option>
-                            <option value="40">0:40 (40 דק׳)</option>
-                            <option value="45">0:45 (45 דק׳)</option>
-                            <option value="60">1:00 (60 דק׳)</option>
-                            <option value="90">1:30 (90 דק׳)</option>
-                            <option value="120">2:00 (120 דק׳)</option>
-                            <option value="270">4:30 (270 דק׳)</option>
-                            <option value="custom">אחר...</option>
-                        </select>
-                        <input type="text" id="customNaltStart" class="form-control custom-nalt-input" placeholder="הזן שעות:דקות ידנית">
+                        <div class="nalt-field-wrapper">
+                            <select id="selectNaltStart" class="form-control" onchange="handleNaltSelectChange('Start')">
+                                <option value="0">ללא</option>
+                                <option value="40">0:40 (40 דק׳)</option>
+                                <option value="45">0:45 (45 דק׳)</option>
+                                <option value="60">1:00 (60 דק׳)</option>
+                                <option value="90">1:30 (90 דק׳)</option>
+                                <option value="120">2:00 (120 דק׳)</option>
+                                <option value="270">4:30 (270 דק׳)</option>
+                                <option value="custom">אחר...</option>
+                            </select>
+                            <input type="text" id="customNaltStart" class="form-control custom-nalt-input" placeholder="00:00 (למשל 12:34)" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">נל״ת חזור</label>
-                        <select id="selectNaltEnd" class="form-control" onchange="handleNaltSelectChange('End')">
-                            <option value="0">ללא</option>
-                            <option value="40">0:40 (40 דק׳)</option>
-                            <option value="45">0:45 (45 דק׳)</option>
-                            <option value="60">1:00 (60 דק׳)</option>
-                            <option value="90">1:30 (90 דק׳)</option>
-                            <option value="120">2:00 (120 דק׳)</option>
-                            <option value="270">4:30 (270 דק׳)</option>
-                            <option value="custom">אחר...</option>
-                        </select>
-                        <input type="text" id="customNaltEnd" class="form-control custom-nalt-input" placeholder="הזן שעות:דקות ידנית">
+                        <div class="nalt-field-wrapper">
+                            <select id="selectNaltEnd" class="form-control" onchange="handleNaltSelectChange('End')">
+                                <option value="0">ללא</option>
+                                <option value="40">0:40 (40 דק׳)</option>
+                                <option value="45">0:45 (45 דק׳)</option>
+                                <option value="60">1:00 (60 דק׳)</option>
+                                <option value="90">1:30 (90 דק׳)</option>
+                                <option value="120">2:00 (120 דק׳)</option>
+                                <option value="270">4:30 (270 דק׳)</option>
+                                <option value="custom">אחר...</option>
+                            </select>
+                            <input type="text" id="customNaltEnd" class="form-control custom-nalt-input" placeholder="00:00 (למשל 12:34)" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -552,7 +620,6 @@
                 <p style="font-weight: 700; color: var(--accent-cyan); margin-bottom: 6px;">סקיצת הגדרות עתידיות</p>
                 <p style="font-size: 0.85rem;">כאן יופיעו בעתיד הגדרות תצוגה, התראות והעדפות אישיות.</p>
             </div>
-            <button class="btn-secondary" onclick="closeSettingsModal()">סגור</button>
         </div>
     </div>
 </div>
@@ -591,8 +658,9 @@
         const select = document.getElementById('selectNalt' + type);
         const customInput = document.getElementById('customNalt' + type);
         if (!select) return 0;
-        if (select.value === 'custom') {
-            return typeof parseInputToMinutes === 'function' ? parseInputToMinutes(customInput ? customInput.value : '') : 0;
+        if (select.value === 'custom' || select.value === 'custom_val') {
+            const raw = customInput ? (customInput.dataset.savedVal || customInput.value) : '';
+            return typeof parseInputToMinutes === 'function' ? parseInputToMinutes(raw) : 0;
         }
         return Number(select.value) || 0;
     };
@@ -612,13 +680,22 @@
             <span class="perm-toggle-label" id="permLabelLeft">משתמש רגיל</span>
         </div>
         <div class="perm-modal-actions">
-            <button class="btn-secondary" onclick="closePermModal()">ביטול</button>
-            <button class="btn-secondary" style="background: rgba(0,210,255,0.15); border-color: var(--accent-cyan); color: var(--accent-cyan); font-weight: 700;" onclick="savePermChange()">שמור</button>
+            <button class="btn-dialog-action btn-dialog-cancel" onclick="closePermModal()">ביטול</button>
+            <button class="btn-dialog-action btn-dialog-confirm" onclick="savePermChange()">שמור</button>
         </div>
     </div>
 </div>
 
 <!-- External JavaScript File -->
-<script type="module" src="script.js?v=4.0"></script>
+<script type="module" src="script.js?v=12.7"></script>
+
+<!-- Test Environment Tools (Loaded strictly in Test environment, never in production) -->
+<script>
+    if (window.location.hostname.includes('vercel.app') || window.location.hostname === 'localhost') {
+        const s = document.createElement('script');
+        s.src = 'test-sync.js?v=1.3';
+        document.body.appendChild(s);
+    }
+</script>
 </body>
 </html>
