@@ -18,10 +18,12 @@ import {
     recordAppUser,
     fetchCloudShifts,
     replaceCloudShifts,
-    saveShiftToCloud
+    saveShiftToCloud,
+    deleteShiftFromCloud
 } from './firebase.js';
 import { renderAuthScreen } from './views/auth.js';
 import { resolveSyncConflictsUI } from './views/conflictModal.js';
+import { renderHomeView as mountHomeDashboard, stopHomeClock } from './views/home.js';
 
 const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
@@ -69,6 +71,30 @@ function saveLocalShifts(list) {
     state.shifts = autoSortShiftsArray([...list]);
     window.shifts = state.shifts;
     localStorage.setItem(SHIFTS_STORAGE_KEY, JSON.stringify(state.shifts));
+}
+
+async function upsertShift(shiftObj, isNew = false) {
+    const next = [...state.shifts];
+    const idx = next.findIndex(s => String(s.id) === String(shiftObj.id));
+    if (idx !== -1 && !isNew) {
+        next[idx] = shiftObj;
+    } else {
+        next.unshift(shiftObj);
+    }
+    saveLocalShifts(next);
+    if (state.user) {
+        try { await saveShiftToCloud(state.user.uid, shiftObj); } catch (e) { console.warn('[Sync] save error:', e); }
+    }
+    if (state.currentView === 'home') renderAppShell();
+}
+
+async function removeShiftById(shiftId) {
+    const next = state.shifts.filter(s => String(s.id) !== String(shiftId));
+    saveLocalShifts(next);
+    if (state.user) {
+        try { await deleteShiftFromCloud(state.user.uid, shiftId); } catch (e) { console.warn('[Sync] delete error:', e); }
+    }
+    if (state.currentView === 'home') renderAppShell();
 }
 
 function getTimeGreeting() {
@@ -170,38 +196,18 @@ function navigateTo(view, accountTab = null) {
 }
 
 function renderHomeView(root) {
-    const todayStr = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-    const count = state.shifts.length;
-
-    root.innerHTML = `
-        <section class="view-section">
-            <div class="home-topbar">
-                <div class="home-greeting-wrap">
-                    <div class="home-mini-logo">${getRailShiftLogoSvg('top')}</div>
-                    <div>
-                        <div class="home-greeting-title">${getTimeGreeting()}, ${escapeReportHtml(getDisplayName())}</div>
-                        <div class="home-greeting-sub">${escapeReportHtml(todayStr)}</div>
-                    </div>
-                </div>
-                <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
-                    ${getAvatarHtml()}
-                </button>
-            </div>
-
-            <div class="card stage-placeholder">
-                <div class="stage-placeholder-icon">
-                    <span class="icon icon-lg">${ICONS.home}</span>
-                </div>
-                <h3>שלב 1 פעיל — תשתית RailShift ${APP_VERSION_LABEL}</h3>
-                <p>מסך הטעינה, ההתחברות (${state.user ? 'מחובר לחשבון' : 'מצב אורח'}), ערכת הנושא (בהיר/כהה) והפרופיל מוכנים. טעונות כרגע <strong>${count}</strong> משמרות.</p>
-                <p>בשלב 2 נבנה כאן את דף הבית החדש: כרטיס כניסה/יציאה ממשמרת, טיימר חי, מבט מהיר על החודש והמשמרת האחרונה.</p>
-                <button type="button" class="btn btn-secondary btn-sm" id="btnGoSettingsFromHome">פתח פרופיל והגדרות (בהיר / כהה)</button>
-            </div>
-        </section>
-    `;
-
-    root.querySelector('#btnOpenProfile').addEventListener('click', () => navigateTo('profile', 'profile'));
-    root.querySelector('#btnGoSettingsFromHome').addEventListener('click', () => navigateTo('profile', 'settings'));
+    mountHomeDashboard(root, {
+        shifts: state.shifts,
+        getShifts: () => state.shifts,
+        greeting: getTimeGreeting(),
+        displayName: getDisplayName(),
+        avatarHtml: getAvatarHtml(),
+        onOpenProfile: () => navigateTo('profile', 'profile'),
+        onOpenCalendar: () => navigateTo('calendar'),
+        onSaveShift: upsertShift,
+        onDeleteShift: removeShiftById,
+        onNotify: showToast
+    });
 }
 
 function renderCalendarView(root) {
@@ -213,9 +219,6 @@ function renderCalendarView(root) {
                     <div class="home-greeting-title">${escapeReportHtml(monthLabel)}</div>
                     <div class="home-greeting-sub">לוח משמרות חודשי</div>
                 </div>
-                <button type="button" class="avatar-btn" id="btnOpenProfileCal" aria-label="פרופיל והגדרות">
-                    ${getAvatarHtml()}
-                </button>
             </div>
 
             <div class="card stage-placeholder">
@@ -227,8 +230,6 @@ function renderCalendarView(root) {
             </div>
         </section>
     `;
-
-    root.querySelector('#btnOpenProfileCal').addEventListener('click', () => navigateTo('profile', 'profile'));
 }
 
 function renderProfileSettingsView(root) {
@@ -440,6 +441,7 @@ function renderProfileSettingsView(root) {
 }
 
 function renderAppShell() {
+    stopHomeClock();
     const authContainer = document.getElementById('authRoot');
     const shell = document.getElementById('appShell');
     const main = document.getElementById('appMain');
@@ -463,6 +465,7 @@ function renderAppShell() {
 }
 
 function showAuthOnly() {
+    stopHomeClock();
     const authContainer = document.getElementById('authRoot');
     const shell = document.getElementById('appShell');
 

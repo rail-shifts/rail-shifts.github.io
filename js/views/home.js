@@ -1,0 +1,387 @@
+// RailShift v2 — Home Dashboard View (Modern Check-in Card, Monthly Snapshot, Recent Shift)
+import { ICONS, getRailShiftLogoSvg } from '../icons.js';
+import { showDialog } from '../dialog.js';
+import {
+    checkIsShiftActive,
+    calculateDurationMinutes,
+    calculateFullPremTimes,
+    formatMinutesToHM,
+    formatMinutesToDisplay,
+    formatMonthName,
+    formatDateDMY,
+    getShiftTypeByStart,
+    escapeReportHtml
+} from '../logic.js';
+
+let homeTickInterval = null;
+
+export function stopHomeClock() {
+    if (homeTickInterval) {
+        clearInterval(homeTickInterval);
+        homeTickInterval = null;
+    }
+}
+
+function getTodayYMD(now = new Date()) {
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function getNowHM(now = new Date()) {
+    return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+function getActiveShift(shifts) {
+    const now = Date.now();
+    return (shifts || []).find(s => checkIsShiftActive(s, now)) || null;
+}
+
+function computeElapsedHMS(active) {
+    let totalSec = 0;
+    const nowMs = Date.now();
+    if (active.startTimestamp && (nowMs - active.startTimestamp) >= 0 && (nowMs - active.startTimestamp) < 14 * 3600 * 1000) {
+        totalSec = Math.floor((nowMs - active.startTimestamp) / 1000);
+    } else if (active.date && active.startTime) {
+        const [y, m, d] = active.date.split('-').map(Number);
+        const [sh, sm] = active.startTime.split(':').map(Number);
+        const startEpoch = new Date(y, m - 1, d, sh, sm, 0).getTime();
+        totalSec = Math.max(0, Math.floor((nowMs - startEpoch) / 1000));
+    }
+    const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const s = String(totalSec % 60).padStart(2, '0');
+    return `${h}:${m}:${s}`;
+}
+
+function computeMonthStats(shifts, monthKey) {
+    const mShifts = (shifts || []).filter(s => s.date && s.date.startsWith(monthKey));
+    let workMins = 0;
+    let premMins = 0;
+    let naltMins = 0;
+    mShifts.forEach(s => {
+        if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
+        if (s.premStartTime && s.premEndTime) premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
+        naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+    });
+    return { count: mShifts.length, workMins, premMins, naltMins };
+}
+
+function getPeriodIcon(startTime) {
+    const type = getShiftTypeByStart(startTime);
+    if (type === 'morning') return { icon: ICONS.sunrise, cls: 'period-morning', label: 'בוקר' };
+    if (type === 'noon') return { icon: ICONS.sun, cls: 'period-noon', label: 'צהריים' };
+    if (type === 'night') return { icon: ICONS.moon, cls: 'period-night', label: 'לילה' };
+    return { icon: ICONS.clock, cls: 'period-default', label: '' };
+}
+
+export function renderHomeView(root, ctx) {
+    stopHomeClock();
+
+    const {
+        shifts,
+        greeting,
+        displayName,
+        avatarHtml,
+        onOpenProfile,
+        onOpenCalendar,
+        onSaveShift,
+        onDeleteShift,
+        onNotify
+    } = ctx;
+
+    const now = new Date();
+    const todayStr = now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+    const currentMonthKey = getTodayYMD(now).substring(0, 7);
+    const monthTitle = formatMonthName(currentMonthKey);
+    const activeShift = getActiveShift(shifts);
+    const stats = computeMonthStats(shifts, currentMonthKey);
+    const latestShift = (shifts && shifts.length > 0) ? shifts[0] : null;
+
+    // 1. Check-in / Active Shift Card HTML
+    const shiftCardHtml = activeShift
+        ? `
+            <div class="card home-shift-card is-active">
+                <div class="home-shift-head">
+                    <span class="badge badge-success">
+                        <span class="pulse-dot"></span>
+                        <span>משמרת פעילה</span>
+                    </span>
+                    <span class="home-shift-meta">התחלה: <strong class="num">${escapeReportHtml(activeShift.startTime)}</strong></span>
+                </div>
+                <div class="home-timer-block">
+                    <div class="home-timer-value num" id="homeLiveTimer">${computeElapsedHMS(activeShift)}</div>
+                    <div class="home-timer-label">זמן משמרת נוכחי</div>
+                </div>
+                <button type="button" class="btn btn-end-shift" id="btnShiftToggle">
+                    <span class="icon icon-md">${ICONS.stop}</span>
+                    <span>יציאה ממשמרת</span>
+                </button>
+            </div>
+        `
+        : `
+            <div class="card home-shift-card">
+                <div class="home-shift-head">
+                    <span class="badge badge-muted">
+                        <span class="badge-dot"></span>
+                        <span>מוכן למשמרת</span>
+                    </span>
+                    <span class="home-clock-inline num" id="homeLiveClock">${getNowHM(now)}</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-start-shift" id="btnShiftToggle">
+                    <span class="icon icon-md">${ICONS.play}</span>
+                    <span>כניסה למשמרת</span>
+                </button>
+            </div>
+        `;
+
+    // 2. Monthly Snapshot Card HTML
+    const monthSubText = stats.count === 0
+        ? 'עדיין לא נרשמו משמרות החודש'
+        : (stats.count === 1 ? 'משמרת אחת החודש' : `${stats.count} משמרות החודש`);
+
+    const snapshotHtml = `
+        <div class="card home-snapshot-card" id="homeSnapshotCard" role="button" tabindex="0">
+            <div class="home-card-row-head">
+                <div>
+                    <div class="home-card-title">סיכום ${escapeReportHtml(monthTitle)}</div>
+                    <div class="home-card-sub">${monthSubText}</div>
+                </div>
+                <span class="home-link-chip">
+                    <span>לוח משמרות</span>
+                    <span class="icon icon-sm">${ICONS.chevronLeft}</span>
+                </span>
+            </div>
+            <div class="home-stats-grid">
+                <div class="home-stat-cell">
+                    <span class="home-stat-label">עבודה</span>
+                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesToHM(stats.workMins))}</span>
+                </div>
+                <div class="home-stat-cell">
+                    <span class="home-stat-label"><span class="stat-dot dot-prem"></span>פרמיה</span>
+                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesToHM(stats.premMins))}</span>
+                </div>
+                <div class="home-stat-cell">
+                    <span class="home-stat-label"><span class="stat-dot dot-nalt"></span>נל״ת</span>
+                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesToHM(stats.naltMins))}</span>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // 3. Recent Shift Card HTML
+    let recentHtml = '';
+    if (latestShift) {
+        const isLatestActive = activeShift && String(activeShift.id) === String(latestShift.id);
+        const isIncomplete = !isLatestActive && (!latestShift.endTime || !latestShift.startTime);
+        const period = getPeriodIcon(latestShift.startTime);
+        const durMins = (latestShift.startTime && latestShift.endTime)
+            ? calculateDurationMinutes(latestShift.startTime, latestShift.endTime)
+            : 0;
+        const premMins = (latestShift.premStartTime && latestShift.premEndTime)
+            ? calculateDurationMinutes(latestShift.premStartTime, latestShift.premEndTime)
+            : 0;
+        const naltMins = (Number(latestShift.naltStartMinutes) || 0) + (Number(latestShift.naltEndMinutes) || 0);
+
+        const chips = [];
+        if (isLatestActive) chips.push(`<span class="mini-chip chip-success">פעילה כעת</span>`);
+        if (isIncomplete) chips.push(`<span class="mini-chip chip-danger">חסרה שעת יציאה</span>`);
+        if (premMins > 0) chips.push(`<span class="mini-chip chip-prem">פרמיה ${formatMinutesToDisplay(premMins)}</span>`);
+        if (naltMins > 0) chips.push(`<span class="mini-chip chip-nalt">נל״ת ${formatMinutesToDisplay(naltMins)}</span>`);
+
+        recentHtml = `
+            <div>
+                <div class="section-label">המשמרת האחרונה</div>
+                <div class="card home-recent-card" id="homeRecentCard" role="button" tabindex="0">
+                    <div class="recent-icon-box ${period.cls}">
+                        <span class="icon icon-md">${period.icon}</span>
+                    </div>
+                    <div class="recent-body">
+                        <div class="recent-top-row">
+                            <span class="recent-date num">${escapeReportHtml(formatDateDMY(latestShift.date))}</span>
+                            <span class="recent-hours num">${escapeReportHtml((latestShift.startTime || '--:--') + ' – ' + (latestShift.endTime || 'פעילה'))}</span>
+                        </div>
+                        <div class="recent-sub-row">
+                            <span class="recent-siddur">${escapeReportHtml(latestShift.siddur || 'ללא סידור')}</span>
+                            ${durMins > 0 ? `<span class="recent-dur num">${formatMinutesToDisplay(durMins)}</span>` : ''}
+                        </div>
+                        ${chips.length > 0 ? `<div class="recent-chips">${chips.join('')}</div>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    } else {
+        recentHtml = `
+            <div>
+                <div class="section-label">המשמרת האחרונה</div>
+                <div class="card home-recent-empty">
+                    <span class="icon icon-md" style="color:var(--text-muted)">${ICONS.clock}</span>
+                    <span>עדיין אין משמרות ביומן — לחץ על "כניסה למשמרת" או על + למטה כדי להתחיל.</span>
+                </div>
+            </div>
+        `;
+    }
+
+    root.innerHTML = `
+        <section class="view-section">
+            <div class="home-topbar">
+                <div class="home-greeting-wrap">
+                    <div class="home-mini-logo">${getRailShiftLogoSvg('top')}</div>
+                    <div>
+                        <div class="home-greeting-title">${escapeReportHtml(greeting)}, ${escapeReportHtml(displayName)}</div>
+                        <div class="home-greeting-sub">${escapeReportHtml(todayStr)}</div>
+                    </div>
+                </div>
+                <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
+                    ${avatarHtml}
+                </button>
+            </div>
+
+            ${shiftCardHtml}
+            ${snapshotHtml}
+            ${recentHtml}
+        </section>
+    `;
+
+    // Wire events
+    root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);
+    root.querySelector('#homeSnapshotCard').addEventListener('click', onOpenCalendar);
+    const recentCard = root.querySelector('#homeRecentCard');
+    if (recentCard) recentCard.addEventListener('click', onOpenCalendar);
+
+    root.querySelector('#btnShiftToggle').addEventListener('click', async () => {
+        const currentActive = getActiveShift(ctx.getShifts());
+        if (currentActive) {
+            await handleLiveEnd(currentActive, ctx);
+        } else {
+            await handleLiveStart(ctx);
+        }
+    });
+
+    // Live 1-second tick for timer or inline clock
+    homeTickInterval = setInterval(() => {
+        const liveShifts = ctx.getShifts();
+        const curActive = getActiveShift(liveShifts);
+
+        // If active state changed (e.g., crossed 12.5h limit), re-render cleanly
+        if (Boolean(curActive) !== Boolean(activeShift)) {
+            renderHomeView(root, { ...ctx, shifts: liveShifts });
+            return;
+        }
+
+        if (curActive) {
+            const timerEl = document.getElementById('homeLiveTimer');
+            if (timerEl) timerEl.textContent = computeElapsedHMS(curActive);
+        } else {
+            const clockEl = document.getElementById('homeLiveClock');
+            if (clockEl) clockEl.textContent = getNowHM(new Date());
+        }
+    }, 1000);
+}
+
+async function handleLiveStart(ctx) {
+    const existingShifts = ctx.getShifts();
+    const unclosedPrior = existingShifts.find(s => s.startTime && !s.endTime);
+
+    const now = new Date();
+    const dateStr = getTodayYMD(now);
+    const timeStr = getNowHM(now);
+
+    const newShift = {
+        id: 'shift_' + Date.now(),
+        startTimestamp: Date.now(),
+        siddur: '',
+        date: dateStr,
+        startTime: timeStr,
+        endTime: null,
+        naltStartMinutes: 0,
+        naltEndMinutes: 0,
+        premStartTime: '',
+        premEndTime: '',
+        instructorStartTime: '',
+        instructorEndTime: '',
+        fullPrem: false,
+        notes: ''
+    };
+
+    await ctx.onSaveShift(newShift, true);
+    ctx.onNotify('משמרת התחילה בהצלחה');
+
+    if (unclosedPrior) {
+        let dateFormatted = '';
+        if (unclosedPrior.date) {
+            const parts = unclosedPrior.date.split('-');
+            if (parts.length === 3) dateFormatted = `${parts[2]}/${parts[1]}`;
+        }
+        const msg = dateFormatted
+            ? `המשמרת הקודמת (מתאריך ${dateFormatted}) נותרה ללא שעת סיום – תוכל להשלים אותה ידנית בלוח המשמרות.`
+            : 'המשמרת הקודמת נותרה ללא שעת סיום – תוכל להשלים אותה ידנית בלוח המשמרות.';
+        await showDialog({ title: 'שים לב', message: msg, confirmText: 'הבנתי' });
+    }
+}
+
+async function handleLiveEnd(active, ctx) {
+    const now = new Date();
+    const currentDateStr = getTodayYMD(now);
+    const timeStr = getNowHM(now);
+
+    const shiftDateStr = active.date || currentDateStr;
+    const isSameDay = shiftDateStr === currentDateStr;
+
+    const [sh, sm] = active.startTime.split(':').map(Number);
+    const [eh, em] = timeStr.split(':').map(Number);
+    const startMins = sh * 60 + sm;
+    let endMins = eh * 60 + em;
+
+    if (isSameDay) {
+        if (endMins < startMins) endMins += 1440;
+    } else {
+        const dayDiff = Math.round((new Date(currentDateStr) - new Date(shiftDateStr)) / 86400000);
+        if (dayDiff > 0) endMins += dayDiff * 1440;
+        else if (endMins < startMins) endMins += 1440;
+    }
+
+    const durationMins = endMins - startMins;
+
+    // 0-minute cancel
+    if (durationMins === 0 || active.startTime === timeStr) {
+        await ctx.onDeleteShift(active.id);
+        ctx.onNotify('המשמרת בוטלה');
+        return;
+    }
+
+    // Over 13 hours safeguard
+    if (!isSameDay && durationMins > 780) {
+        await showDialog({
+            title: 'משמרת חורגת משכחה',
+            message: 'עברו למעלה מ-13 שעות מתחילת המשמרת. יש להתאים את שעת הסיום הרלוונטית באופן ידני.',
+            confirmText: 'הבנתי'
+        });
+        return;
+    }
+
+    // Short shift (< 3h) confirmation
+    if (durationMins > 0 && durationMins < 180) {
+        const h = Math.floor(durationMins / 60);
+        const m = durationMins % 60;
+        const durStr = h > 0 ? `${h} שעות ו-${m} דק׳` : `${m} דק׳`;
+        const confirmed = await showDialog({
+            title: 'משמרת קצרה מהרגיל',
+            message: `משמרת זו נמשכה כ-${durStr}. האם אתה בטוח שברצונך לסיים ולשמור אותה?`,
+            confirmText: 'שמור משמרת',
+            cancelText: 'ביטול'
+        });
+        if (!confirmed) return;
+    }
+
+    const updated = { ...active, endTime: timeStr };
+    if (updated.fullPrem && updated.startTime !== timeStr) {
+        const prem = calculateFullPremTimes(updated.startTime, timeStr);
+        updated.premStartTime = prem.start;
+        updated.premEndTime = prem.end;
+    }
+
+    await ctx.onSaveShift(updated, false);
+    ctx.onNotify('המשמרת הסתיימה ונשמרה');
+}

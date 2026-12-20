@@ -10,7 +10,7 @@ const TERMS_HE = `
         </div>
         <div class="terms-section">
             <h4>2. כלי עזר אישי בלבד (אינה מערכת רשמית)</h4>
-            <p>RailShift היא אפליקציית עזר אישית לתיעוד ומעקב אחר שעות משמרות, פרמיה ונל״ת. האפליקציה אינה מערכת רשמית של רכבת ישראל או של כל מעסיק אחר, ואינה מחליפה את סידור העבודה, דיווח הנוכחות או תלוש השכר הרשמיים. האחריות לבדיקת נכונות השעות והחישובים חלה על המשתמש בלבד.</p>
+            <p>RailShift היא אפליקציית עזר אישית לתיעוד ומעקב אחר שעות משמרות, פרמיה ונל״ת. האפליקציה אינה מערכת רשמית של רכבת ישראל או של כל מעסיק אחר, ואינה מחליפה אפליקציות או מערכות רשמיות לדיווח נוכחות, רישום שעות או חישוב שכר. האחריות לבדיקת נכונות השעות והחישובים חלה על המשתמש בלבד.</p>
         </div>
         <div class="terms-section">
             <h4>3. הסרת אחריות (AS-IS)</h4>
@@ -32,7 +32,7 @@ const TERMS_EN = `
         </div>
         <div class="terms-section">
             <h4>2. Personal Utility Only (Unofficial App)</h4>
-            <p>RailShift is a personal utility for tracking shift hours, bonuses, and travel time. It is not an official system of Israel Railways or any other employer, and does not replace official work schedules, attendance reporting, or payslips. Users bear sole responsibility for verifying all calculations and hours.</p>
+            <p>RailShift is a personal utility for tracking shift hours, bonuses, and travel time. It is not an official system of Israel Railways or any other employer, and does not replace official attendance, time-tracking, or payroll applications and systems. Users bear sole responsibility for verifying all calculations and hours.</p>
         </div>
         <div class="terms-section">
             <h4>3. "AS-IS" Disclaimer & Limitation of Liability</h4>
