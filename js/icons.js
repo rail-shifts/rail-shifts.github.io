@@ -79,7 +79,7 @@ export const ICONS = {
     play: `<svg ${STROKE_ATTRS}><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>`,
     stop: `<svg ${STROKE_ATTRS}><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>`,
     clock: `<svg ${STROKE_ATTRS}><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`,
-    sunrise: `<svg ${STROKE_ATTRS}><path d="M12 8v3M5.64 11.64l2.12 2.12M2 18h3M19 18h3M18.36 11.64l-2.12 2.12M22 22H2M8 18a4 4 0 0 1 8 0"/></svg>`,
+    sunrise: `<svg ${STROKE_ATTRS}><path d="M12 7.5v2.2M17.2 9.1l-1.3 1.8M6.8 9.1l1.3 1.8M20.5 13.4l-2.1.8M3.5 13.4l2.1.8M3 16.5h18M8 16.5a4 4 0 0 1 8 0"/></svg>`,
     star: `<svg ${STROKE_ATTRS}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
     car: `<svg ${STROKE_ATTRS}><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></svg>`,
     alertTriangle: `<svg ${STROKE_ATTRS}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,

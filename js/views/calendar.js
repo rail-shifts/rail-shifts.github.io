@@ -149,10 +149,9 @@ export function renderCalendarView(root, ctx) {
     const shifts = getShifts();
     const overlappingIds = calculateOverlapsForShifts(shifts);
     const byDate = groupShiftsByDate(shifts, calState.monthKey);
-    const { cells, rows } = buildCalendarCells(calState.monthKey);
-    const filterActive = calState.filterKey !== 'all' || Boolean((calState.query || '').trim());
-
-    let matchedDaysCount = 0;
+    const { cells } = buildCalendarCells(calState.monthKey);
+    const filterActive = calState.filterKey !== 'all';
+    const activeFilterObj = FILTER_OPTIONS.find(o => o.key === calState.filterKey) || FILTER_OPTIONS[0];
 
     const cellsHtml = cells.map(cell => {
         if (!cell.inMonth) {
@@ -165,18 +164,15 @@ export function renderCalendarView(root, ctx) {
 
         let isMatch = true;
         if (filterActive) {
-            if (calState.filterKey === 'issues' && dayShifts.length > 1 && !(calState.query || '').trim()) {
+            if (calState.filterKey === 'issues' && dayShifts.length > 1) {
                 isMatch = true;
             } else {
-                isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, calState.query, overlappingIds));
+                isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, '', overlappingIds));
             }
-            if (isMatch) matchedDaysCount++;
         }
 
         let workMins = 0, premMins = 0, naltMins = 0, instMins = 0;
         let hasActive = false, hasIssue = dayShifts.length > 1;
-        let firstPremRange = null;
-        const naltDisplayRanges = [];
 
         dayShifts.forEach(s => {
             const active = checkIsShiftActive(s);
@@ -186,50 +182,18 @@ export function renderCalendarView(root, ctx) {
             if (incomplete || overlap) hasIssue = true;
 
             if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
-            if (s.premStartTime && s.premEndTime) {
-                premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
-                if (!firstPremRange) firstPremRange = { start: s.premStartTime, end: s.premEndTime };
-            }
+            if (s.premStartTime && s.premEndTime) premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
             if (s.instructorStartTime && s.instructorEndTime) instMins += calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime);
-
-            const nr = getNaltRanges(s);
-            naltMins += nr.totalMinutes;
-            if (nr.startRange && nr.startRange.start && nr.startRange.end) {
-                naltDisplayRanges.push({ start: nr.startRange.start, end: nr.startRange.end });
-            }
-            if (nr.endRange && nr.endRange.start && nr.endRange.end) {
-                naltDisplayRanges.push({ start: nr.endRange.start, end: nr.endRange.end });
-            }
+            naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
         });
 
-        // Cell middle metric (adapts cleanly to active Spotlight filter!)
+        // Cell middle metric (clean total hours, never clipped)
         let metricHtml = '';
         if (hasShifts) {
-            if (calState.filterKey === 'prem' && firstPremRange) {
-                metricHtml = `
-                    <span class="cal-metric-range is-prem num">
-                        <span>${escapeReportHtml(firstPremRange.start)}</span>
-                        <span>${escapeReportHtml(firstPremRange.end)}</span>
-                    </span>
-                `;
+            if (calState.filterKey === 'prem' && premMins > 0) {
+                metricHtml = `<span class="cal-metric is-prem num">${formatMinutesClock(premMins)}</span>`;
             } else if (calState.filterKey === 'nalt' && naltMins > 0) {
-                if (naltDisplayRanges.length === 1) {
-                    metricHtml = `
-                        <span class="cal-metric-range is-nalt num">
-                            <span>${escapeReportHtml(naltDisplayRanges[0].start)}</span>
-                            <span>${escapeReportHtml(naltDisplayRanges[0].end)}</span>
-                        </span>
-                    `;
-                } else if (naltDisplayRanges.length >= 2) {
-                    metricHtml = `
-                        <span class="cal-metric-range-dual is-nalt num">
-                            <span>${escapeReportHtml(naltDisplayRanges[0].start)}-${escapeReportHtml(naltDisplayRanges[0].end)}</span>
-                            <span>${escapeReportHtml(naltDisplayRanges[1].start)}-${escapeReportHtml(naltDisplayRanges[1].end)}</span>
-                        </span>
-                    `;
-                } else {
-                    metricHtml = `<span class="cal-metric is-nalt num">${formatMinutesClock(naltMins)}</span>`;
-                }
+                metricHtml = `<span class="cal-metric is-nalt num">${formatMinutesClock(naltMins)}</span>`;
             } else if (hasIssue) {
                 metricHtml = `<span class="cal-metric is-issue"><span class="icon icon-md">${ICONS.alertTriangle}</span></span>`;
             } else if (hasActive) {
@@ -268,20 +232,11 @@ export function renderCalendarView(root, ctx) {
         `;
     }).join('');
 
-    const filterChipsHtml = FILTER_OPTIONS.map(opt => `
-        <button type="button" class="filter-chip ${calState.filterKey === opt.key ? 'active' : ''}" data-filter="${opt.key}">
+    const filterItemsHtml = FILTER_OPTIONS.map(opt => `
+        <button type="button" class="filter-pop-item ${calState.filterKey === opt.key ? 'active' : ''}" data-filter="${opt.key}">
             ${opt.label}
         </button>
     `).join('');
-
-    const filterCountLabel = filterActive
-        ? (matchedDaysCount === 0 ? '0 ימים' : (matchedDaysCount === 1 ? 'יום 1' : `${matchedDaysCount} ימים`))
-        : '';
-
-    const slideClass = calState.slideDir === 'next'
-        ? 'cal-slide-next'
-        : (calState.slideDir === 'prev' ? 'cal-slide-prev' : '');
-    calState.slideDir = null;
 
     root.innerHTML = `
         <section class="calendar-screen">
@@ -300,38 +255,37 @@ export function renderCalendarView(root, ctx) {
                 </div>
 
                 <div class="cal-header-actions">
-                    <button type="button" class="icon-btn cal-action-btn ${calState.filterOpen || filterActive ? 'is-active' : ''}" id="btnCalFilter" aria-label="סינון משמרות" title="סינון">
-                        <span class="icon icon-md">${ICONS.filter}</span>
-                        ${filterActive ? '<span class="action-active-dot"></span>' : ''}
-                    </button>
+                    ${filterActive ? `
+                    <button type="button" class="active-filter-pill" id="btnClearActiveFilter" title="בטל סינון">
+                        <span>${escapeReportHtml(activeFilterObj.label)}</span>
+                        <span class="icon icon-sm">${ICONS.x}</span>
+                    </button>` : ''}
+
+                    <div class="cal-filter-anchor">
+                        <button type="button" class="icon-btn cal-action-btn ${calState.filterOpen || filterActive ? 'is-active' : ''}" id="btnCalFilter" aria-label="סינון משמרות" title="סינון">
+                            <span class="icon icon-md">${ICONS.filter}</span>
+                            ${filterActive ? '<span class="action-active-dot"></span>' : ''}
+                        </button>
+                        ${calState.filterOpen ? `
+                        <div class="cal-popover-backdrop" id="calFilterBackdrop"></div>
+                        <div class="cal-filter-popover" role="menu" aria-label="בחירת מסנן">
+                            <div class="cal-filter-popover-title">סינון לוח</div>
+                            <div class="cal-filter-popover-grid" id="calFilterPopoverGrid">${filterItemsHtml}</div>
+                        </div>
+                        ` : ''}
+                    </div>
+
                     <button type="button" class="icon-btn cal-action-btn" id="btnCalSummary" aria-label="סיכום חודשי והפקת דוח" title="סיכום חודשי">
                         <span class="icon icon-md">${ICONS.barChart}</span>
                     </button>
                 </div>
             </div>
 
-            ${calState.filterOpen ? `
-            <div class="cal-filter-panel">
-                <div class="filter-chips-row" id="calFilterChips">${filterChipsHtml}</div>
-                <div class="filter-search-row">
-                    <div class="filter-search-box">
-                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.search}</span>
-                        <input type="text" id="calSearchInput" class="filter-search-input" placeholder="חיפוש סידור או הערה..." value="${escapeReportHtml(calState.query || '')}">
-                        ${calState.query ? `<button type="button" class="filter-clear-x" id="btnClearQuery" aria-label="נקה">${ICONS.x}</button>` : ''}
-                    </div>
-                    ${filterActive ? `
-                    <span class="filter-count-pill">${filterCountLabel}</span>
-                    <button type="button" class="auth-link-btn" id="btnResetFilters" style="white-space:nowrap;">איפוס</button>
-                    ` : ''}
-                </div>
-            </div>
-            ` : ''}
-
             <div class="card cal-board-card" id="calBoardCard">
                 <div class="cal-weekdays">
                     ${WEEKDAYS_HE.map((d, idx) => `<div class="cal-weekday ${idx === 6 ? 'is-sat' : ''}">${d}</div>`).join('')}
                 </div>
-                <div class="cal-grid ${slideClass}">
+                <div class="cal-grid">
                     ${cellsHtml}
                 </div>
             </div>
@@ -340,12 +294,10 @@ export function renderCalendarView(root, ctx) {
 
     // Wire month navigation
     root.querySelector('#btnCalPrev').addEventListener('click', () => {
-        calState.slideDir = 'prev';
         calState.monthKey = shiftMonthKey(calState.monthKey, -1);
         renderCalendarView(root, ctx);
     });
     root.querySelector('#btnCalNext').addEventListener('click', () => {
-        calState.slideDir = 'next';
         calState.monthKey = shiftMonthKey(calState.monthKey, 1);
         renderCalendarView(root, ctx);
     });
@@ -356,51 +308,37 @@ export function renderCalendarView(root, ctx) {
         });
     });
 
-    // Wire Spotlight filter toggle & chips
-    root.querySelector('#btnCalFilter').addEventListener('click', () => {
+    // Wire Spotlight filter popover
+    root.querySelector('#btnCalFilter').addEventListener('click', (e) => {
+        e.stopPropagation();
         calState.filterOpen = !calState.filterOpen;
         renderCalendarView(root, ctx);
     });
 
+    const clearPill = root.querySelector('#btnClearActiveFilter');
+    if (clearPill) {
+        clearPill.addEventListener('click', () => {
+            calState.filterKey = 'all';
+            calState.filterOpen = false;
+            renderCalendarView(root, ctx);
+        });
+    }
+
     if (calState.filterOpen) {
-        root.querySelectorAll('#calFilterChips .filter-chip').forEach(btn => {
+        const backdrop = root.querySelector('#calFilterBackdrop');
+        if (backdrop) {
+            backdrop.addEventListener('click', () => {
+                calState.filterOpen = false;
+                renderCalendarView(root, ctx);
+            });
+        }
+        root.querySelectorAll('#calFilterPopoverGrid .filter-pop-item').forEach(btn => {
             btn.addEventListener('click', () => {
-                const key = btn.dataset.filter;
-                calState.filterKey = (calState.filterKey === key && key !== 'all') ? 'all' : key;
+                calState.filterKey = btn.dataset.filter;
+                calState.filterOpen = false;
                 renderCalendarView(root, ctx);
             });
         });
-
-        const searchInput = root.querySelector('#calSearchInput');
-        if (searchInput) {
-            searchInput.addEventListener('input', (e) => {
-                calState.query = e.target.value;
-                const pos = e.target.selectionStart;
-                renderCalendarView(root, ctx);
-                const nextInput = document.getElementById('calSearchInput');
-                if (nextInput) {
-                    nextInput.focus();
-                    try { nextInput.setSelectionRange(pos, pos); } catch { /* noop */ }
-                }
-            });
-        }
-
-        const clearQ = root.querySelector('#btnClearQuery');
-        if (clearQ) {
-            clearQ.addEventListener('click', () => {
-                calState.query = '';
-                renderCalendarView(root, ctx);
-            });
-        }
-
-        const resetBtn = root.querySelector('#btnResetFilters');
-        if (resetBtn) {
-            resetBtn.addEventListener('click', () => {
-                calState.filterKey = 'all';
-                calState.query = '';
-                renderCalendarView(root, ctx);
-            });
-        }
     }
 
     // Wire Monthly Summary & PDF sheet
@@ -427,9 +365,7 @@ export function renderCalendarView(root, ctx) {
             const dx = e.changedTouches[0].clientX - sx;
             const dy = e.changedTouches[0].clientY - sy;
             if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-                // RTL intuitive swipe: swipe right -> next month, swipe left -> previous month
                 const delta = dx > 0 ? 1 : -1;
-                calState.slideDir = delta > 0 ? 'next' : 'prev';
                 calState.monthKey = shiftMonthKey(calState.monthKey, delta);
                 renderCalendarView(root, ctx);
             }
