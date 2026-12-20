@@ -480,6 +480,19 @@ function subtractMinutesFromTime(timeStr, minsToSub) {
     return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
 }
 
+function getNaltRanges(shift) {
+    if (!shift) return { startRange: null, endRange: null, totalMinutes: 0 };
+    const startMins = Number(shift.naltStartMinutes) || 0;
+    const endMins = Number(shift.naltEndMinutes) || 0;
+    const startRange = startMins > 0
+        ? { mins: startMins, start: shift.startTime || '', end: shift.startTime ? addMinutesToTime(shift.startTime, startMins) : '' }
+        : null;
+    const endRange = endMins > 0
+        ? { mins: endMins, start: shift.endTime ? subtractMinutesFromTime(shift.endTime, endMins) : '', end: shift.endTime || '' }
+        : null;
+    return { startRange, endRange, totalMinutes: startMins + endMins };
+}
+
 function parseSiddurDisplay(siddur) {
     if (!siddur || !siddur.trim()) return { primary: '', secondary: '' };
     const text = siddur.trim();
@@ -1290,7 +1303,10 @@ function runAllTests() {
                     { desc: 'פילטר לילה מזהה משמרת ב-22:00', actual: matchesCalendarFilter(sNalt, 'night') && !matchesCalendarFilter(sPrem, 'night'), expected: true },
                     { desc: 'פילטר הערות מזהה משמרת עם הערה', actual: matchesCalendarFilter(sNalt, 'notes') && !matchesCalendarFilter(sPrem, 'notes'), expected: true },
                     { desc: 'פילטר אזהרות מזהה גם משמרת חסרת יציאה וגם חפיפה', actual: matchesCalendarFilter(sIncomplete, 'issues', '', overlaps) && matchesCalendarFilter(sNalt, 'issues', '', overlaps) && !matchesCalendarFilter(sPrem, 'issues', '', overlaps), expected: true },
-                    { desc: 'חיפוש טקסט לפי סידור או הערה עובד בשילוב פילטר', actual: matchesCalendarFilter(sPrem, 'prem', '4717') && !matchesCalendarFilter(sPrem, 'prem', '9999'), expected: true }
+                    { desc: 'חיפוש טקסט לפי סידור או הערה עובד בשילוב פילטר', actual: matchesCalendarFilter(sPrem, 'prem', '4717') && !matchesCalendarFilter(sPrem, 'prem', '9999'), expected: true },
+                    { desc: 'נל״ת הלוך 40 דק׳ ב-06:00 מחושב קדימה ל-06:00–06:40', actual: (() => { const r = getNaltRanges({ startTime: '06:00', endTime: '18:00', naltStartMinutes: 40, naltEndMinutes: 0 }); return `${r.startRange.start}-${r.startRange.end}`; })(), expected: '06:00-06:40' },
+                    { desc: 'נל״ת חזור שעתיים ביציאה ב-18:00 מחושב אחורה ל-16:00–18:00', actual: (() => { const r = getNaltRanges({ startTime: '06:00', endTime: '18:00', naltStartMinutes: 0, naltEndMinutes: 120 }); return `${r.endRange.start}-${r.endRange.end}`; })(), expected: '16:00-18:00' },
+                    { desc: 'נל״ת חזור חוצה חצות (יציאה 00:30, נל״ת שעה) מחושב ל-23:30–00:30', actual: (() => { const r = getNaltRanges({ startTime: '18:00', endTime: '00:30', naltStartMinutes: 0, naltEndMinutes: 60 }); return `${r.endRange.start}-${r.endRange.end}`; })(), expected: '23:30-00:30' }
                 ];
             })()
         }

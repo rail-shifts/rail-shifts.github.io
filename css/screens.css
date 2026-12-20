@@ -863,28 +863,12 @@
     line-height: 1.45;
 }
 
-/* ---------- 10. Full-Screen Monthly Calendar & Bottom Sheets (Stage 3) ---------- */
-.app-shell.calendar-mode .app-scroll-area {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 10px);
-}
-
-.app-shell.calendar-mode #appMain {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-
+/* ---------- 10. Monthly Calendar & Bottom Sheets (Stage 3) ---------- */
 .calendar-screen {
-    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     padding-top: 12px;
-    min-height: 0;
 }
 
 .cal-header {
@@ -1057,30 +1041,31 @@
     height: 14px;
 }
 
-.filter-result-note {
-    font-size: 0.78rem;
-    font-weight: 700;
+.filter-count-pill {
+    padding: 3px 8px;
+    border-radius: var(--radius-full);
+    background: var(--brand-soft);
     color: var(--brand);
-    padding-inline: 2px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
-/* Full-Height Calendar Board */
+/* Balanced Monthly Calendar Board */
 .cal-board-card {
-    flex: 1;
     display: flex;
     flex-direction: column;
-    padding: 8px 6px 6px;
-    min-height: 0;
+    padding: 10px 8px 8px;
     overflow: hidden;
 }
 
 .cal-weekdays {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    padding-bottom: 6px;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 4px;
-    flex-shrink: 0;
+    margin-bottom: 6px;
 }
 
 .cal-weekday {
@@ -1095,11 +1080,28 @@
 }
 
 .cal-grid {
-    flex: 1;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 3px;
-    min-height: 0;
+    grid-auto-rows: 72px;
+    gap: 4px;
+}
+
+.cal-grid.cal-slide-next {
+    animation: calSlideFromLeft 0.19s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cal-grid.cal-slide-prev {
+    animation: calSlideFromRight 0.19s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes calSlideFromLeft {
+    from { opacity: 0.35; transform: translateX(-22px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes calSlideFromRight {
+    from { opacity: 0.35; transform: translateX(22px); }
+    to { opacity: 1; transform: translateX(0); }
 }
 
 .cal-cell {
@@ -1221,6 +1223,38 @@
 
 .cal-metric.is-issue {
     color: var(--danger);
+}
+
+.cal-metric-range {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.cal-metric-range.is-prem { color: var(--prem); }
+.cal-metric-range.is-nalt { color: var(--nalt); }
+
+.cal-metric-range-dual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.54rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+}
+
+.cal-metric-range-dual.is-nalt { color: var(--nalt); }
+
+.detail-nalt-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .cal-cell-dots {

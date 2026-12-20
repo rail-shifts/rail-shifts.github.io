@@ -10,6 +10,7 @@ import {
     formatMinutesClock,
     formatMinutesToDisplay,
     formatMonthName,
+    getNaltRanges,
     getShiftTypeByStart,
     matchesCalendarFilter,
     escapeReportHtml
@@ -164,12 +165,18 @@ export function renderCalendarView(root, ctx) {
 
         let isMatch = true;
         if (filterActive) {
-            isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, calState.query, overlappingIds));
+            if (calState.filterKey === 'issues' && dayShifts.length > 1 && !(calState.query || '').trim()) {
+                isMatch = true;
+            } else {
+                isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, calState.query, overlappingIds));
+            }
             if (isMatch) matchedDaysCount++;
         }
 
         let workMins = 0, premMins = 0, naltMins = 0, instMins = 0;
-        let hasActive = false, hasIssue = false;
+        let hasActive = false, hasIssue = dayShifts.length > 1;
+        let firstPremRange = null;
+        const naltDisplayRanges = [];
 
         dayShifts.forEach(s => {
             const active = checkIsShiftActive(s);
@@ -179,33 +186,64 @@ export function renderCalendarView(root, ctx) {
             if (incomplete || overlap) hasIssue = true;
 
             if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
-            if (s.premStartTime && s.premEndTime) premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
+            if (s.premStartTime && s.premEndTime) {
+                premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
+                if (!firstPremRange) firstPremRange = { start: s.premStartTime, end: s.premEndTime };
+            }
             if (s.instructorStartTime && s.instructorEndTime) instMins += calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime);
-            naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+
+            const nr = getNaltRanges(s);
+            naltMins += nr.totalMinutes;
+            if (nr.startRange && nr.startRange.start && nr.startRange.end) {
+                naltDisplayRanges.push({ start: nr.startRange.start, end: nr.startRange.end });
+            }
+            if (nr.endRange && nr.endRange.start && nr.endRange.end) {
+                naltDisplayRanges.push({ start: nr.endRange.start, end: nr.endRange.end });
+            }
         });
 
         // Cell middle metric (adapts cleanly to active Spotlight filter!)
         let metricHtml = '';
         if (hasShifts) {
-            if (calState.filterKey === 'prem' && premMins > 0) {
-                metricHtml = `<span class="cal-metric is-prem num">${formatMinutesClock(premMins)}</span>`;
+            if (calState.filterKey === 'prem' && firstPremRange) {
+                metricHtml = `
+                    <span class="cal-metric-range is-prem num">
+                        <span>${escapeReportHtml(firstPremRange.start)}</span>
+                        <span>${escapeReportHtml(firstPremRange.end)}</span>
+                    </span>
+                `;
             } else if (calState.filterKey === 'nalt' && naltMins > 0) {
-                metricHtml = `<span class="cal-metric is-nalt num">${formatMinutesClock(naltMins)}</span>`;
+                if (naltDisplayRanges.length === 1) {
+                    metricHtml = `
+                        <span class="cal-metric-range is-nalt num">
+                            <span>${escapeReportHtml(naltDisplayRanges[0].start)}</span>
+                            <span>${escapeReportHtml(naltDisplayRanges[0].end)}</span>
+                        </span>
+                    `;
+                } else if (naltDisplayRanges.length >= 2) {
+                    metricHtml = `
+                        <span class="cal-metric-range-dual is-nalt num">
+                            <span>${escapeReportHtml(naltDisplayRanges[0].start)}-${escapeReportHtml(naltDisplayRanges[0].end)}</span>
+                            <span>${escapeReportHtml(naltDisplayRanges[1].start)}-${escapeReportHtml(naltDisplayRanges[1].end)}</span>
+                        </span>
+                    `;
+                } else {
+                    metricHtml = `<span class="cal-metric is-nalt num">${formatMinutesClock(naltMins)}</span>`;
+                }
+            } else if (hasIssue) {
+                metricHtml = `<span class="cal-metric is-issue"><span class="icon icon-md">${ICONS.alertTriangle}</span></span>`;
             } else if (hasActive) {
                 metricHtml = `<span class="cal-metric is-active">פעילה</span>`;
-            } else if (hasIssue && workMins === 0) {
-                metricHtml = `<span class="cal-metric is-issue"><span class="icon icon-sm">${ICONS.alertTriangle}</span></span>`;
             } else if (workMins > 0) {
                 metricHtml = `<span class="cal-metric num">${formatMinutesClock(workMins)}</span>`;
             }
         }
 
-        // Subtle dots row at bottom of cell
+        // Subtle dots row at bottom of cell (valid shift attributes only — no red error dot)
         const dots = [];
         if (premMins > 0) dots.push('<span class="cal-dot dot-prem"></span>');
         if (naltMins > 0) dots.push('<span class="cal-dot dot-nalt"></span>');
         if (instMins > 0) dots.push('<span class="cal-dot dot-inst"></span>');
-        if (hasIssue) dots.push('<span class="cal-dot dot-danger"></span>');
 
         const classes = [
             'cal-cell',
@@ -236,9 +274,14 @@ export function renderCalendarView(root, ctx) {
         </button>
     `).join('');
 
-    const filterSummaryText = filterActive
-        ? (matchedDaysCount === 0 ? 'אין ימים מתאימים בחודש זה' : (matchedDaysCount === 1 ? 'יום אחד מתאים בחודש זה' : `${matchedDaysCount} ימים מתאימים בחודש זה`))
+    const filterCountLabel = filterActive
+        ? (matchedDaysCount === 0 ? '0 ימים' : (matchedDaysCount === 1 ? 'יום 1' : `${matchedDaysCount} ימים`))
         : '';
+
+    const slideClass = calState.slideDir === 'next'
+        ? 'cal-slide-next'
+        : (calState.slideDir === 'prev' ? 'cal-slide-prev' : '');
+    calState.slideDir = null;
 
     root.innerHTML = `
         <section class="calendar-screen">
@@ -276,9 +319,11 @@ export function renderCalendarView(root, ctx) {
                         <input type="text" id="calSearchInput" class="filter-search-input" placeholder="חיפוש סידור או הערה..." value="${escapeReportHtml(calState.query || '')}">
                         ${calState.query ? `<button type="button" class="filter-clear-x" id="btnClearQuery" aria-label="נקה">${ICONS.x}</button>` : ''}
                     </div>
-                    ${filterActive ? `<button type="button" class="auth-link-btn" id="btnResetFilters" style="white-space:nowrap;">איפוס</button>` : ''}
+                    ${filterActive ? `
+                    <span class="filter-count-pill">${filterCountLabel}</span>
+                    <button type="button" class="auth-link-btn" id="btnResetFilters" style="white-space:nowrap;">איפוס</button>
+                    ` : ''}
                 </div>
-                ${filterActive ? `<div class="filter-result-note">${filterSummaryText}</div>` : ''}
             </div>
             ` : ''}
 
@@ -286,7 +331,7 @@ export function renderCalendarView(root, ctx) {
                 <div class="cal-weekdays">
                     ${WEEKDAYS_HE.map((d, idx) => `<div class="cal-weekday ${idx === 6 ? 'is-sat' : ''}">${d}</div>`).join('')}
                 </div>
-                <div class="cal-grid" style="grid-template-rows: repeat(${rows}, minmax(0, 1fr));">
+                <div class="cal-grid ${slideClass}">
                     ${cellsHtml}
                 </div>
             </div>
@@ -295,10 +340,12 @@ export function renderCalendarView(root, ctx) {
 
     // Wire month navigation
     root.querySelector('#btnCalPrev').addEventListener('click', () => {
+        calState.slideDir = 'prev';
         calState.monthKey = shiftMonthKey(calState.monthKey, -1);
         renderCalendarView(root, ctx);
     });
     root.querySelector('#btnCalNext').addEventListener('click', () => {
+        calState.slideDir = 'next';
         calState.monthKey = shiftMonthKey(calState.monthKey, 1);
         renderCalendarView(root, ctx);
     });
@@ -381,7 +428,9 @@ export function renderCalendarView(root, ctx) {
             const dy = e.changedTouches[0].clientY - sy;
             if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.4) {
                 // RTL intuitive swipe: swipe right -> next month, swipe left -> previous month
-                calState.monthKey = shiftMonthKey(calState.monthKey, dx > 0 ? 1 : -1);
+                const delta = dx > 0 ? 1 : -1;
+                calState.slideDir = delta > 0 ? 'next' : 'prev';
+                calState.monthKey = shiftMonthKey(calState.monthKey, delta);
                 renderCalendarView(root, ctx);
             }
         }, { passive: true });
@@ -481,16 +530,29 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                     `);
                 }
 
-                if (naltTotal > 0) {
-                    const parts = [];
-                    if (naltStart > 0) parts.push(`הלוך ${formatMinutesToDisplay(naltStart)}`);
-                    if (naltEnd > 0) parts.push(`חזור ${formatMinutesToDisplay(naltEnd)}`);
+                const naltRanges = getNaltRanges(s);
+                if (naltRanges.totalMinutes > 0) {
+                    const lines = [];
+                    if (naltRanges.startRange) {
+                        const sr = naltRanges.startRange;
+                        const rangeTxt = (sr.start && sr.end)
+                            ? `<span class="num">${escapeReportHtml(sr.start)} – ${escapeReportHtml(sr.end)} (${formatMinutesToDisplay(sr.mins)})</span>`
+                            : `<span class="num">${formatMinutesToDisplay(sr.mins)}</span>`;
+                        lines.push(`<div>הלוך: ${rangeTxt}</div>`);
+                    }
+                    if (naltRanges.endRange) {
+                        const er = naltRanges.endRange;
+                        const rangeTxt = (er.start && er.end)
+                            ? `<span class="num">${escapeReportHtml(er.start)} – ${escapeReportHtml(er.end)} (${formatMinutesToDisplay(er.mins)})</span>`
+                            : `<span class="num">${formatMinutesToDisplay(er.mins)}</span>`;
+                        lines.push(`<div>חזור: ${rangeTxt}</div>`);
+                    }
                     detailRows.push(`
                         <div class="detail-row">
                             <span class="detail-icon is-nalt"><span class="icon icon-md">${ICONS.car}</span></span>
                             <div class="detail-text">
-                                <span class="detail-label">נל״ת (${formatMinutesToDisplay(naltTotal)})</span>
-                                <span class="detail-val">${escapeReportHtml(parts.join(' • '))}</span>
+                                <span class="detail-label">נל״ת (${formatMinutesToDisplay(naltRanges.totalMinutes)})</span>
+                                <div class="detail-val detail-nalt-lines">${lines.join('')}</div>
                             </div>
                         </div>
                     `);

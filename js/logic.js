@@ -107,6 +107,33 @@ export function subtractMinutesFromTime(timeStr, minsToSub) {
     return addMinutesToTime(timeStr, -minsToSub);
 }
 
+// Computes actual clock ranges for NALT within shift bounds:
+// - Outbound (הלוך): from shift startTime forward by naltStartMinutes
+// - Return (חזור): from shift endTime backward by naltEndMinutes
+export function getNaltRanges(shift) {
+    if (!shift) return { startRange: null, endRange: null, totalMinutes: 0 };
+    const startMins = Number(shift.naltStartMinutes) || 0;
+    const endMins = Number(shift.naltEndMinutes) || 0;
+
+    const startRange = startMins > 0
+        ? {
+            mins: startMins,
+            start: shift.startTime || '',
+            end: shift.startTime ? addMinutesToTime(shift.startTime, startMins) : ''
+        }
+        : null;
+
+    const endRange = endMins > 0
+        ? {
+            mins: endMins,
+            start: shift.endTime ? subtractMinutesFromTime(shift.endTime, endMins) : '',
+            end: shift.endTime || ''
+        }
+        : null;
+
+    return { startRange, endRange, totalMinutes: startMins + endMins };
+}
+
 export function parseInputToMinutes(val) {
     if (!val) return 0;
     const str = String(val).trim();
