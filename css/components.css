@@ -368,6 +368,11 @@
     pointer-events: auto;
 }
 
+.modal-backdrop.closing {
+    opacity: 0;
+    pointer-events: auto;
+}
+
 .modal-backdrop.center-modal {
     align-items: center;
     padding: 20px;

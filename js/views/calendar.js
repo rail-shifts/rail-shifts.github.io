@@ -2,7 +2,6 @@
 import { ICONS } from '../icons.js';
 import { showDialog } from '../dialog.js';
 import { exportMonthReport } from '../report.js';
-import { refreshStatusBarColor } from '../theme.js';
 import {
     HEBREW_MONTHS,
     calculateDurationMinutes,
@@ -383,13 +382,10 @@ export function renderCalendarView(root, ctx) {
     }
 }
 
-let daySheetCloseTimer = null;
+let isDaySheetClosing = false;
 
 function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
-    if (daySheetCloseTimer) {
-        clearTimeout(daySheetCloseTimer);
-        daySheetCloseTimer = null;
-    }
+    if (isDaySheetClosing) return;
     const existing = document.getElementById('dayDetailSheet');
     if (existing) existing.remove();
 
@@ -403,13 +399,14 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
     const close = () => {
         if (closed) return;
         closed = true;
+        isDaySheetClosing = true;
         overlay.classList.remove('open');
+        overlay.classList.add('closing');
         document.body.classList.remove('no-scroll');
-        daySheetCloseTimer = setTimeout(() => {
+        setTimeout(() => {
             overlay.remove();
-            daySheetCloseTimer = null;
-            refreshStatusBarColor();
-        }, 250);
+            isDaySheetClosing = false;
+        }, 240);
     };
 
     const renderContent = () => {
@@ -640,8 +637,9 @@ function openMonthPickerSheet(calState, shifts, onSelectMonth) {
 
     const close = () => {
         overlay.classList.remove('open');
+        overlay.classList.add('closing');
         document.body.classList.remove('no-scroll');
-        setTimeout(() => { overlay.remove(); refreshStatusBarColor(); }, 220);
+        setTimeout(() => overlay.remove(), 230);
     };
 
     const render = () => {
@@ -757,8 +755,9 @@ function openMonthlySummarySheet(monthKey, shifts, onNotify) {
 
     const close = () => {
         overlay.classList.remove('open');
+        overlay.classList.add('closing');
         document.body.classList.remove('no-scroll');
-        setTimeout(() => { overlay.remove(); refreshStatusBarColor(); }, 220);
+        setTimeout(() => overlay.remove(), 230);
     };
 
     attachSwipeToClose(overlay.querySelector('.sheet-panel'), close);

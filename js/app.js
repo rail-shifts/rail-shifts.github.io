@@ -521,6 +521,31 @@ function initDynamicFavicon() {
     } catch { /* noop */ }
 }
 
+function preloadImageWithTimeout(url, timeoutMs = 1500) {
+    if (!url) return Promise.resolve();
+    return new Promise(resolve => {
+        const timer = setTimeout(resolve, timeoutMs);
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.onload = () => { clearTimeout(timer); resolve(); };
+        img.onerror = () => { clearTimeout(timer); resolve(); };
+        img.src = url;
+    });
+}
+
+function waitForInitialReady(photoURL) {
+    const fontsReady = (document.fonts && document.fonts.ready)
+        ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))])
+        : Promise.resolve();
+    return Promise.all([fontsReady, preloadImageWithTimeout(photoURL, 1500)]);
+}
+
+function hideSplashAfterPaint() {
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => hideSplash());
+    });
+}
+
 function bootstrap() {
     initThemeListener();
     initDynamicFavicon();
@@ -536,18 +561,19 @@ function bootstrap() {
     }
 
     // Safety timeout in case offline Firebase Auth check takes too long
-    const splashFallbackTimer = setTimeout(() => {
+    const splashFallbackTimer = setTimeout(async () => {
         if (!state.initialized) {
             state.initialized = true;
+            await waitForInitialReady('');
             if (state.isGuest) {
                 saveLocalShifts(loadLocalShifts());
                 renderAppShell();
             } else {
                 showAuthOnly();
             }
-            hideSplash();
+            hideSplashAfterPaint();
         }
-    }, 3500);
+    }, 6000);
 
     observeAuth(async (user) => {
         clearTimeout(splashFallbackTimer);
@@ -557,17 +583,22 @@ function bootstrap() {
         if (user) {
             state.isGuest = false;
             localStorage.removeItem(GUEST_MODE_KEY);
-            state.isInstructor = await checkInstructorPermission(user.uid);
-            window.isUserInstructor = state.isInstructor;
-            await syncUserData(user);
+            const [isInst] = await Promise.all([
+                checkInstructorPermission(user.uid),
+                syncUserData(user),
+                waitForInitialReady(user.photoURL || '')
+            ]);
+            state.isInstructor = isInst;
+            window.isUserInstructor = isInst;
             recordAppUser(user);
             state.initialized = true;
             if (state.currentView !== 'profile') state.currentView = 'home';
             renderAppShell();
-            hideSplash();
+            hideSplashAfterPaint();
         } else {
             state.isInstructor = false;
             window.isUserInstructor = false;
+            await waitForInitialReady('');
             state.initialized = true;
             if (state.isGuest) {
                 saveLocalShifts(loadLocalShifts());
@@ -575,7 +606,7 @@ function bootstrap() {
             } else {
                 showAuthOnly();
             }
-            hideSplash();
+            hideSplashAfterPaint();
         }
     });
 }
