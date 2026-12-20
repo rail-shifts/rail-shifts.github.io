@@ -27,6 +27,19 @@ export function applyTheme(pref = getSavedThemePreference()) {
     return effective;
 }
 
+// Forces iOS WebKit to repaint the status bar to the current theme color after closing overlays
+export function refreshStatusBarColor() {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (!metaTheme) return;
+    const effective = resolveEffectiveTheme(getSavedThemePreference());
+    const target = effective === 'dark' ? DARK_META_COLOR : LIGHT_META_COLOR;
+    const nudge = effective === 'dark' ? '#0B0F1B' : '#F3F5FA';
+    metaTheme.setAttribute('content', nudge);
+    requestAnimationFrame(() => {
+        metaTheme.setAttribute('content', target);
+    });
+}
+
 export function setThemePreference(pref) {
     const clean = (pref === 'light' || pref === 'dark' || pref === 'system') ? pref : 'system';
     localStorage.setItem(THEME_STORAGE_KEY, clean);

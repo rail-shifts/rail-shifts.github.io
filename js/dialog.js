@@ -1,5 +1,6 @@
 // Clean reusable modal dialog (Alert / Confirm) matching RailShift v2 tokens
 import { escapeReportHtml } from './logic.js';
+import { refreshStatusBarColor } from './theme.js';
 
 export function showDialog({
     title = 'שים לב',
@@ -31,7 +32,7 @@ export function showDialog({
         const close = (result) => {
             overlay.classList.remove('open');
             document.body.classList.remove('no-scroll');
-            setTimeout(() => overlay.remove(), 210);
+            setTimeout(() => { overlay.remove(); refreshStatusBarColor(); }, 210);
             resolve(result);
         };
 

@@ -1,6 +1,7 @@
 // Bilingual Terms of Use, Copyright & Privacy modal (HE / EN switcher)
 import { ICONS } from './icons.js';
 import { APP_COPYRIGHT, APP_VERSION_LABEL } from './version.js';
+import { refreshStatusBarColor } from './theme.js';
 
 const TERMS_HE = `
     <div class="terms-content">
@@ -89,6 +90,7 @@ export function openTermsModal() {
         const close = () => {
             overlay.classList.remove('open');
             document.body.classList.remove('no-scroll');
+            setTimeout(refreshStatusBarColor, 230);
         };
         overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
         overlay.querySelector('#btnCloseTerms').addEventListener('click', close);

@@ -352,10 +352,7 @@
 /* Dialog / Modal & Bottom Sheet */
 .modal-backdrop {
     position: fixed;
-    top: var(--safe-top);
-    right: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0;
     z-index: var(--z-dialog);
     background: var(--backdrop);
     display: flex;

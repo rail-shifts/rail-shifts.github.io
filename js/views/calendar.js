@@ -2,6 +2,7 @@
 import { ICONS } from '../icons.js';
 import { showDialog } from '../dialog.js';
 import { exportMonthReport } from '../report.js';
+import { refreshStatusBarColor } from '../theme.js';
 import {
     HEBREW_MONTHS,
     calculateDurationMinutes,
@@ -22,11 +23,11 @@ const FILTER_OPTIONS = [
     { key: 'all', label: 'הכל' },
     { key: 'prem', label: 'פרמיה' },
     { key: 'nalt', label: 'נל״ת' },
+    { key: 'notes', label: 'הערות' },
+    { key: 'issues', label: 'אזהרות' },
     { key: 'morning', label: 'בוקר' },
     { key: 'noon', label: 'צהריים' },
-    { key: 'night', label: 'לילה' },
-    { key: 'notes', label: 'הערות' },
-    { key: 'issues', label: 'אזהרות' }
+    { key: 'night', label: 'לילה' }
 ];
 
 function pad2(n) {
@@ -382,7 +383,13 @@ export function renderCalendarView(root, ctx) {
     }
 }
 
+let daySheetCloseTimer = null;
+
 function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
+    if (daySheetCloseTimer) {
+        clearTimeout(daySheetCloseTimer);
+        daySheetCloseTimer = null;
+    }
     const existing = document.getElementById('dayDetailSheet');
     if (existing) existing.remove();
 
@@ -392,10 +399,17 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
     document.body.appendChild(overlay);
     document.body.classList.add('no-scroll');
 
+    let closed = false;
     const close = () => {
+        if (closed) return;
+        closed = true;
         overlay.classList.remove('open');
         document.body.classList.remove('no-scroll');
-        setTimeout(() => overlay.remove(), 250);
+        daySheetCloseTimer = setTimeout(() => {
+            overlay.remove();
+            daySheetCloseTimer = null;
+            refreshStatusBarColor();
+        }, 250);
     };
 
     const renderContent = () => {
@@ -627,7 +641,7 @@ function openMonthPickerSheet(calState, shifts, onSelectMonth) {
     const close = () => {
         overlay.classList.remove('open');
         document.body.classList.remove('no-scroll');
-        setTimeout(() => overlay.remove(), 220);
+        setTimeout(() => { overlay.remove(); refreshStatusBarColor(); }, 220);
     };
 
     const render = () => {
@@ -744,7 +758,7 @@ function openMonthlySummarySheet(monthKey, shifts, onNotify) {
     const close = () => {
         overlay.classList.remove('open');
         document.body.classList.remove('no-scroll');
-        setTimeout(() => overlay.remove(), 220);
+        setTimeout(() => { overlay.remove(); refreshStatusBarColor(); }, 220);
     };
 
     attachSwipeToClose(overlay.querySelector('.sheet-panel'), close);
