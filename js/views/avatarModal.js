@@ -1,4 +1,4 @@
-// RailShift v2 — Full-Screen Avatar Picker & Pinch-to-Zoom Circular Image Cropper
+// RailShift v2 — Full-Screen Avatar Picker (Mosaic Grid) & Movable/Resizable Frame Cropper
 import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 
@@ -8,29 +8,7 @@ export const PRESET_AVATARS = [
     { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=2' }
 ];
 
-function getLastCustomKey(uid) {
-    return uid ? `railshift_last_custom_avatar_${uid}` : '';
-}
-
-function loadLastCustomAvatar(uid, profile) {
-    if (profile && profile.avatarType === 'custom' && profile.avatarValue && profile.avatarValue.startsWith('data:image/')) {
-        return profile.avatarValue;
-    }
-    if (!uid) return '';
-    try {
-        const saved = localStorage.getItem(getLastCustomKey(uid)) || '';
-        return saved.startsWith('data:image/') ? saved : '';
-    } catch {
-        return '';
-    }
-}
-
-function saveLastCustomAvatar(uid, dataUrl) {
-    if (!uid || !dataUrl) return;
-    try {
-        localStorage.setItem(getLastCustomKey(uid), dataUrl);
-    } catch { /* noop */ }
-}
+const RESET_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
 
 export function resolveAvatarSrc(user, profile) {
     if (!user) return '';
@@ -74,20 +52,17 @@ export function openAvatarPickerModal({
 
     let draftType = profile.avatarType || 'google';
     let draftValue = profile.avatarValue || '';
-    let lastCustomUrl = loadLastCustomAvatar(user.uid, profile);
 
     const getDraftSrc = () => resolveAvatarSrc(user, { avatarType: draftType, avatarValue: draftValue });
-
-    const RESET_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
 
     const overlay = document.createElement('div');
     overlay.id = 'avatarPickerModal';
     overlay.className = 'avatar-fullscreen-overlay';
 
     const buildUploadTileInner = () => {
-        if (lastCustomUrl) {
+        if (draftType === 'custom' && draftValue && draftValue.startsWith('data:image/')) {
             return `
-                <img src="${escapeReportHtml(lastCustomUrl)}" alt="תמונה אישית">
+                <img src="${escapeReportHtml(draftValue)}" alt="תמונה אישית">
                 <span class="avatar-square-circle-guide" aria-hidden="true"></span>
                 <span class="avatar-upload-cam-overlay" aria-hidden="true">
                     <span class="icon icon-md">${ICONS.camera}</span>
@@ -104,13 +79,10 @@ export function openAvatarPickerModal({
     };
 
     const presetsHtml = PRESET_AVATARS.map(av => `
-        <div class="avatar-tile-wrap">
-            <button type="button" class="avatar-square-tile ${draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
-                <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
-                <span class="avatar-square-circle-guide" aria-hidden="true"></span>
-            </button>
-            <span class="avatar-preset-label">${escapeReportHtml(av.label)}</span>
-        </div>
+        <button type="button" class="avatar-mosaic-cell ${draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
+            <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
+            <span class="avatar-square-circle-guide" aria-hidden="true"></span>
+        </button>
     `).join('');
 
     overlay.innerHTML = `
@@ -130,25 +102,19 @@ export function openAvatarPickerModal({
                                 ${buildPreviewInnerHtml(getDraftSrc(), displayName)}
                                 <span class="avatar-square-circle-guide is-large" aria-hidden="true"></span>
                             </div>
-                            <button type="button" class="avatar-reset-icon-btn ${draftType === 'google' ? 'is-active' : ''}" id="btnUseGoogleAvatar" aria-label="איפוס לתמונת Google" title="איפוס לתמונת Google / ברירת מחדל">
-                                <span class="icon icon-sm">${user.photoURL ? ICONS.google : RESET_ICON}</span>
+                            <button type="button" class="avatar-reset-icon-btn ${draftType === 'google' ? 'is-active' : ''}" id="btnUseGoogleAvatar" aria-label="איפוס תמונת פרופיל" title="איפוס לברירת מחדל">
+                                <span class="icon icon-sm">${RESET_ICON}</span>
                             </button>
                         </div>
                     </div>
 
                     <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
 
-                    <div>
-                        <div class="section-label" style="margin-bottom: 10px;">בחר אווטאר או העלה תמונה</div>
-                        <div class="avatar-preset-grid" id="avatarPresetGrid">
-                            <div class="avatar-tile-wrap">
-                                <button type="button" class="avatar-square-tile avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאת תמונה מהטלפון">
-                                    ${buildUploadTileInner()}
-                                </button>
-                                <span class="avatar-preset-label">מהטלפון</span>
-                            </div>
-                            ${presetsHtml}
-                        </div>
+                    <div class="avatar-mosaic-grid" id="avatarPresetGrid">
+                        <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאת תמונה מהטלפון">
+                            ${buildUploadTileInner()}
+                        </button>
+                        ${presetsHtml}
                     </div>
                 </div>
             </div>
@@ -185,16 +151,16 @@ export function openAvatarPickerModal({
             uploadTile.classList.toggle('is-selected', draftType === 'custom');
         }
 
-        overlay.querySelectorAll('.avatar-square-tile[data-preset-id]').forEach(btn => {
+        overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
             btn.classList.toggle('is-selected', draftType === 'preset' && draftValue === btn.dataset.presetId);
         });
-        const googleBtn = overlay.querySelector('#btnUseGoogleAvatar');
-        if (googleBtn) googleBtn.classList.toggle('is-active', draftType === 'google');
+        const resetBtn = overlay.querySelector('#btnUseGoogleAvatar');
+        if (resetBtn) resetBtn.classList.toggle('is-active', draftType === 'google');
     };
 
     overlay.querySelector('#btnCloseAvatarPicker').addEventListener('click', close);
 
-    overlay.querySelectorAll('.avatar-square-tile[data-preset-id]').forEach(btn => {
+    overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
         btn.addEventListener('click', () => {
             draftType = 'preset';
             draftValue = btn.dataset.presetId;
@@ -220,8 +186,6 @@ export function openAvatarPickerModal({
         openImageCropperModal(file, (croppedDataUrl) => {
             draftType = 'custom';
             draftValue = croppedDataUrl;
-            lastCustomUrl = croppedDataUrl;
-            saveLastCustomAvatar(user.uid, croppedDataUrl);
             refreshSelectionUI();
         }, onNotify);
     });
@@ -236,6 +200,7 @@ export function openAvatarPickerModal({
     requestAnimationFrame(() => overlay.classList.add('open'));
 }
 
+// Inverted Cropper: Full image stays fixed; user drags & resizes the square/circle frame over it
 function openImageCropperModal(file, onCropped, onNotify) {
     const existing = document.getElementById('imageCropperModal');
     if (existing) existing.remove();
@@ -243,25 +208,23 @@ function openImageCropperModal(file, onCropped, onNotify) {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-        URL.revokeObjectURL(objectUrl);
-
-        const STAGE_SIZE = 280;
         const OUTPUT_SIZE = 192;
+        const maxW = Math.min(window.innerWidth - 36, 360);
+        const maxH = Math.min(window.innerHeight * 0.56, 380);
+        const fitScale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+        const dispW = Math.max(120, Math.round(img.naturalWidth * fitScale));
+        const dispH = Math.max(120, Math.round(img.naturalHeight * fitScale));
 
-        // Base scale so the shorter side fills the entire circular stage (no empty edges)
-        const minScale = Math.max(STAGE_SIZE / img.naturalWidth, STAGE_SIZE / img.naturalHeight);
-        const maxScale = minScale * 4;
-        let scale = minScale;
-        let offsetX = 0;
-        let offsetY = 0;
+        const maxSize = Math.min(dispW, dispH);
+        const minSize = Math.min(72, maxSize);
+        let size = Math.round(maxSize * 0.82);
+        let boxX = Math.round((dispW - size) / 2);
+        let boxY = Math.round((dispH - size) / 2);
 
-        const clampOffsets = () => {
-            const halfW = (img.naturalWidth * scale) / 2;
-            const halfH = (img.naturalHeight * scale) / 2;
-            const maxX = Math.max(0, halfW - STAGE_SIZE / 2);
-            const maxY = Math.max(0, halfH - STAGE_SIZE / 2);
-            offsetX = Math.max(-maxX, Math.min(maxX, offsetX));
-            offsetY = Math.max(-maxY, Math.min(maxY, offsetY));
+        const clampBox = () => {
+            size = Math.max(minSize, Math.min(maxSize, size));
+            boxX = Math.max(0, Math.min(dispW - size, boxX));
+            boxY = Math.max(0, Math.min(dispH - size, boxY));
         };
 
         const overlay = document.createElement('div');
@@ -272,17 +235,23 @@ function openImageCropperModal(file, onCropped, onNotify) {
         overlay.innerHTML = `
             <div class="dialog-card cropper-dialog" role="dialog" aria-modal="true" aria-labelledby="cropperTitle">
                 <div class="modal-head">
-                    <h2 class="modal-head-title" id="cropperTitle">מיקום וחיתוך תמונה</h2>
+                    <h2 class="modal-head-title" id="cropperTitle">בחירת אזור חיתוך</h2>
                     <button type="button" class="icon-btn" id="btnCloseCropper" aria-label="ביטול" style="width:36px; height:36px;">
                         <span class="icon icon-md">${ICONS.x}</span>
                     </button>
                 </div>
                 <div class="cropper-body">
-                    <div class="cropper-stage" id="cropperStage">
-                        <canvas id="cropperCanvas" width="${STAGE_SIZE}" height="${STAGE_SIZE}"></canvas>
-                        <div class="cropper-circle-mask" aria-hidden="true"></div>
+                    <div class="cropper-img-stage" id="cropperStage" style="width:${dispW}px; height:${dispH}px;">
+                        <img src="${objectUrl}" alt="" draggable="false">
+                        <div class="crop-frame" id="cropFrame">
+                            <div class="crop-frame-circle" aria-hidden="true"></div>
+                            <div class="crop-handle is-nw" data-corner="nw"></div>
+                            <div class="crop-handle is-ne" data-corner="ne"></div>
+                            <div class="crop-handle is-sw" data-corner="sw"></div>
+                            <div class="crop-handle is-se" data-corner="se"></div>
+                        </div>
                     </div>
-                    <div class="cropper-hint">גרור באצבע למיקום • זום בשתי אצבעות</div>
+                    <div class="cropper-hint">גרור את המסגרת למיקום • משוך פינה או צבוט להגדלה/הקטנה</div>
                 </div>
                 <div class="modal-foot">
                     <button type="button" class="btn btn-secondary btn-sm" id="btnCancelCrop" style="flex:1;">ביטול</button>
@@ -294,123 +263,144 @@ function openImageCropperModal(file, onCropped, onNotify) {
         document.body.appendChild(overlay);
 
         const stage = overlay.querySelector('#cropperStage');
-        const canvas = overlay.querySelector('#cropperCanvas');
-        const ctx = canvas.getContext('2d');
+        const frame = overlay.querySelector('#cropFrame');
 
-        // Use DPR for crisp preview on Retina displays
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = STAGE_SIZE * dpr;
-        canvas.height = STAGE_SIZE * dpr;
-        canvas.style.width = STAGE_SIZE + 'px';
-        canvas.style.height = STAGE_SIZE + 'px';
-        ctx.scale(dpr, dpr);
-
-        const draw = () => {
-            clampOffsets();
-            ctx.clearRect(0, 0, STAGE_SIZE, STAGE_SIZE);
-            ctx.fillStyle = '#0F172A';
-            ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
-
-            const drawW = img.naturalWidth * scale;
-            const drawH = img.naturalHeight * scale;
-            const x = (STAGE_SIZE - drawW) / 2 + offsetX;
-            const y = (STAGE_SIZE - drawH) / 2 + offsetY;
-            ctx.drawImage(img, x, y, drawW, drawH);
+        const syncFrame = () => {
+            clampBox();
+            frame.style.left = boxX + 'px';
+            frame.style.top = boxY + 'px';
+            frame.style.width = size + 'px';
+            frame.style.height = size + 'px';
         };
+        syncFrame();
 
-        draw();
-
-        // Touch drag & pinch-to-zoom (no slider)
-        let mode = 'none'; // 'drag' | 'pinch'
-        let lastX = 0;
-        let lastY = 0;
+        // Interaction state: move frame, resize from corner, or pinch to resize
+        let action = 'none'; // 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'pinch'
+        let startClientX = 0;
+        let startClientY = 0;
+        let startBoxX = 0;
+        let startBoxY = 0;
+        let startSize = 0;
         let pinchStartDist = 0;
-        let pinchStartScale = scale;
+        let pinchCenterX = 0;
+        let pinchCenterY = 0;
 
         const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+        const beginPointer = (clientX, clientY, target) => {
+            const handle = target && target.closest ? target.closest('.crop-handle') : null;
+            if (handle) {
+                action = handle.dataset.corner;
+            } else if (target && target.closest && target.closest('#cropFrame')) {
+                action = 'move';
+            } else {
+                // Tapping outside frame moves center towards tap
+                const rect = stage.getBoundingClientRect();
+                boxX = (clientX - rect.left) - size / 2;
+                boxY = (clientY - rect.top) - size / 2;
+                syncFrame();
+                action = 'move';
+            }
+            startClientX = clientX;
+            startClientY = clientY;
+            startBoxX = boxX;
+            startBoxY = boxY;
+            startSize = size;
+        };
+
+        const applyPointerMove = (clientX, clientY) => {
+            const dx = clientX - startClientX;
+            const dy = clientY - startClientY;
+
+            if (action === 'move') {
+                boxX = startBoxX + dx;
+                boxY = startBoxY + dy;
+                syncFrame();
+                return;
+            }
+
+            if (action === 'se') {
+                const maxAllowed = Math.min(dispW - startBoxX, dispH - startBoxY);
+                const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+                size = Math.max(minSize, Math.min(maxAllowed, startSize + delta));
+                boxX = startBoxX;
+                boxY = startBoxY;
+                syncFrame();
+            } else if (action === 'nw') {
+                const anchorX = startBoxX + startSize;
+                const anchorY = startBoxY + startSize;
+                const maxAllowed = Math.min(anchorX, anchorY);
+                const delta = Math.abs(dx) > Math.abs(dy) ? -dx : -dy;
+                size = Math.max(minSize, Math.min(maxAllowed, startSize + delta));
+                boxX = anchorX - size;
+                boxY = anchorY - size;
+                syncFrame();
+            } else if (action === 'ne') {
+                const anchorX = startBoxX;
+                const anchorY = startBoxY + startSize;
+                const maxAllowed = Math.min(dispW - anchorX, anchorY);
+                const delta = Math.abs(dx) > Math.abs(dy) ? dx : -dy;
+                size = Math.max(minSize, Math.min(maxAllowed, startSize + delta));
+                boxX = anchorX;
+                boxY = anchorY - size;
+                syncFrame();
+            } else if (action === 'sw') {
+                const anchorX = startBoxX + startSize;
+                const anchorY = startBoxY;
+                const maxAllowed = Math.min(anchorX, dispH - anchorY);
+                const delta = Math.abs(dx) > Math.abs(dy) ? -dx : dy;
+                size = Math.max(minSize, Math.min(maxAllowed, startSize + delta));
+                boxX = anchorX - size;
+                boxY = anchorY;
+                syncFrame();
+            }
+        };
 
         stage.addEventListener('touchstart', (e) => {
             if (e.cancelable) e.preventDefault();
             if (e.touches.length === 1) {
-                mode = 'drag';
-                lastX = e.touches[0].clientX;
-                lastY = e.touches[0].clientY;
+                beginPointer(e.touches[0].clientX, e.touches[0].clientY, e.target);
             } else if (e.touches.length === 2) {
-                mode = 'pinch';
+                action = 'pinch';
                 pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
-                pinchStartScale = scale;
-                lastX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-                lastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                startSize = size;
+                pinchCenterX = boxX + size / 2;
+                pinchCenterY = boxY + size / 2;
             }
         }, { passive: false });
 
         stage.addEventListener('touchmove', (e) => {
             if (e.cancelable) e.preventDefault();
-            if (mode === 'drag' && e.touches.length === 1) {
-                const dx = e.touches[0].clientX - lastX;
-                const dy = e.touches[0].clientY - lastY;
-                lastX = e.touches[0].clientX;
-                lastY = e.touches[0].clientY;
-                offsetX += dx;
-                offsetY += dy;
-                draw();
-            } else if (e.touches.length === 2) {
-                mode = 'pinch';
-                const dist = getTouchDist(e.touches[0], e.touches[1]);
-                const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-                const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            if (action === 'pinch' && e.touches.length === 2) {
                 if (pinchStartDist > 0) {
-                    const nextScale = Math.max(minScale, Math.min(maxScale, pinchStartScale * (dist / pinchStartDist)));
-                    const ratio = nextScale / scale;
-                    scale = nextScale;
-                    offsetX = offsetX * ratio + (midX - lastX);
-                    offsetY = offsetY * ratio + (midY - lastY);
-                    lastX = midX;
-                    lastY = midY;
-                    draw();
+                    const dist = getTouchDist(e.touches[0], e.touches[1]);
+                    const nextSize = Math.max(minSize, Math.min(maxSize, startSize * (dist / pinchStartDist)));
+                    size = nextSize;
+                    boxX = pinchCenterX - size / 2;
+                    boxY = pinchCenterY - size / 2;
+                    syncFrame();
                 }
+            } else if (e.touches.length === 1 && action !== 'none' && action !== 'pinch') {
+                applyPointerMove(e.touches[0].clientX, e.touches[0].clientY);
             }
         }, { passive: false });
 
         stage.addEventListener('touchend', (e) => {
-            if (e.touches.length === 1) {
-                mode = 'drag';
-                lastX = e.touches[0].clientX;
-                lastY = e.touches[0].clientY;
-            } else if (e.touches.length === 0) {
-                mode = 'none';
-            }
+            if (e.touches.length === 0) action = 'none';
         }, { passive: true });
 
-        // Desktop mouse drag & wheel zoom support
-        let mouseDown = false;
+        // Desktop mouse support
         stage.addEventListener('mousedown', (e) => {
-            mouseDown = true;
-            lastX = e.clientX;
-            lastY = e.clientY;
+            e.preventDefault();
+            beginPointer(e.clientX, e.clientY, e.target);
         });
         const onMouseMove = (e) => {
-            if (!mouseDown) return;
-            offsetX += e.clientX - lastX;
-            offsetY += e.clientY - lastY;
-            lastX = e.clientX;
-            lastY = e.clientY;
-            draw();
+            if (action === 'none' || action === 'pinch') return;
+            applyPointerMove(e.clientX, e.clientY);
         };
-        const onMouseUp = () => { mouseDown = false; };
+        const onMouseUp = () => { action = 'none'; };
         window.addEventListener('mousemove', onMouseMove);
         window.addEventListener('mouseup', onMouseUp);
-
-        stage.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            const factor = e.deltaY < 0 ? 1.08 : 0.92;
-            const nextScale = Math.max(minScale, Math.min(maxScale, scale * factor));
-            const ratio = nextScale / scale;
-            scale = nextScale;
-            offsetX *= ratio;
-            offsetY *= ratio;
-            draw();
-        }, { passive: false });
 
         let closed = false;
         const close = () => {
@@ -418,6 +408,7 @@ function openImageCropperModal(file, onCropped, onNotify) {
             closed = true;
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', onMouseUp);
+            URL.revokeObjectURL(objectUrl);
             overlay.classList.remove('open');
             overlay.classList.add('closing');
             setTimeout(() => overlay.remove(), 200);
@@ -428,20 +419,19 @@ function openImageCropperModal(file, onCropped, onNotify) {
         overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
 
         overlay.querySelector('#btnApplyCrop').addEventListener('click', () => {
-            clampOffsets();
+            clampBox();
+            const scaleToNat = img.naturalWidth / dispW;
+            const sx = boxX * scaleToNat;
+            const sy = boxY * scaleToNat;
+            const sSize = size * scaleToNat;
+
             const outCanvas = document.createElement('canvas');
             outCanvas.width = OUTPUT_SIZE;
             outCanvas.height = OUTPUT_SIZE;
             const outCtx = outCanvas.getContext('2d');
             outCtx.fillStyle = '#FFFFFF';
             outCtx.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
-
-            const ratio = OUTPUT_SIZE / STAGE_SIZE;
-            const drawW = img.naturalWidth * scale * ratio;
-            const drawH = img.naturalHeight * scale * ratio;
-            const x = (OUTPUT_SIZE - drawW) / 2 + offsetX * ratio;
-            const y = (OUTPUT_SIZE - drawH) / 2 + offsetY * ratio;
-            outCtx.drawImage(img, x, y, drawW, drawH);
+            outCtx.drawImage(img, sx, sy, sSize, sSize, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
 
             const dataUrl = outCanvas.toDataURL('image/jpeg', 0.82);
             close();

@@ -2106,44 +2106,44 @@
     color: var(--brand);
 }
 
-.avatar-preset-grid {
+/* Seamless Mosaic Grid (No labels, clean divider lines) */
+.avatar-mosaic-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    gap: 2px;
+    background: var(--border-strong);
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
 }
 
-.avatar-tile-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-}
-
-.avatar-square-tile {
+.avatar-mosaic-cell {
     position: relative;
     width: 100%;
     aspect-ratio: 1 / 1;
-    border-radius: var(--radius-md);
     overflow: hidden;
-    background: var(--surface-subtle);
-    border: 2px solid var(--border);
+    background: var(--surface);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0;
-    transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    transition: opacity 0.12s ease;
 }
 
-.avatar-square-tile:active {
-    transform: scale(0.95);
+.avatar-mosaic-cell:active {
+    opacity: 0.82;
 }
 
-.avatar-square-tile.is-selected {
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px var(--brand-soft);
+.avatar-mosaic-cell.is-selected::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--brand);
+    pointer-events: none;
+    z-index: 3;
 }
 
-.avatar-square-tile img {
+.avatar-mosaic-cell img {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -2219,57 +2219,84 @@
     pointer-events: none;
 }
 
-.avatar-preset-label {
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: var(--text-secondary);
-    text-align: center;
-}
-
-/* Circular Cropper Dialog */
+/* Inverted Cropper Dialog (Fixed Image + Movable/Resizable Frame) */
 .cropper-dialog {
-    max-width: 360px;
+    max-width: 400px;
 }
 
 .cropper-body {
-    padding: 16px;
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 12px;
 }
 
-.cropper-stage {
+.cropper-img-stage {
     position: relative;
-    width: 280px;
-    height: 280px;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     overflow: hidden;
     touch-action: none;
     user-select: none;
-    cursor: grab;
     background: #0F172A;
 }
 
-.cropper-stage:active {
-    cursor: grabbing;
-}
-
-.cropper-stage canvas {
+.cropper-img-stage img {
+    width: 100%;
+    height: 100%;
     display: block;
+    pointer-events: none;
+    user-select: none;
 }
 
-.cropper-circle-mask {
+.crop-frame {
+    position: absolute;
+    border: 2px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.58);
+    cursor: move;
+    touch-action: none;
+}
+
+.crop-frame-circle {
     position: absolute;
     inset: 0;
-    pointer-events: none;
     border-radius: 50%;
-    box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.62);
-    border: 2px solid rgba(255, 255, 255, 0.92);
+    border: 1.5px dashed rgba(255, 255, 255, 0.85);
+    pointer-events: none;
 }
 
+.crop-handle {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    z-index: 4;
+    touch-action: none;
+}
+
+.crop-handle::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: #FFFFFF;
+    border-style: solid;
+    border-width: 0;
+}
+
+.crop-handle.is-nw { top: -10px; left: -10px; cursor: nwse-resize; }
+.crop-handle.is-nw::after { top: 8px; left: 8px; border-top-width: 3.5px; border-left-width: 3.5px; }
+
+.crop-handle.is-ne { top: -10px; right: -10px; cursor: nesw-resize; }
+.crop-handle.is-ne::after { top: 8px; right: 8px; border-top-width: 3.5px; border-right-width: 3.5px; }
+
+.crop-handle.is-sw { bottom: -10px; left: -10px; cursor: nesw-resize; }
+.crop-handle.is-sw::after { bottom: 8px; left: 8px; border-bottom-width: 3.5px; border-left-width: 3.5px; }
+
+.crop-handle.is-se { bottom: -10px; right: -10px; cursor: nwse-resize; }
+.crop-handle.is-se::after { bottom: 8px; right: 8px; border-bottom-width: 3.5px; border-right-width: 3.5px; }
+
 .cropper-hint {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     color: var(--text-muted);
     text-align: center;
