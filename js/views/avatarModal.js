@@ -4,10 +4,34 @@ import { escapeReportHtml } from '../logic.js';
 import { attachSheetSwipeToClose } from '../dialog.js';
 
 export const PRESET_AVATARS = [
-    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg' },
-    { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg' },
-    { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg' }
+    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=2' },
+    { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=2' },
+    { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=2' }
 ];
+
+function getLastCustomKey(uid) {
+    return uid ? `railshift_last_custom_avatar_${uid}` : '';
+}
+
+function loadLastCustomAvatar(uid, profile) {
+    if (profile && profile.avatarType === 'custom' && profile.avatarValue && profile.avatarValue.startsWith('data:image/')) {
+        return profile.avatarValue;
+    }
+    if (!uid) return '';
+    try {
+        const saved = localStorage.getItem(getLastCustomKey(uid)) || '';
+        return saved.startsWith('data:image/') ? saved : '';
+    } catch {
+        return '';
+    }
+}
+
+function saveLastCustomAvatar(uid, dataUrl) {
+    if (!uid || !dataUrl) return;
+    try {
+        localStorage.setItem(getLastCustomKey(uid), dataUrl);
+    } catch { /* noop */ }
+}
 
 export function resolveAvatarSrc(user, profile) {
     if (!user) return '';
@@ -51,20 +75,43 @@ export function openAvatarPickerModal({
 
     let draftType = profile.avatarType || 'google';
     let draftValue = profile.avatarValue || '';
+    let lastCustomUrl = loadLastCustomAvatar(user.uid, profile);
 
     const getDraftSrc = () => resolveAvatarSrc(user, { avatarType: draftType, avatarValue: draftValue });
+
+    const RESET_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
 
     const overlay = document.createElement('div');
     overlay.id = 'avatarPickerModal';
     overlay.className = 'modal-backdrop';
 
-    const presetsHtml = PRESET_AVATARS.map(av => `
-        <button type="button" class="avatar-preset-item ${draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''}" data-preset-id="${escapeReportHtml(av.id)}">
-            <span class="avatar-preset-thumb">
-                <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
+    const buildUploadTileInner = () => {
+        if (lastCustomUrl) {
+            return `
+                <img src="${escapeReportHtml(lastCustomUrl)}" alt="תמונה אישית">
+                <span class="avatar-square-circle-guide" aria-hidden="true"></span>
+                <span class="avatar-upload-cam-overlay" aria-hidden="true">
+                    <span class="icon icon-md">${ICONS.camera}</span>
+                </span>
+            `;
+        }
+        return `
+            <span class="avatar-upload-empty-art" aria-hidden="true">
+                <span class="avatar-upload-user-ico">${ICONS.user}</span>
+                <span class="avatar-upload-cam-pill"><span class="icon icon-xs">${ICONS.camera}</span></span>
             </span>
+            <span class="avatar-square-circle-guide" aria-hidden="true"></span>
+        `;
+    };
+
+    const presetsHtml = PRESET_AVATARS.map(av => `
+        <div class="avatar-tile-wrap">
+            <button type="button" class="avatar-square-tile ${draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
+                <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
+                <span class="avatar-square-circle-guide" aria-hidden="true"></span>
+            </button>
             <span class="avatar-preset-label">${escapeReportHtml(av.label)}</span>
-        </button>
+        </div>
     `).join('');
 
     overlay.innerHTML = `
@@ -79,26 +126,28 @@ export function openAvatarPickerModal({
 
             <div class="modal-body shift-form-body">
                 <div class="avatar-picker-preview-wrap">
-                    <div class="avatar-picker-preview" id="avatarPickerPreview">
-                        ${buildPreviewInnerHtml(getDraftSrc(), displayName)}
+                    <div class="avatar-preview-stage">
+                        <div class="avatar-picker-preview-square" id="avatarPickerPreview">
+                            ${buildPreviewInnerHtml(getDraftSrc(), displayName)}
+                            <span class="avatar-square-circle-guide is-large" aria-hidden="true"></span>
+                        </div>
+                        <button type="button" class="avatar-reset-icon-btn ${draftType === 'google' ? 'is-active' : ''}" id="btnUseGoogleAvatar" aria-label="איפוס לתמונת Google" title="איפוס לתמונת Google / ברירת מחדל">
+                            <span class="icon icon-sm">${user.photoURL ? ICONS.google : RESET_ICON}</span>
+                        </button>
                     </div>
                 </div>
 
-                <div class="avatar-quick-actions">
-                    <button type="button" class="btn btn-secondary btn-sm avatar-action-btn" id="btnUploadAvatar">
-                        <span class="icon icon-sm">${ICONS.camera}</span>
-                        <span>העלאה מהטלפון</span>
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm avatar-action-btn ${draftType === 'google' ? 'is-active' : ''}" id="btnUseGoogleAvatar">
-                        <span class="icon icon-sm">${ICONS.user}</span>
-                        <span>${user.photoURL ? 'תמונת Google' : 'ברירת מחדל'}</span>
-                    </button>
-                    <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
-                </div>
+                <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
 
                 <div>
-                    <div class="section-label" style="margin-bottom: 10px;">אווטארים של RailShift</div>
+                    <div class="section-label" style="margin-bottom: 10px;">בחר אווטאר או העלה תמונה</div>
                     <div class="avatar-preset-grid" id="avatarPresetGrid">
+                        <div class="avatar-tile-wrap">
+                            <button type="button" class="avatar-square-tile avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאת תמונה מהטלפון">
+                                ${buildUploadTileInner()}
+                            </button>
+                            <span class="avatar-preset-label">מהטלפון</span>
+                        </div>
                         ${presetsHtml}
                     </div>
                 </div>
@@ -125,9 +174,17 @@ export function openAvatarPickerModal({
 
     const refreshSelectionUI = () => {
         const previewEl = overlay.querySelector('#avatarPickerPreview');
-        if (previewEl) previewEl.innerHTML = buildPreviewInnerHtml(getDraftSrc(), displayName);
+        if (previewEl) {
+            previewEl.innerHTML = `${buildPreviewInnerHtml(getDraftSrc(), displayName)}<span class="avatar-square-circle-guide is-large" aria-hidden="true"></span>`;
+        }
 
-        overlay.querySelectorAll('.avatar-preset-item').forEach(btn => {
+        const uploadTile = overlay.querySelector('#btnUploadAvatar');
+        if (uploadTile) {
+            uploadTile.innerHTML = buildUploadTileInner();
+            uploadTile.classList.toggle('is-selected', draftType === 'custom');
+        }
+
+        overlay.querySelectorAll('.avatar-square-tile[data-preset-id]').forEach(btn => {
             btn.classList.toggle('is-selected', draftType === 'preset' && draftValue === btn.dataset.presetId);
         });
         const googleBtn = overlay.querySelector('#btnUseGoogleAvatar');
@@ -138,7 +195,7 @@ export function openAvatarPickerModal({
     overlay.querySelector('#btnCloseAvatarPicker').addEventListener('click', close);
     attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
 
-    overlay.querySelectorAll('.avatar-preset-item').forEach(btn => {
+    overlay.querySelectorAll('.avatar-square-tile[data-preset-id]').forEach(btn => {
         btn.addEventListener('click', () => {
             draftType = 'preset';
             draftValue = btn.dataset.presetId;
@@ -164,6 +221,8 @@ export function openAvatarPickerModal({
         openImageCropperModal(file, (croppedDataUrl) => {
             draftType = 'custom';
             draftValue = croppedDataUrl;
+            lastCustomUrl = croppedDataUrl;
+            saveLastCustomAvatar(user.uid, croppedDataUrl);
             refreshSelectionUI();
         }, onNotify);
     });
