@@ -1043,6 +1043,61 @@
     overflow: hidden;
 }
 
+.cal-today-bar {
+    display: flex;
+    justify-content: center;
+    margin-top: -2px;
+    flex-shrink: 0;
+}
+
+.cal-today-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px 0 16px;
+    border-radius: var(--radius-full);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    color: var(--brand);
+    font-size: 0.86rem;
+    font-weight: 800;
+    transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.cal-today-pill:active {
+    transform: scale(0.95);
+    background: var(--brand-soft);
+}
+
+.cal-today-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding-top: 3px;
+    border-radius: 5px;
+    border: 1.8px solid currentColor;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+    overflow: hidden;
+}
+
+.cal-today-icon::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: currentColor;
+}
+
 .cal-weekdays {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));

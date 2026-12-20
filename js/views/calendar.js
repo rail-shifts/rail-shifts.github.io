@@ -213,6 +213,10 @@ export function renderCalendarView(root, ctx) {
         </button>
     `).join('');
 
+    const todayMonthKey = todayYmd.substring(0, 7);
+    const isOtherMonth = calState.monthKey !== todayMonthKey;
+    const todayDayNum = Number(todayYmd.split('-')[2]);
+
     root.innerHTML = `
         <section class="calendar-screen">
             <div class="cal-header">
@@ -264,6 +268,15 @@ export function renderCalendarView(root, ctx) {
                     ${cellsHtml}
                 </div>
             </div>
+
+            ${isOtherMonth ? `
+            <div class="cal-today-bar">
+                <button type="button" class="cal-today-pill" id="btnCalReturnToday" aria-label="חזרה לחודש הנוכחי">
+                    <span class="cal-today-icon num">${todayDayNum}</span>
+                    <span>היום</span>
+                </button>
+            </div>
+            ` : ''}
         </section>
     `;
 
@@ -282,6 +295,15 @@ export function renderCalendarView(root, ctx) {
             renderCalendarView(root, ctx);
         });
     });
+
+    const returnTodayBtn = root.querySelector('#btnCalReturnToday');
+    if (returnTodayBtn) {
+        returnTodayBtn.addEventListener('click', () => {
+            calState.monthKey = todayMonthKey;
+            calState.filterOpen = false;
+            renderCalendarView(root, ctx);
+        });
+    }
 
     // Wire Spotlight filter popover
     root.querySelector('#btnCalFilter').addEventListener('click', (e) => {

@@ -804,7 +804,20 @@ function showAuthOnly() {
 
 function initTabBar() {
     document.querySelectorAll('.tab-item').forEach(btn => {
-        btn.addEventListener('click', () => navigateTo(btn.dataset.tab));
+        btn.addEventListener('click', () => {
+            const targetTab = btn.dataset.tab;
+            if (targetTab === 'calendar' && state.currentView === 'calendar') {
+                const now = new Date();
+                const todayMk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                if (state.calendar.monthKey && state.calendar.monthKey !== todayMk) {
+                    state.calendar.monthKey = todayMk;
+                    state.calendar.filterOpen = false;
+                    renderAppShell();
+                    return;
+                }
+            }
+            navigateTo(targetTab);
+        });
     });
     const addBtn = document.getElementById('btnTabAdd');
     if (addBtn) {
