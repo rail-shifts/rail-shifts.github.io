@@ -1,4 +1,4 @@
-// Exclusive Auth Screen (Google + Email/Password Sign-In/Sign-Up + Guest + Terms)
+// Exclusive Auth Screen (Email/Password Sign-In/Sign-Up on top, Google + Guest grouped cleanly below, Terms)
 import { ICONS, getRailShiftLogoSvg } from '../icons.js';
 import { APP_COPYRIGHT, APP_VERSION_LABEL } from '../version.js';
 import { openTermsModal } from '../terms.js';
@@ -14,6 +14,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
     let mode = 'signin'; // 'signin' | 'signup'
     let busy = false;
 
+    container.scrollTop = 0;
     container.innerHTML = `
         <div class="auth-screen">
             <div class="auth-hero">
@@ -23,13 +24,6 @@ export function renderAuthScreen(container, { onGuestContinue }) {
             </div>
 
             <div class="card auth-card">
-                <button type="button" class="btn btn-google" id="btnGoogleLogin">
-                    <span class="icon icon-md">${ICONS.google}</span>
-                    <span>המשך עם Google</span>
-                </button>
-
-                <div class="auth-divider">או באמצעות אימייל</div>
-
                 <div class="segmented" role="tablist" aria-label="מצב כניסה">
                     <button type="button" class="segmented-btn active" id="tabAuthSignIn" role="tab" aria-selected="true">התחברות</button>
                     <button type="button" class="segmented-btn" id="tabAuthSignUp" role="tab" aria-selected="false">יצירת חשבון</button>
@@ -39,8 +33,8 @@ export function renderAuthScreen(container, { onGuestContinue }) {
 
                 <form id="authEmailForm" class="auth-form" novalidate>
                     <div class="field hidden" id="authNameField">
-                        <label class="field-label" for="authNameInput">שם תצוגה</label>
-                        <input type="text" id="authNameInput" class="input" placeholder="לדוגמה: ולאד" autocomplete="name">
+                        <label class="field-label" for="authNameInput">שם משתמש</label>
+                        <input type="text" id="authNameInput" class="input" placeholder="השם שיוצג באפליקציה" autocomplete="name">
                     </div>
 
                     <div class="field">
@@ -60,14 +54,24 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                     <button type="submit" class="btn btn-primary" id="btnEmailSubmit">התחברות</button>
                 </form>
 
+                <div class="auth-divider">או</div>
+
+                <div class="auth-alt-actions">
+                    <button type="button" class="btn btn-google" id="btnGoogleLogin">
+                        <span class="icon icon-md">${ICONS.google}</span>
+                        <span>המשך עם Google</span>
+                    </button>
+
+                    <button type="button" class="btn btn-secondary" id="btnGuestLogin">
+                        <span class="icon icon-md">${ICONS.user}</span>
+                        <span>המשך כאורח</span>
+                    </button>
+                </div>
+
                 <div class="auth-security-note">
                     <span class="icon icon-sm">${ICONS.lock}</span>
                     <span>הכניסה והסיסמאות מאובטחות ומוצפנות ע״י Google Firebase</span>
                 </div>
-            </div>
-
-            <div class="auth-guest-wrap">
-                <button type="button" class="btn btn-ghost" id="btnGuestLogin">המשך כאורח (שמירה במכשיר בלבד)</button>
             </div>
 
             <footer class="auth-footer">
@@ -168,7 +172,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
             return;
         }
         if (mode === 'signup' && !name) {
-            showAlert('יש להזין שם תצוגה.');
+            showAlert('יש להזין שם משתמש.');
             nameInput.focus();
             return;
         }

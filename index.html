@@ -29,11 +29,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- RailShift v2 Design System -->
-    <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
-    <link rel="stylesheet" href="css/base.css?v=2.0.0">
-    <link rel="stylesheet" href="css/components.css?v=2.0.0">
-    <link rel="stylesheet" href="css/screens.css?v=2.0.0">
-    <link rel="stylesheet" href="css/print.css?v=2.0.0">
+    <link rel="stylesheet" href="css/tokens.css?v=2.0.1">
+    <link rel="stylesheet" href="css/base.css?v=2.0.1">
+    <link rel="stylesheet" href="css/components.css?v=2.0.1">
+    <link rel="stylesheet" href="css/screens.css?v=2.0.1">
+    <link rel="stylesheet" href="css/print.css?v=2.0.1">
 </head>
 <body>
     <!-- 1. Splash Screen (Blocks interaction until Auth & initial data settle) -->
@@ -47,11 +47,13 @@
     </div>
 
     <!-- 2. Exclusive Auth Screen (Shown only when logged out & not guest) -->
-    <div id="authRoot" class="hidden"></div>
+    <div id="authRoot" class="auth-scroll-root hidden"></div>
 
     <!-- 3. Authenticated / Guest App Shell -->
     <div id="appShell" class="app-shell hidden">
-        <main id="appMain" class="shell-inner"></main>
+        <div id="appScrollArea" class="app-scroll-area">
+            <main id="appMain" class="shell-inner"></main>
+        </div>
 
         <nav id="bottomTabBar" class="tab-bar" aria-label="ניווט ראשי">
             <div class="tab-bar-inner">
@@ -88,7 +90,7 @@
     <div id="printArea"></div>
 
     <!-- App Module -->
-    <script type="module" src="js/app.js?v=2.0.0"></script>
+    <script type="module" src="js/app.js?v=2.0.1"></script>
 
     <!-- Test Environment Tools (Loaded strictly in Test environment, never in production) -->
     <script>

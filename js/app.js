@@ -34,7 +34,8 @@ const state = {
     isInstructor: false,
     shifts: [],
     currentView: 'home', // 'home' | 'calendar' | 'profile'
-    previousTab: 'home'
+    previousTab: 'home',
+    accountTab: 'profile' // 'profile' | 'settings' | 'admin'
 };
 
 window.shifts = state.shifts;
@@ -155,13 +156,17 @@ async function syncUserData(user) {
     }
 }
 
-function navigateTo(view) {
+function navigateTo(view, accountTab = null) {
     if (view === 'home' || view === 'calendar') {
         state.previousTab = view;
     }
+    if (view === 'profile' && accountTab) {
+        state.accountTab = accountTab;
+    }
     state.currentView = view;
     renderAppShell();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const scroller = document.getElementById('appScrollArea');
+    if (scroller) scroller.scrollTop = 0;
 }
 
 function renderHomeView(root) {
@@ -195,8 +200,8 @@ function renderHomeView(root) {
         </section>
     `;
 
-    root.querySelector('#btnOpenProfile').addEventListener('click', () => navigateTo('profile'));
-    root.querySelector('#btnGoSettingsFromHome').addEventListener('click', () => navigateTo('profile'));
+    root.querySelector('#btnOpenProfile').addEventListener('click', () => navigateTo('profile', 'profile'));
+    root.querySelector('#btnGoSettingsFromHome').addEventListener('click', () => navigateTo('profile', 'settings'));
 }
 
 function renderCalendarView(root) {
@@ -223,13 +228,18 @@ function renderCalendarView(root) {
         </section>
     `;
 
-    root.querySelector('#btnOpenProfileCal').addEventListener('click', () => navigateTo('profile'));
+    root.querySelector('#btnOpenProfileCal').addEventListener('click', () => navigateTo('profile', 'profile'));
 }
 
 function renderProfileSettingsView(root) {
     const themePref = getSavedThemePreference();
     const isOwner = Boolean(state.user && state.user.uid === OWNER_UID);
     const isLoggedIn = Boolean(state.user);
+
+    if (state.accountTab === 'admin' && !isOwner) {
+        state.accountTab = 'profile';
+    }
+    const activeTab = state.accountTab || 'profile';
 
     const statusBadge = isLoggedIn
         ? `<span class="badge badge-success"><span class="badge-dot"></span>${isTestEnvironment ? 'מחובר (סביבת טסט)' : 'מסונכרן לענן'}</span>`
@@ -239,15 +249,10 @@ function renderProfileSettingsView(root) {
         ? `<span class="badge badge-brand">מדריך</span>`
         : '';
 
-    root.innerHTML = `
-        <section class="view-section">
-            <div class="subpage-header">
-                <button type="button" class="icon-btn" id="btnProfileBack" aria-label="חזרה">
-                    <span class="icon icon-md">${ICONS.arrowRight}</span>
-                </button>
-                <h1 class="subpage-title">פרופיל והגדרות</h1>
-            </div>
+    let tabBodyHtml = '';
 
+    if (activeTab === 'profile') {
+        tabBodyHtml = `
             <div class="card profile-hero-card">
                 <div class="profile-avatar-lg">${getAvatarHtml('icon-lg')}</div>
                 <div class="profile-meta">
@@ -257,6 +262,22 @@ function renderProfileSettingsView(root) {
                 </div>
             </div>
 
+            <div class="card card-tight" style="display:flex; flex-direction:column; gap:6px;">
+                <div style="font-weight:700; font-size:0.94rem;">פרטים אישיים</div>
+                <div style="font-size:0.86rem; color:var(--text-muted); line-height:1.5;">
+                    כאן נוסיף בהמשך פרטי תפקיד, בסיס אם (דיפו) ומידע אישי נוסף על החשבון.
+                </div>
+            </div>
+
+            <div>
+                ${isLoggedIn
+                    ? `<button type="button" class="btn btn-danger-soft" id="btnAccountAction"><span class="icon icon-md">${ICONS.logout}</span><span>התנתקות</span></button>`
+                    : `<button type="button" class="btn btn-primary" id="btnAccountAction"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
+                }
+            </div>
+        `;
+    } else if (activeTab === 'settings') {
+        tabBodyHtml = `
             <div>
                 <div class="section-label">תצוגה</div>
                 <div class="card">
@@ -278,9 +299,33 @@ function renderProfileSettingsView(root) {
                 </div>
             </div>
 
-            ${isOwner ? `
+            <div id="testSyncMount"></div>
+
             <div>
-                <div class="section-label">הגדרות מנהל</div>
+                <div class="section-label">מידע ומשפטי</div>
+                <div class="card">
+                    <button type="button" class="list-row" id="btnSettingsTerms">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.fileText}</span></span>
+                            <div>
+                                <div class="list-row-title">תקנון ופרטיות</div>
+                                <div class="list-row-sub">זכויות יוצרים, אחריות ואבטחת מידע (עברית / EN)</div>
+                            </div>
+                        </div>
+                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="settings-footer-meta">
+                <span class="num">RailShift ${APP_VERSION_LABEL}</span>
+                <span>${APP_COPYRIGHT}</span>
+            </div>
+        `;
+    } else if (activeTab === 'admin' && isOwner) {
+        tabBodyHtml = `
+            <div>
+                <div class="section-label">ניהול והרשאות</div>
                 <div class="card">
                     <div class="toggle-row">
                         <div class="list-row-main">
@@ -307,42 +352,41 @@ function renderProfileSettingsView(root) {
                     </button>
                 </div>
             </div>
-            ` : ''}
+        `;
+    }
 
-            <div id="testSyncMount"></div>
+    const headerTitles = { profile: 'פרופיל', settings: 'הגדרות', admin: 'הגדרות מנהל' };
 
-            <div>
-                <div class="section-label">חשבון ומידע</div>
-                <div class="card">
-                    <button type="button" class="list-row" id="btnSettingsTerms">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.fileText}</span></span>
-                            <div>
-                                <div class="list-row-title">תקנון ופרטיות</div>
-                                <div class="list-row-sub">זכויות יוצרים, אחריות ואבטחת מידע</div>
-                            </div>
-                        </div>
-                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
-                    </button>
-                </div>
+    root.innerHTML = `
+        <section class="view-section">
+            <div class="subpage-header">
+                <button type="button" class="icon-btn" id="btnProfileBack" aria-label="חזרה">
+                    <span class="icon icon-md">${ICONS.arrowRight}</span>
+                </button>
+                <h1 class="subpage-title">${headerTitles[activeTab] || 'פרופיל'}</h1>
             </div>
 
-            <div>
-                ${isLoggedIn
-                    ? `<button type="button" class="btn btn-danger-soft" id="btnAccountAction"><span class="icon icon-md">${ICONS.logout}</span><span>התנתקות</span></button>`
-                    : `<button type="button" class="btn btn-primary" id="btnAccountAction"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
-                }
+            <div class="segmented" id="accountTopTabs" role="tablist" aria-label="אזור אישי">
+                <button type="button" class="segmented-btn ${activeTab === 'profile' ? 'active' : ''}" data-acc-tab="profile" role="tab" aria-selected="${activeTab === 'profile'}">פרופיל</button>
+                <button type="button" class="segmented-btn ${activeTab === 'settings' ? 'active' : ''}" data-acc-tab="settings" role="tab" aria-selected="${activeTab === 'settings'}">הגדרות</button>
+                ${isOwner ? `<button type="button" class="segmented-btn ${activeTab === 'admin' ? 'active' : ''}" data-acc-tab="admin" role="tab" aria-selected="${activeTab === 'admin'}">מנהל</button>` : ''}
             </div>
 
-            <div class="settings-footer-meta">
-                <span class="num">RailShift ${APP_VERSION_LABEL}</span>
-                <span>${APP_COPYRIGHT}</span>
-            </div>
+            ${tabBodyHtml}
         </section>
     `;
 
     root.querySelector('#btnProfileBack').addEventListener('click', () => navigateTo(state.previousTab));
-    root.querySelector('#btnSettingsTerms').addEventListener('click', () => openTermsModal());
+
+    root.querySelectorAll('#accountTopTabs .segmented-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.accountTab = btn.dataset.accTab;
+            renderProfileSettingsView(root);
+        });
+    });
+
+    const termsBtn = root.querySelector('#btnSettingsTerms');
+    if (termsBtn) termsBtn.addEventListener('click', () => openTermsModal());
 
     root.querySelectorAll('#themeSegmented .segmented-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -361,7 +405,6 @@ function renderProfileSettingsView(root) {
             window.isUserInstructor = state.isInstructor;
             localStorage.setItem('owner_instructor_override', state.isInstructor ? 'true' : 'false');
             showToast(state.isInstructor ? 'מצב פרמיית הדרכה הופעל' : 'מצב פרמיית הדרכה כובה');
-            renderProfileSettingsView(root);
         });
     }
 
@@ -370,25 +413,28 @@ function renderProfileSettingsView(root) {
         adminBtn.addEventListener('click', () => showToast('פאנל ניהול ההרשאות ייבנה בשלב 4'));
     }
 
-    root.querySelector('#btnAccountAction').addEventListener('click', async () => {
-        if (isLoggedIn) {
-            try {
+    const accActionBtn = root.querySelector('#btnAccountAction');
+    if (accActionBtn) {
+        accActionBtn.addEventListener('click', async () => {
+            if (isLoggedIn) {
+                try {
+                    localStorage.removeItem(GUEST_MODE_KEY);
+                    state.isGuest = false;
+                    await signOutUser();
+                    showToast('התנתקת מהחשבון');
+                } catch (e) {
+                    console.error(e);
+                    showToast('שגיאה בהתנתקות');
+                }
+            } else {
                 localStorage.removeItem(GUEST_MODE_KEY);
                 state.isGuest = false;
-                await signOutUser();
-                showToast('התנתקת מהחשבון');
-            } catch (e) {
-                console.error(e);
-                showToast('שגיאה בהתנתקות');
+                showAuthOnly();
             }
-        } else {
-            localStorage.removeItem(GUEST_MODE_KEY);
-            state.isGuest = false;
-            showAuthOnly();
-        }
-    });
+        });
+    }
 
-    if (typeof window.mountTestSyncCard === 'function') {
+    if (activeTab === 'settings' && typeof window.mountTestSyncCard === 'function') {
         window.mountTestSyncCard();
     }
 }
@@ -404,6 +450,7 @@ function renderAppShell() {
     shell.classList.remove('hidden');
 
     const isSubpage = state.currentView === 'profile';
+    shell.classList.toggle('subpage-mode', isSubpage);
     tabBar.classList.toggle('hidden', isSubpage);
 
     if (state.currentView === 'home') renderHomeView(main);
@@ -421,6 +468,8 @@ function showAuthOnly() {
 
     shell.classList.add('hidden');
     authContainer.classList.remove('hidden');
+    authContainer.scrollTop = 0;
+    window.scrollTo(0, 0);
 
     renderAuthScreen(authContainer, {
         onGuestContinue: () => {
