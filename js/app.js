@@ -24,6 +24,7 @@ import {
 import { renderAuthScreen } from './views/auth.js';
 import { resolveSyncConflictsUI } from './views/conflictModal.js';
 import { renderHomeView as mountHomeDashboard, stopHomeClock } from './views/home.js';
+import { renderCalendarView as mountCalendarView } from './views/calendar.js';
 
 const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
@@ -37,7 +38,14 @@ const state = {
     shifts: [],
     currentView: 'home', // 'home' | 'calendar' | 'profile'
     previousTab: 'home',
-    accountTab: 'profile' // 'profile' | 'settings' | 'admin'
+    accountTab: 'profile', // 'profile' | 'settings' | 'admin'
+    calendar: {
+        monthKey: '',
+        filterOpen: false,
+        filterKey: 'all',
+        query: '',
+        pendingOpenDate: null
+    }
 };
 
 window.shifts = state.shifts;
@@ -85,7 +93,7 @@ async function upsertShift(shiftObj, isNew = false) {
     if (state.user) {
         try { await saveShiftToCloud(state.user.uid, shiftObj); } catch (e) { console.warn('[Sync] save error:', e); }
     }
-    if (state.currentView === 'home') renderAppShell();
+    if (state.currentView === 'home' || state.currentView === 'calendar') renderAppShell();
 }
 
 async function removeShiftById(shiftId) {
@@ -204,6 +212,11 @@ function renderHomeView(root) {
         avatarHtml: getAvatarHtml(),
         onOpenProfile: () => navigateTo('profile', 'profile'),
         onOpenCalendar: () => navigateTo('calendar'),
+        onOpenDate: (ymd) => {
+            state.calendar.monthKey = ymd.substring(0, 7);
+            state.calendar.pendingOpenDate = ymd;
+            navigateTo('calendar');
+        },
         onSaveShift: upsertShift,
         onDeleteShift: removeShiftById,
         onNotify: showToast
@@ -211,25 +224,14 @@ function renderHomeView(root) {
 }
 
 function renderCalendarView(root) {
-    const monthLabel = new Date().toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
-    root.innerHTML = `
-        <section class="view-section">
-            <div class="home-topbar">
-                <div>
-                    <div class="home-greeting-title">${escapeReportHtml(monthLabel)}</div>
-                    <div class="home-greeting-sub">לוח משמרות חודשי</div>
-                </div>
-            </div>
-
-            <div class="card stage-placeholder">
-                <div class="stage-placeholder-icon">
-                    <span class="icon icon-lg">${ICONS.calendar}</span>
-                </div>
-                <h3>לוח השנה החודשי — יגיע בשלב 3</h3>
-                <p>כאן יהיה לוח השנה החודשי המרווח, מגירת פרטי יום (Bottom Sheet), סינון Spotlight לפרמיה/נל״ת והפקת דוח ה-PDF.</p>
-            </div>
-        </section>
-    `;
+    mountCalendarView(root, {
+        calState: state.calendar,
+        getShifts: () => state.shifts,
+        onOpenAddShift: (ymd) => showToast(`הוספת משמרת לתאריך ${ymd} תיבנה בשלב 4`),
+        onEditShift: () => showToast('עריכת משמרת תיבנה בשלב 4'),
+        onDeleteShift: removeShiftById,
+        onNotify: showToast
+    });
 }
 
 function renderProfileSettingsView(root) {
@@ -453,6 +455,7 @@ function renderAppShell() {
 
     const isSubpage = state.currentView === 'profile';
     shell.classList.toggle('subpage-mode', isSubpage);
+    shell.classList.toggle('calendar-mode', state.currentView === 'calendar');
     tabBar.classList.toggle('hidden', isSubpage);
 
     if (state.currentView === 'home') renderHomeView(main);

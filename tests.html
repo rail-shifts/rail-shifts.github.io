@@ -428,6 +428,42 @@ function formatMinutesToHM(mins) {
     return h + ':' + String(m).padStart(2, '0');
 }
 
+function formatMinutesClock(mins) {
+    if (!mins || mins <= 0) return '0:00';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h + ':' + String(m).padStart(2, '0');
+}
+
+function matchesCalendarFilter(shift, filterKey = 'all', rawQuery = '', overlappingIds = null) {
+    if (!shift) return false;
+    if (filterKey && filterKey !== 'all') {
+        if (filterKey === 'prem') {
+            if (!shift.premStartTime || !shift.premEndTime) return false;
+        } else if (filterKey === 'nalt') {
+            const nalt = (Number(shift.naltStartMinutes) || 0) + (Number(shift.naltEndMinutes) || 0);
+            if (nalt <= 0) return false;
+        } else if (filterKey === 'morning' || filterKey === 'noon' || filterKey === 'night') {
+            if (getShiftTypeByStart(shift.startTime) !== filterKey) return false;
+        } else if (filterKey === 'notes') {
+            if (!shift.notes || !shift.notes.trim()) return false;
+        } else if (filterKey === 'issues') {
+            const isOverlap = Boolean(overlappingIds && overlappingIds.has(String(shift.id)));
+            const isActive = checkIsShiftActive(shift, Date.now());
+            const isIncomplete = !isActive && (!shift.startTime || !shift.endTime);
+            if (!isOverlap && !isIncomplete) return false;
+        }
+    }
+    const q = (rawQuery || '').trim().toLowerCase();
+    if (q) {
+        const parts = (shift.date || '').split('-');
+        const dmy = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : (shift.date || '');
+        const hay = [shift.siddur || '', shift.notes || '', shift.date || '', dmy, shift.startTime || '', shift.endTime || ''].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+    }
+    return true;
+}
+
 function addMinutesToTime(timeStr, minsToAdd) {
     if (!timeStr) return '--:--';
     const [h, m] = timeStr.split(':').map(Number);
@@ -1234,6 +1270,27 @@ function runAllTests() {
                     { desc: 'אותו ID עם שעות שונות מזוהה כ-shift_conflicts (התנגשות 1)', actual: rConflictId.type + ':' + rConflictId.conflicts.length, expected: 'shift_conflicts:1' },
                     { desc: 'אותו תאריך עם ID שונה ושעות שונות מזוהה כ-shift_conflicts', actual: rConflictDate.type + ':' + rConflictDate.conflicts.length, expected: 'shift_conflicts:1' },
                     { desc: 'תאריכים שונים ללא חפיפה מזוהים כ-count_diff (1 ענן, 1 מקומי)', actual: `${rCountDiff.type}:${rCountDiff.onlyCloud.length}:${rCountDiff.onlyLocal.length}`, expected: 'count_diff:1:1' }
+                ];
+            })()
+        },
+        {
+            title: '14. פורמט סיכום אחיד וסינון Spotlight בלוח (formatMinutesClock / matchesCalendarFilter)',
+            tests: (() => {
+                const sPrem = { id: '1', date: '2026-12-05', startTime: '06:00', endTime: '14:00', siddur: '4717 אשדוד', premStartTime: '08:00', premEndTime: '11:00', naltStartMinutes: 0, naltEndMinutes: 0, notes: '' };
+                const sNalt = { id: '2', date: '2026-12-06', startTime: '22:00', endTime: '06:00', siddur: '102', premStartTime: '', premEndTime: '', naltStartMinutes: 45, naltEndMinutes: 0, notes: 'עיכוב קצר' };
+                const sIncomplete = { id: '3', date: '2026-11-01', startTime: '07:00', endTime: null, siddur: '200' };
+                const overlaps = new Set(['2']);
+
+                return [
+                    { desc: '0 דקות מוצג כ-0:00', actual: formatMinutesClock(0), expected: '0:00' },
+                    { desc: '29 שעות עגולות מוצג כ-29:00 ללא מילים', actual: formatMinutesClock(29 * 60), expected: '29:00' },
+                    { desc: '108 שעות ודקה מוצג כ-108:01', actual: formatMinutesClock(108 * 60 + 1), expected: '108:01' },
+                    { desc: 'פילטר פרמיה מתאים למשמרת עם פרמיה בלבד', actual: matchesCalendarFilter(sPrem, 'prem') && !matchesCalendarFilter(sNalt, 'prem'), expected: true },
+                    { desc: 'פילטר נל״ת מתאים למשמרת עם נל״ת בלבד', actual: matchesCalendarFilter(sNalt, 'nalt') && !matchesCalendarFilter(sPrem, 'nalt'), expected: true },
+                    { desc: 'פילטר לילה מזהה משמרת ב-22:00', actual: matchesCalendarFilter(sNalt, 'night') && !matchesCalendarFilter(sPrem, 'night'), expected: true },
+                    { desc: 'פילטר הערות מזהה משמרת עם הערה', actual: matchesCalendarFilter(sNalt, 'notes') && !matchesCalendarFilter(sPrem, 'notes'), expected: true },
+                    { desc: 'פילטר אזהרות מזהה גם משמרת חסרת יציאה וגם חפיפה', actual: matchesCalendarFilter(sIncomplete, 'issues', '', overlaps) && matchesCalendarFilter(sNalt, 'issues', '', overlaps) && !matchesCalendarFilter(sPrem, 'issues', '', overlaps), expected: true },
+                    { desc: 'חיפוש טקסט לפי סידור או הערה עובד בשילוב פילטר', actual: matchesCalendarFilter(sPrem, 'prem', '4717') && !matchesCalendarFilter(sPrem, 'prem', '9999'), expected: true }
                 ];
             })()
         }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v202';
+const CACHE_NAME = 'mishmarot-v203';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -15,9 +15,11 @@ const urlsToCache = [
   '/js/firebase.js',
   '/js/terms.js',
   '/js/dialog.js',
+  '/js/report.js',
   '/js/app.js',
   '/js/views/auth.js',
   '/js/views/home.js',
+  '/js/views/calendar.js',
   '/js/views/conflictModal.js'
 ];
 

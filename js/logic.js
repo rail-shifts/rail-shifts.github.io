@@ -49,6 +49,52 @@ export function formatMinutesToHM(mins) {
     return h + ':' + String(m).padStart(2, '0');
 }
 
+// Uniform H:MM clock format for summaries and calendar cells (e.g., 108:01, 29:00, 0:00)
+export function formatMinutesClock(mins) {
+    if (!mins || mins <= 0) return '0:00';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h + ':' + String(m).padStart(2, '0');
+}
+
+// Evaluates whether a shift matches the active calendar Spotlight filter & text query
+export function matchesCalendarFilter(shift, filterKey = 'all', rawQuery = '', overlappingIds = null) {
+    if (!shift) return false;
+
+    if (filterKey && filterKey !== 'all') {
+        if (filterKey === 'prem') {
+            if (!shift.premStartTime || !shift.premEndTime) return false;
+        } else if (filterKey === 'nalt') {
+            const nalt = (Number(shift.naltStartMinutes) || 0) + (Number(shift.naltEndMinutes) || 0);
+            if (nalt <= 0) return false;
+        } else if (filterKey === 'morning' || filterKey === 'noon' || filterKey === 'night') {
+            if (getShiftTypeByStart(shift.startTime) !== filterKey) return false;
+        } else if (filterKey === 'notes') {
+            if (!shift.notes || !shift.notes.trim()) return false;
+        } else if (filterKey === 'issues') {
+            const isOverlap = Boolean(overlappingIds && overlappingIds.has(String(shift.id)));
+            const isActive = checkIsShiftActive(shift);
+            const isIncomplete = !isActive && (!shift.startTime || !shift.endTime);
+            if (!isOverlap && !isIncomplete) return false;
+        }
+    }
+
+    const q = (rawQuery || '').trim().toLowerCase();
+    if (q) {
+        const hay = [
+            shift.siddur || '',
+            shift.notes || '',
+            shift.date || '',
+            formatDateDMY(shift.date),
+            shift.startTime || '',
+            shift.endTime || ''
+        ].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+    }
+
+    return true;
+}
+
 export function addMinutesToTime(timeStr, minsToAdd) {
     if (!timeStr) return '--:--';
     const [h, m] = timeStr.split(':').map(Number);

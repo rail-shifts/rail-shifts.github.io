@@ -5,7 +5,7 @@ import {
     checkIsShiftActive,
     calculateDurationMinutes,
     calculateFullPremTimes,
-    formatMinutesToHM,
+    formatMinutesClock,
     formatMinutesToDisplay,
     formatMonthName,
     formatDateDMY,
@@ -125,7 +125,7 @@ export function renderHomeView(root, ctx) {
                 <div class="home-shift-head">
                     <span class="badge badge-muted">
                         <span class="badge-dot"></span>
-                        <span>מוכן למשמרת</span>
+                        <span>לא במשמרת</span>
                     </span>
                     <span class="home-clock-inline num" id="homeLiveClock">${getNowHM(now)}</span>
                 </div>
@@ -156,15 +156,15 @@ export function renderHomeView(root, ctx) {
             <div class="home-stats-grid">
                 <div class="home-stat-cell">
                     <span class="home-stat-label">עבודה</span>
-                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesToHM(stats.workMins))}</span>
+                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.workMins))}</span>
                 </div>
                 <div class="home-stat-cell">
                     <span class="home-stat-label"><span class="stat-dot dot-prem"></span>פרמיה</span>
-                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesToHM(stats.premMins))}</span>
+                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.premMins))}</span>
                 </div>
                 <div class="home-stat-cell">
                     <span class="home-stat-label"><span class="stat-dot dot-nalt"></span>נל״ת</span>
-                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesToHM(stats.naltMins))}</span>
+                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.naltMins))}</span>
                 </div>
             </div>
         </div>
@@ -248,7 +248,15 @@ export function renderHomeView(root, ctx) {
     root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);
     root.querySelector('#homeSnapshotCard').addEventListener('click', onOpenCalendar);
     const recentCard = root.querySelector('#homeRecentCard');
-    if (recentCard) recentCard.addEventListener('click', onOpenCalendar);
+    if (recentCard) {
+        recentCard.addEventListener('click', () => {
+            if (ctx.onOpenDate && latestShift && latestShift.date) {
+                ctx.onOpenDate(latestShift.date);
+            } else {
+                onOpenCalendar();
+            }
+        });
+    }
 
     root.querySelector('#btnShiftToggle').addEventListener('click', async () => {
         const currentActive = getActiveShift(ctx.getShifts());
