@@ -1,5 +1,6 @@
 // Bilingual Terms of Use, Copyright & Privacy modal (HE / EN switcher)
 import { ICONS } from './icons.js';
+import { attachSheetSwipeToClose } from './dialog.js';
 import { APP_COPYRIGHT, APP_VERSION_LABEL } from './version.js';
 
 const TERMS_HE = `
@@ -54,7 +55,7 @@ export function openTermsModal() {
         overlay.className = 'modal-backdrop';
         overlay.innerHTML = `
             <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="termsModalTitle">
-                <div class="sheet-handle"></div>
+                <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
                 <div class="modal-head">
                     <h2 class="modal-head-title" id="termsModalTitle">תקנון ופרטיות</h2>
                     <div style="display:flex; align-items:center; gap:8px;">
@@ -94,6 +95,7 @@ export function openTermsModal() {
         };
         overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
         overlay.querySelector('#btnCloseTerms').addEventListener('click', close);
+        attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
     }
 
     document.body.classList.add('no-scroll');

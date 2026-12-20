@@ -48,3 +48,70 @@ export function showDialog({
         requestAnimationFrame(() => overlay.classList.add('open'));
     });
 }
+
+// Reusable iOS-style swipe-down-to-dismiss for Bottom Sheets
+export function attachSheetSwipeToClose(sheetEl, onClose, overlayEl = null) {
+    if (!sheetEl || typeof onClose !== 'function') return;
+    const zones = [
+        sheetEl.querySelector('.sheet-handle-zone'),
+        sheetEl.querySelector('.modal-head')
+    ].filter(Boolean);
+    if (zones.length === 0) return;
+
+    let startY = 0;
+    let deltaY = 0;
+    let startTime = 0;
+    let dragging = false;
+
+    const onTouchStart = (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        if (e.target && e.target.closest('button, a, input, select, textarea, label')) return;
+        startY = e.touches[0].clientY;
+        deltaY = 0;
+        startTime = Date.now();
+        dragging = true;
+        sheetEl.style.transition = 'none';
+        if (overlayEl) overlayEl.style.transition = 'none';
+    };
+
+    const onTouchMove = (e) => {
+        if (!dragging || !e.touches || e.touches.length !== 1) return;
+        deltaY = e.touches[0].clientY - startY;
+        if (deltaY > 0) {
+            if (e.cancelable) e.preventDefault();
+            sheetEl.style.transform = `translateY(${deltaY}px)`;
+            if (overlayEl) {
+                const progress = Math.min(1, deltaY / 320);
+                overlayEl.style.opacity = String(Math.max(0.25, 1 - progress * 0.75));
+            }
+        }
+    };
+
+    const onTouchEnd = () => {
+        if (!dragging) return;
+        dragging = false;
+        const elapsed = Math.max(1, Date.now() - startTime);
+        const velocity = deltaY / elapsed; // px/ms
+
+        sheetEl.style.transition = '';
+        if (overlayEl) {
+            overlayEl.style.transition = '';
+            overlayEl.style.opacity = '';
+        }
+
+        if (deltaY > 85 || (deltaY > 36 && velocity > 0.5)) {
+            sheetEl.style.transform = '';
+            onClose();
+        } else {
+            sheetEl.style.transform = '';
+        }
+        deltaY = 0;
+    };
+
+    zones.forEach(zone => {
+        zone.addEventListener('touchstart', onTouchStart, { passive: true });
+        zone.addEventListener('touchmove', onTouchMove, { passive: false });
+        zone.addEventListener('touchend', onTouchEnd, { passive: true });
+        zone.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    });
+}

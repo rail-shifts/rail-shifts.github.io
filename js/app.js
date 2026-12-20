@@ -3,6 +3,7 @@ import { APP_VERSION_LABEL, APP_COPYRIGHT } from './version.js';
 import { initThemeListener, getSavedThemePreference, setThemePreference } from './theme.js';
 import { ICONS, getRailShiftLogoSvg } from './icons.js';
 import { openTermsModal } from './terms.js';
+import { showDialog, attachSheetSwipeToClose } from './dialog.js';
 import {
     autoSortShiftsArray,
     mergeCloudAndLocalShifts,
@@ -117,6 +118,7 @@ export function showToast(msg) {
     }, 2400);
 }
 window.showStatusBubbleToast = showToast;
+window.showAppDialog = showDialog;
 window.onTestSyncCompleted = (syncedShifts) => {
     saveLocalShifts(Array.isArray(syncedShifts) ? syncedShifts : loadLocalShifts());
     if (state.currentView === 'home' || state.currentView === 'calendar') renderAppShell();
@@ -372,14 +374,6 @@ function openEditProfileModal(onSaved) {
                         <label class="field-label" for="epStation">תחנת אם (אופציונלי)</label>
                         <select id="epStation" class="input">${stationOptions}</select>
                     </div>
-
-                    <div class="field">
-                        <label class="field-label" for="epAccountType">סוג חשבון</label>
-                        <div class="field-readonly-wrap">
-                            <input type="text" id="epAccountType" class="input" value="${escapeReportHtml(accountType)}" disabled>
-                            <span class="field-readonly-lock"><span class="icon icon-xs">${ICONS.lock}</span></span>
-                        </div>
-                    </div>
                 </div>
             </form>
 
@@ -407,6 +401,7 @@ function openEditProfileModal(onSaved) {
 
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     overlay.querySelector('#btnCloseEditProfile').addEventListener('click', close);
+    attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
 
     overlay.querySelector('#editProfileForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -451,9 +446,9 @@ function renderProfileSettingsView(root) {
         : `<span class="badge badge-muted"><span class="badge-dot"></span>מצב אורח — מקומי בלבד</span>`;
 
     const accountTypeLabel = getAccountTypeLabel();
-    const roleBadge = isOwner
-        ? `<span class="badge badge-brand">בעלים</span>`
-        : (state.isInstructor ? `<span class="badge badge-brand">מדריך</span>` : '');
+    const roleBadge = isLoggedIn
+        ? `<span class="badge ${isOwner || state.isInstructor ? 'badge-brand' : 'badge-muted'}">${escapeReportHtml(accountTypeLabel)}</span>`
+        : '';
 
     let tabBodyHtml = '';
 
@@ -464,43 +459,36 @@ function renderProfileSettingsView(root) {
         const displayStation = isLoggedIn ? (state.profile.homeStation || '').trim() : '';
 
         tabBodyHtml = `
-            <div class="card profile-hero-card">
-                <div class="profile-avatar-lg">${getAvatarHtml('icon-lg')}</div>
-                <div class="profile-meta">
-                    <div class="profile-name">${escapeReportHtml(displayFullName)}</div>
-                    ${displayEmail ? `<div class="profile-email">${escapeReportHtml(displayEmail)}</div>` : ''}
-                    <div class="profile-badges">${statusBadge}${roleBadge}</div>
+            <div class="card profile-unified-card">
+                <div class="profile-center-hero">
+                    <div class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</div>
+                    <div class="profile-badges-center">${statusBadge}${roleBadge}</div>
                 </div>
-            </div>
 
-            <div class="card">
-                <div class="profile-card-head">
-                    <div class="profile-card-title">פרטים אישיים</div>
-                    <button type="button" class="profile-edit-btn" id="btnEditProfile">
-                        <span class="icon icon-xs">${ICONS.edit}</span>
-                        <span>עריכה</span>
-                    </button>
-                </div>
-                <div class="profile-detail-list">
-                    <div class="profile-detail-row">
-                        <span class="profile-detail-label">שם מלא</span>
-                        <span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>
+                <div class="profile-details-section">
+                    <div class="profile-card-head">
+                        <div class="profile-card-title">פרטים אישיים</div>
+                        <button type="button" class="profile-edit-icon-btn" id="btnEditProfile" aria-label="עריכת פרטים אישיים">
+                            <span class="icon icon-md">${ICONS.edit}</span>
+                        </button>
                     </div>
-                    <div class="profile-detail-row">
-                        <span class="profile-detail-label">אימייל</span>
-                        <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'}">${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
-                    </div>
-                    <div class="profile-detail-row">
-                        <span class="profile-detail-label">תפקיד</span>
-                        <span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || 'לא הוזן')}</span>
-                    </div>
-                    <div class="profile-detail-row">
-                        <span class="profile-detail-label">תחנת אם</span>
-                        <span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || 'לא נבחרה')}</span>
-                    </div>
-                    <div class="profile-detail-row">
-                        <span class="profile-detail-label">סוג חשבון</span>
-                        <span class="profile-detail-value"><span class="badge ${isOwner || state.isInstructor ? 'badge-brand' : 'badge-muted'}">${escapeReportHtml(accountTypeLabel)}</span></span>
+                    <div class="profile-detail-list">
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">שם מלא</span>
+                            <span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>
+                        </div>
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">אימייל</span>
+                            <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'}">${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
+                        </div>
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">תפקיד</span>
+                            <span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || 'לא הוזן')}</span>
+                        </div>
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">תחנת אם</span>
+                            <span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || 'לא נבחרה')}</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -612,8 +600,18 @@ function renderProfileSettingsView(root) {
         tabBodyHtml = `
             <div>
                 <div class="section-label">ניהול והרשאות</div>
-                <div class="card">
-                    <div class="toggle-row">
+                <div class="card admin-unified-card">
+                    <button type="button" class="list-row" id="btnOpenAdminPanel" style="padding-top: 2px;">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.users}</span></span>
+                            <div>
+                                <div class="list-row-title">ניהול מערכת הרשאות</div>
+                                <div class="list-row-sub">צפייה במשתמשים ושליטה בהרשאות מדריכים</div>
+                            </div>
+                        </div>
+                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
+                    </button>
+                    <div class="toggle-row admin-divider-row">
                         <div class="list-row-main">
                             <span class="list-row-icon"><span class="icon icon-md">${ICONS.graduationCap}</span></span>
                             <div>
@@ -626,20 +624,9 @@ function renderProfileSettingsView(root) {
                             <span class="toggle-track"></span>
                         </label>
                     </div>
-                    <button type="button" class="list-row" id="btnOpenAdminPanel">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.users}</span></span>
-                            <div>
-                                <div class="list-row-title">ניהול מערכת הרשאות</div>
-                                <div class="list-row-sub">צפייה במשתמשים ושליטה בהרשאות מדריכים</div>
-                            </div>
-                        </div>
-                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
-                    </button>
+                    <div id="testSyncMount"></div>
                 </div>
             </div>
-
-            <div id="testSyncMount"></div>
         `;
     }
 

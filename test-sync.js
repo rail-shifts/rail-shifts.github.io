@@ -1,5 +1,5 @@
 // =========================================================================
-// test-sync.js - כלי סנכרון חד-כיווני בלעדי לסביבת הבדיקות (Test Environment)
+// test-sync.js - כלי משיכת נתוני ענן ואיפוס מקומי בלעדי לסביבת הבדיקות (Test)
 // קובץ זה לא ימוזג לעולם ל-main (מוגן בכללי הפרויקט).
 // =========================================================================
 
@@ -10,15 +10,7 @@
         return;
     }
 
-    // Clean up any residual experiment keys / elements
-    try {
-        localStorage.removeItem('railway_header_experiment');
-        const oldSt = document.getElementById('headerExperimentStyle');
-        if (oldSt) oldSt.remove();
-    } catch(e) {}
-
     const OWNER_UID = 'ShasTZArs9Uqddy973BmlW4oP7T2';
-    const STORAGE_KEY = 'railway_test_sync_enabled';
 
     function getActiveUid() {
         const user = window.currentUser || (window.auth && window.auth.currentUser);
@@ -29,35 +21,24 @@
         return getActiveUid() === OWNER_UID;
     }
 
-    function isSyncEnabled() {
-        return localStorage.getItem(STORAGE_KEY) === 'true';
-    }
-
-    function setSyncEnabled(enabled) {
-        localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false');
-    }
-
     // Pull shifts from cloud into local shifts non-destructively (Owner only)
-    async function pullCloudShifts(isSilent = false) {
+    async function pullCloudShifts() {
         if (!isOwnerUser()) return;
         const statusEl = document.getElementById('testSyncStatus');
         const btn = document.getElementById('btnPullCloudTest');
 
         const uid = getActiveUid();
-
         if (!uid || !window.db || !window.collection || !window.getDocs) {
-            if (!isSilent) {
-                if (typeof showStatusBubbleToast === 'function') {
-                    showStatusBubbleToast('יש להתחבר לחשבון Google כדי למשוך משמרות');
-                }
+            if (typeof showStatusBubbleToast === 'function') {
+                showStatusBubbleToast('יש להתחבר לחשבון Google כדי למשוך משמרות');
             }
-            if (statusEl) statusEl.textContent = 'נדרשת התחברות לחשבון Google';
+            if (statusEl) statusEl.textContent = 'נדרשת התחברות לחשבון';
             return;
         }
 
         if (btn) {
             btn.disabled = true;
-            btn.textContent = 'מושך נתונים מהענן...';
+            btn.textContent = 'מושך נתונים...';
         }
         if (statusEl) statusEl.textContent = 'טוען נתונים מהענן...';
 
@@ -71,16 +52,18 @@
 
             if (cloudShifts.length === 0) {
                 if (statusEl) statusEl.textContent = 'לא נמצאו משמרות שמורות בענן';
-                if (!isSilent && typeof showStatusBubbleToast === 'function') {
-                    showStatusBubbleToast('לא נמצאו משמרות בענן עבור משתמש זה');
+                if (typeof showStatusBubbleToast === 'function') {
+                    showStatusBubbleToast('לא נמצאו משמרות בענן');
                 }
                 return;
             }
 
-            // Read current local shifts
-            let localShifts = JSON.parse(localStorage.getItem('railway_shifts') || '[]');
+            let localShifts = [];
+            try {
+                localShifts = JSON.parse(localStorage.getItem('railway_shifts') || '[]');
+            } catch { localShifts = []; }
             if (!Array.isArray(window.shifts)) {
-                window.shifts = localShifts;
+                window.shifts = Array.isArray(localShifts) ? localShifts : [];
             }
 
             const existingIds = new Set(window.shifts.map(s => String(s.id)));
@@ -106,35 +89,61 @@
 
             localStorage.setItem('railway_shifts', JSON.stringify(window.shifts));
 
-            if (typeof renderShifts === 'function') renderShifts();
-            if (typeof updateActiveShiftUI === 'function') updateActiveShiftUI();
-            if (typeof updateMonthlySummary === 'function') updateMonthlySummary();
-            if (typeof updateMonthStatsBadge === 'function') updateMonthStatsBadge();
-            if (typeof window.onTestSyncCompleted === 'function') window.onTestSyncCompleted(window.shifts);
+            if (typeof window.onTestSyncCompleted === 'function') {
+                window.onTestSyncCompleted(window.shifts);
+            }
 
-            const msg = `נמשכו ${cloudShifts.length} משמרות (נוספו ${addedCount} חדשות)`;
+            const msg = `נמשכו ${cloudShifts.length} משמרות (${addedCount} חדשות)`;
             if (statusEl) statusEl.textContent = msg;
-            if (!isSilent && typeof showStatusBubbleToast === 'function') {
+            if (typeof showStatusBubbleToast === 'function') {
                 showStatusBubbleToast(msg);
             }
         } catch (err) {
             console.error('[TestSync] Error pulling cloud shifts:', err);
             if (statusEl) statusEl.textContent = 'שגיאה במשיכת נתונים: ' + (err.message || 'שגיאת רשת');
-            if (!isSilent && typeof showStatusBubbleToast === 'function') {
+            if (typeof showStatusBubbleToast === 'function') {
                 showStatusBubbleToast('שגיאה במשיכת נתונים מהענן');
             }
         } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'משוך משמרות מהענן עכשיו';
+                btn.textContent = 'משוך נתונים';
             }
         }
     }
 
-    // Expose globally for Test environment
+    // Clear all local shifts in Test environment without touching Cloud
+    async function clearLocalTestCalendar() {
+        if (!isOwnerUser()) return;
+        let confirmed = false;
+        if (typeof window.showAppDialog === 'function') {
+            confirmed = await window.showAppDialog({
+                title: 'איפוס לוח שנה (טסטר)',
+                message: 'פעולה זו תנקה את כל המשמרות המקומיות בסביבת הבדיקות בלבד. הנתונים בענן לא ייפגעו.',
+                confirmText: 'אפס לוח שנה',
+                cancelText: 'ביטול',
+                danger: true
+            });
+        } else {
+            confirmed = window.confirm('לנקות את כל המשמרות המקומיות בסביבת הטסטר?');
+        }
+        if (!confirmed) return;
+
+        window.shifts = [];
+        localStorage.setItem('railway_shifts', '[]');
+        if (typeof window.onTestSyncCompleted === 'function') {
+            window.onTestSyncCompleted([]);
+        }
+        const statusEl = document.getElementById('testSyncStatus');
+        if (statusEl) statusEl.textContent = 'לוח השנה המקומי אופס';
+        if (typeof showStatusBubbleToast === 'function') {
+            showStatusBubbleToast('לוח השנה המקומי אופס');
+        }
+    }
+
     window.pullCloudShiftsForTest = pullCloudShifts;
 
-    // Inject UI into v2 #testSyncMount (Owner only)
+    // Inject unified section inside Owner Admin card (#testSyncMount)
     function injectSettingsUI() {
         const existingCard = document.getElementById('testSyncCard');
         if (!isOwnerUser()) {
@@ -145,127 +154,43 @@
 
         const v2Mount = document.getElementById('testSyncMount');
         if (!v2Mount) return;
-        const contentContainer = v2Mount;
 
-        const card = document.createElement('div');
-        card.id = 'testSyncCard';
-        card.className = v2Mount ? 'card' : 'card-sub-section';
-        card.style.cssText = 'border: 1.5px dashed var(--brand-border, rgba(0, 210, 255, 0.45)); background: var(--brand-soft, rgba(0, 210, 255, 0.05)); border-radius: 16px; padding: 14px; box-sizing: border-box;';
+        const block = document.createElement('div');
+        block.id = 'testSyncCard';
+        block.className = 'admin-sync-block';
 
-        const enabled = isSyncEnabled();
-
-        card.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                <div style="text-align: right;">
-                    <div style="font-weight: 800; font-size: 0.94rem; color: var(--brand, var(--accent-cyan)); display: flex; align-items: center; gap: 6px;">
-                        <span>🧪 סנכרון ענן (טסטר בלבד)</span>
-                    </div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 3px;">
-                        משיכה חד-כיוונית ללא כתיבה לענן (Append)
-                    </div>
+        block.innerHTML = `
+            <div class="list-row-main">
+                <span class="list-row-icon">
+                    <span class="icon icon-md">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+                            <polyline points="8 15 12 19 16 15"/>
+                            <line x1="12" y1="11" x2="12" y2="19"/>
+                        </svg>
+                    </span>
+                </span>
+                <div>
+                    <div class="list-row-title">משיכת נתוני ענן</div>
+                    <div class="list-row-sub">סביבת טסטר — משיכה ללא כתיבה או איפוס מקומי</div>
                 </div>
-                <label class="toggle-switch" style="position: relative; display: inline-block; width: 48px; height: 28px; flex-shrink: 0; cursor: pointer;">
-                    <input type="checkbox" id="testSyncToggle" ${enabled ? 'checked' : ''} style="opacity: 0; width: 0; height: 0; position: absolute;">
-                    <span class="toggle-track" id="testSyncSlider"></span>
-                </label>
             </div>
-            <div id="testSyncActions" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-                <button id="btnPullCloudTest" type="button" class="btn btn-primary btn-sm" style="width: 100%;">
-                    משוך משמרות מהענן עכשיו
-                </button>
-                <div id="testSyncStatus" style="font-size: 0.78rem; color: var(--text-muted); text-align: center; min-height: 14px;"></div>
+            <div class="admin-sync-actions">
+                <button id="btnPullCloudTest" type="button" class="btn btn-primary btn-sm">משוך נתונים</button>
+                <button id="btnClearTestShifts" type="button" class="btn btn-danger-soft btn-sm">איפוס לוח שנה</button>
             </div>
+            <div id="testSyncStatus" class="admin-sync-status"></div>
         `;
 
-        contentContainer.appendChild(card);
+        v2Mount.appendChild(block);
 
-        const toggle = document.getElementById('testSyncToggle');
         const pullBtn = document.getElementById('btnPullCloudTest');
+        const clearBtn = document.getElementById('btnClearTestShifts');
 
-        if (toggle) {
-            toggle.addEventListener('change', (e) => {
-                const isChecked = e.target.checked;
-                setSyncEnabled(isChecked);
-                if (isChecked) {
-                    pullCloudShifts(false);
-                } else {
-                    const statusEl = document.getElementById('testSyncStatus');
-                    if (statusEl) statusEl.textContent = 'סנכרון ענן כבוי – עובד במצב מקומי מבודד';
-                    if (typeof showStatusBubbleToast === 'function') {
-                        showStatusBubbleToast('סנכרון ענן כבוי בטסטר');
-                    }
-                }
-            });
-        }
-
-        if (pullBtn) {
-            pullBtn.addEventListener('click', () => {
-                pullCloudShifts(false);
-            });
-        }
+        if (pullBtn) pullBtn.addEventListener('click', pullCloudShifts);
+        if (clearBtn) clearBtn.addEventListener('click', clearLocalTestCalendar);
     }
+
     window.mountTestSyncCard = injectSettingsUI;
-
-    // Intercept window.openSettingsModal seamlessly even if script.js sets it later
-    let _openSettingsModal = window.openSettingsModal;
-    try {
-        Object.defineProperty(window, 'openSettingsModal', {
-            configurable: true,
-            enumerable: true,
-            get() {
-                return function() {
-                    if (typeof _openSettingsModal === 'function') {
-                        _openSettingsModal();
-                    }
-                    injectSettingsUI();
-                };
-            },
-            set(fn) {
-                _openSettingsModal = fn;
-            }
-        });
-    } catch(e) {
-        console.warn('[TestSync] Could not define property on window.openSettingsModal', e);
-    }
-
-    // Listen to clicks on settings button in user dropdown
-    document.addEventListener('click', (e) => {
-        if (e.target && (e.target.closest('[onclick*="openSettingsModal"]') || e.target.closest('#userDropdownMenu button'))) {
-            setTimeout(injectSettingsUI, 30);
-            setTimeout(injectSettingsUI, 200);
-        }
-    }, true);
-
-    // Initial and periodic injection attempts to guarantee mounting
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', injectSettingsUI);
-    } else {
-        injectSettingsUI();
-    }
-    window.addEventListener('load', injectSettingsUI);
-    [100, 400, 1000, 2500].forEach(ms => setTimeout(injectSettingsUI, ms));
-
-    // Auto-run if enabled upon authentication (Owner only)
-    let hasAutoSynced = false;
-    function checkAndAutoSync() {
-        if (hasAutoSynced || !isSyncEnabled() || !isOwnerUser()) return;
-        const uid = getActiveUid();
-        if (uid && window.db && window.collection && window.getDocs) {
-            hasAutoSynced = true;
-            console.log('[TestSync] Auto-pulling cloud shifts for test environment...');
-            pullCloudShifts(true);
-        }
-    }
-
-    // Check periodically during initial 5 seconds for auth readiness
-    const interval = setInterval(() => {
-        if (hasAutoSynced) {
-            clearInterval(interval);
-            return;
-        }
-        checkAndAutoSync();
-    }, 500);
-    setTimeout(() => clearInterval(interval), 6000);
-
-    console.log('[TestSync] Test sync module loaded successfully (enabled: ' + isSyncEnabled() + ')');
+    console.log('[TestSync] Test sync module ready (Owner-only)');
 })();

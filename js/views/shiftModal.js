@@ -1,5 +1,6 @@
 // RailShift v2 — Add / Edit Shift Bottom Sheet with Collapsible Optional Sections
 import { ICONS } from '../icons.js';
+import { attachSheetSwipeToClose } from '../dialog.js';
 import {
     calculateFullPremTimes,
     validateShiftInput,
@@ -228,6 +229,7 @@ export function openShiftModal({
 
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     overlay.querySelector('#btnCloseShiftModal').addEventListener('click', close);
+    attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
 
     // Collapsible toggles
     overlay.querySelectorAll('[data-toggle-sec]').forEach(btn => {

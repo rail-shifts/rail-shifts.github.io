@@ -1,6 +1,6 @@
 // RailShift v2 — Full-Screen Monthly Calendar View + Spotlight Filter + Day Detail Bottom Sheet + Summary/PDF
 import { ICONS } from '../icons.js';
-import { showDialog } from '../dialog.js';
+import { showDialog, attachSheetSwipeToClose } from '../dialog.js';
 import { exportMonthReport } from '../report.js';
 import {
     HEBREW_MONTHS,
@@ -110,32 +110,7 @@ function computeMonthTotals(shifts, monthKey) {
 }
 
 function attachSwipeToClose(sheetEl, closeFn) {
-    let startY = 0;
-    let deltaY = 0;
-    const handle = sheetEl.querySelector('.sheet-handle-zone') || sheetEl.querySelector('.modal-head');
-    if (!handle) return;
-
-    handle.addEventListener('touchstart', e => {
-        startY = e.touches[0].clientY;
-        deltaY = 0;
-        sheetEl.style.transition = 'none';
-    }, { passive: true });
-
-    handle.addEventListener('touchmove', e => {
-        deltaY = e.touches[0].clientY - startY;
-        if (deltaY > 0) {
-            sheetEl.style.transform = `translateY(${deltaY}px)`;
-        }
-    }, { passive: true });
-
-    handle.addEventListener('touchend', () => {
-        sheetEl.style.transition = '';
-        if (deltaY > 85) {
-            closeFn();
-        } else {
-            sheetEl.style.transform = '';
-        }
-    });
+    attachSheetSwipeToClose(sheetEl, closeFn, sheetEl ? sheetEl.closest('.modal-backdrop') : null);
 }
 
 export function renderCalendarView(root, ctx) {
