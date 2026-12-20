@@ -1,7 +1,6 @@
-// RailShift v2 — Avatar Picker Bottom Sheet & Pinch-to-Zoom Circular Image Cropper
+// RailShift v2 — Full-Screen Avatar Picker & Pinch-to-Zoom Circular Image Cropper
 import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
-import { attachSheetSwipeToClose } from '../dialog.js';
 
 export const PRESET_AVATARS = [
     { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=2' },
@@ -83,7 +82,7 @@ export function openAvatarPickerModal({
 
     const overlay = document.createElement('div');
     overlay.id = 'avatarPickerModal';
-    overlay.className = 'modal-backdrop';
+    overlay.className = 'avatar-fullscreen-overlay';
 
     const buildUploadTileInner = () => {
         if (lastCustomUrl) {
@@ -115,46 +114,49 @@ export function openAvatarPickerModal({
     `).join('');
 
     overlay.innerHTML = `
-        <div class="sheet-panel shift-form-sheet" role="dialog" aria-modal="true" aria-labelledby="avatarPickerTitle">
-            <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
-            <div class="modal-head">
-                <h2 class="modal-head-title" id="avatarPickerTitle">בחירת תמונת פרופיל</h2>
-                <button type="button" class="icon-btn" id="btnCloseAvatarPicker" aria-label="סגירה" style="width:36px; height:36px;">
-                    <span class="icon icon-md">${ICONS.x}</span>
+        <div class="avatar-fullscreen-panel" role="dialog" aria-modal="true" aria-labelledby="avatarPickerTitle">
+            <div class="avatar-fs-head shell-inner">
+                <button type="button" class="icon-btn" id="btnCloseAvatarPicker" aria-label="חזרה וביטול">
+                    <span class="icon icon-md">${ICONS.arrowRight}</span>
                 </button>
+                <h2 class="subpage-title" id="avatarPickerTitle">בחירת תמונת פרופיל</h2>
             </div>
 
-            <div class="modal-body shift-form-body">
-                <div class="avatar-picker-preview-wrap">
-                    <div class="avatar-preview-stage">
-                        <div class="avatar-picker-preview-square" id="avatarPickerPreview">
-                            ${buildPreviewInnerHtml(getDraftSrc(), displayName)}
-                            <span class="avatar-square-circle-guide is-large" aria-hidden="true"></span>
-                        </div>
-                        <button type="button" class="avatar-reset-icon-btn ${draftType === 'google' ? 'is-active' : ''}" id="btnUseGoogleAvatar" aria-label="איפוס לתמונת Google" title="איפוס לתמונת Google / ברירת מחדל">
-                            <span class="icon icon-sm">${user.photoURL ? ICONS.google : RESET_ICON}</span>
-                        </button>
-                    </div>
-                </div>
-
-                <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
-
-                <div>
-                    <div class="section-label" style="margin-bottom: 10px;">בחר אווטאר או העלה תמונה</div>
-                    <div class="avatar-preset-grid" id="avatarPresetGrid">
-                        <div class="avatar-tile-wrap">
-                            <button type="button" class="avatar-square-tile avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאת תמונה מהטלפון">
-                                ${buildUploadTileInner()}
+            <div class="avatar-fs-body">
+                <div class="shell-inner avatar-fs-inner">
+                    <div class="avatar-picker-preview-wrap">
+                        <div class="avatar-preview-stage">
+                            <div class="avatar-picker-preview-square" id="avatarPickerPreview">
+                                ${buildPreviewInnerHtml(getDraftSrc(), displayName)}
+                                <span class="avatar-square-circle-guide is-large" aria-hidden="true"></span>
+                            </div>
+                            <button type="button" class="avatar-reset-icon-btn ${draftType === 'google' ? 'is-active' : ''}" id="btnUseGoogleAvatar" aria-label="איפוס לתמונת Google" title="איפוס לתמונת Google / ברירת מחדל">
+                                <span class="icon icon-sm">${user.photoURL ? ICONS.google : RESET_ICON}</span>
                             </button>
-                            <span class="avatar-preset-label">מהטלפון</span>
                         </div>
-                        ${presetsHtml}
+                    </div>
+
+                    <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
+
+                    <div>
+                        <div class="section-label" style="margin-bottom: 10px;">בחר אווטאר או העלה תמונה</div>
+                        <div class="avatar-preset-grid" id="avatarPresetGrid">
+                            <div class="avatar-tile-wrap">
+                                <button type="button" class="avatar-square-tile avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאת תמונה מהטלפון">
+                                    ${buildUploadTileInner()}
+                                </button>
+                                <span class="avatar-preset-label">מהטלפון</span>
+                            </div>
+                            ${presetsHtml}
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="modal-foot shift-form-foot">
-                <button type="button" class="btn btn-primary" id="btnSaveAvatar">שמור תמונה</button>
+            <div class="avatar-fs-foot">
+                <div class="shell-inner">
+                    <button type="button" class="btn btn-primary" id="btnSaveAvatar">שמור תמונה</button>
+                </div>
             </div>
         </div>
     `;
@@ -167,7 +169,6 @@ export function openAvatarPickerModal({
         if (closed) return;
         closed = true;
         overlay.classList.remove('open');
-        overlay.classList.add('closing');
         document.body.classList.remove('no-scroll');
         setTimeout(() => overlay.remove(), 220);
     };
@@ -191,9 +192,7 @@ export function openAvatarPickerModal({
         if (googleBtn) googleBtn.classList.toggle('is-active', draftType === 'google');
     };
 
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     overlay.querySelector('#btnCloseAvatarPicker').addEventListener('click', close);
-    attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
 
     overlay.querySelectorAll('.avatar-square-tile[data-preset-id]').forEach(btn => {
         btn.addEventListener('click', () => {
