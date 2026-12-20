@@ -12,6 +12,7 @@ import {
 import {
     OWNER_UID,
     isTestEnvironment,
+    waitForAuthReady,
     observeAuth,
     signOutUser,
     checkInstructorPermission,
@@ -25,6 +26,8 @@ import { renderAuthScreen } from './views/auth.js';
 import { resolveSyncConflictsUI } from './views/conflictModal.js';
 import { renderHomeView as mountHomeDashboard, stopHomeClock } from './views/home.js';
 import { renderCalendarView as mountCalendarView } from './views/calendar.js';
+import { openShiftModal } from './views/shiftModal.js';
+import { renderAdminView } from './views/admin.js';
 
 const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
@@ -90,6 +93,9 @@ async function upsertShift(shiftObj, isNew = false) {
         next.unshift(shiftObj);
     }
     saveLocalShifts(next);
+    if (shiftObj.date) {
+        state.calendar.monthKey = shiftObj.date.substring(0, 7);
+    }
     if (state.user) {
         try { await saveShiftToCloud(state.user.uid, shiftObj); } catch (e) { console.warn('[Sync] save error:', e); }
     }
@@ -223,12 +229,23 @@ function renderHomeView(root) {
     });
 }
 
+function openShiftForm(shiftId = null, prefillDate = '') {
+    const existing = shiftId ? state.shifts.find(s => String(s.id) === String(shiftId)) : null;
+    openShiftModal({
+        shift: existing,
+        prefillDate,
+        isInstructor: state.isInstructor,
+        onSave: upsertShift,
+        onNotify: showToast
+    });
+}
+
 function renderCalendarView(root) {
     mountCalendarView(root, {
         calState: state.calendar,
         getShifts: () => state.shifts,
-        onOpenAddShift: (ymd) => showToast(`הוספת משמרת לתאריך ${ymd} תיבנה בשלב 4`),
-        onEditShift: () => showToast('עריכת משמרת תיבנה בשלב 4'),
+        onOpenAddShift: (ymd) => openShiftForm(null, ymd),
+        onEditShift: (id) => openShiftForm(id, ''),
         onDeleteShift: removeShiftById,
         onNotify: showToast
     });
@@ -348,7 +365,7 @@ function renderProfileSettingsView(root) {
                             <span class="list-row-icon"><span class="icon icon-md">${ICONS.users}</span></span>
                             <div>
                                 <div class="list-row-title">ניהול מערכת הרשאות</div>
-                                <div class="list-row-sub">שליטה בהרשאות מדריכים (שלב 4)</div>
+                                <div class="list-row-sub">צפייה במשתמשים ושליטה בהרשאות מדריכים</div>
                             </div>
                         </div>
                         <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
@@ -413,7 +430,7 @@ function renderProfileSettingsView(root) {
 
     const adminBtn = root.querySelector('#btnOpenAdminPanel');
     if (adminBtn) {
-        adminBtn.addEventListener('click', () => showToast('פאנל ניהול ההרשאות ייבנה בשלב 4'));
+        adminBtn.addEventListener('click', () => navigateTo('admin'));
     }
 
     const accActionBtn = root.querySelector('#btnAccountAction');
@@ -453,7 +470,7 @@ function renderAppShell() {
     authContainer.innerHTML = '';
     shell.classList.remove('hidden');
 
-    const isSubpage = state.currentView === 'profile';
+    const isSubpage = state.currentView === 'profile' || state.currentView === 'admin';
     shell.classList.toggle('subpage-mode', isSubpage);
     shell.classList.toggle('calendar-mode', state.currentView === 'calendar');
     tabBar.classList.toggle('hidden', isSubpage);
@@ -461,6 +478,12 @@ function renderAppShell() {
     if (state.currentView === 'home') renderHomeView(main);
     else if (state.currentView === 'calendar') renderCalendarView(main);
     else if (state.currentView === 'profile') renderProfileSettingsView(main);
+    else if (state.currentView === 'admin') {
+        renderAdminView(main, {
+            onBack: () => navigateTo('profile', 'admin'),
+            onNotify: showToast
+        });
+    }
 
     document.querySelectorAll('.tab-item').forEach(item => {
         item.classList.toggle('active', item.dataset.tab === state.currentView);
@@ -495,7 +518,7 @@ function initTabBar() {
     });
     const addBtn = document.getElementById('btnTabAdd');
     if (addBtn) {
-        addBtn.addEventListener('click', () => showToast('טופס הוספת משמרת החדש ייבנה בשלב 4'));
+        addBtn.addEventListener('click', () => openShiftForm(null, ''));
     }
 }
 
@@ -575,39 +598,42 @@ function bootstrap() {
         }
     }, 6000);
 
-    observeAuth(async (user) => {
-        clearTimeout(splashFallbackTimer);
-        state.user = user;
-        window.currentUser = user;
+    // Wait for Firebase Auth localStorage/IndexedDB persistence to fully settle before observing
+    waitForAuthReady().finally(() => {
+        observeAuth(async (user) => {
+            clearTimeout(splashFallbackTimer);
+            state.user = user;
+            window.currentUser = user;
 
-        if (user) {
-            state.isGuest = false;
-            localStorage.removeItem(GUEST_MODE_KEY);
-            const [isInst] = await Promise.all([
-                checkInstructorPermission(user.uid),
-                syncUserData(user),
-                waitForInitialReady(user.photoURL || '')
-            ]);
-            state.isInstructor = isInst;
-            window.isUserInstructor = isInst;
-            recordAppUser(user);
-            state.initialized = true;
-            if (state.currentView !== 'profile') state.currentView = 'home';
-            renderAppShell();
-            hideSplashAfterPaint();
-        } else {
-            state.isInstructor = false;
-            window.isUserInstructor = false;
-            await waitForInitialReady('');
-            state.initialized = true;
-            if (state.isGuest) {
-                saveLocalShifts(loadLocalShifts());
+            if (user) {
+                state.isGuest = false;
+                localStorage.removeItem(GUEST_MODE_KEY);
+                const [isInst] = await Promise.all([
+                    checkInstructorPermission(user.uid),
+                    syncUserData(user),
+                    waitForInitialReady(user.photoURL || '')
+                ]);
+                state.isInstructor = isInst;
+                window.isUserInstructor = isInst;
+                recordAppUser(user);
+                state.initialized = true;
+                if (state.currentView !== 'profile' && state.currentView !== 'admin') state.currentView = 'home';
                 renderAppShell();
+                hideSplashAfterPaint();
             } else {
-                showAuthOnly();
+                state.isInstructor = false;
+                window.isUserInstructor = false;
+                await waitForInitialReady('');
+                state.initialized = true;
+                if (state.isGuest) {
+                    saveLocalShifts(loadLocalShifts());
+                    renderAppShell();
+                } else {
+                    showAuthOnly();
+                }
+                hideSplashAfterPaint();
             }
-            hideSplashAfterPaint();
-        }
+        });
     });
 }
 

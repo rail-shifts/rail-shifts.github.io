@@ -1,15 +1,16 @@
 // Firebase integration (Auth: Google + Email/Password + Guest, Firestore shifts & instructor permissions)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import {
-    getAuth,
+    initializeAuth,
     GoogleAuthProvider,
     signInWithPopup,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
     updateProfile,
     sendPasswordResetEmail,
-    setPersistence,
     browserLocalPersistence,
+    indexedDBLocalPersistence,
+    browserPopupRedirectResolver,
     signOut,
     onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
@@ -37,7 +38,10 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+export const auth = initializeAuth(app, {
+    persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver
+});
 export const db = getFirestore(app);
 
 // Keep globals exposed for test-sync.js compatibility in Test environment
@@ -49,8 +53,14 @@ window.getDocs = getDocs;
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-setPersistence(auth, browserLocalPersistence).catch(err => console.warn('[Auth] Persistence:', err));
 enableIndexedDbPersistence(db).catch(err => console.log('[Firestore] Offline persistence notice:', err.code || err));
+
+export function waitForAuthReady() {
+    if (typeof auth.authStateReady === 'function') {
+        return auth.authStateReady();
+    }
+    return Promise.resolve();
+}
 
 export function observeAuth(callback) {
     return onAuthStateChanged(auth, callback);
@@ -167,4 +177,33 @@ export async function replaceCloudShifts(uid, finalShifts, existingCloudIds = []
     for (const shift of finalShifts) {
         try { await setDoc(doc(db, 'users', uid, 'shifts', String(shift.id)), shift); } catch (e) { /* noop */ }
     }
+}
+
+export async function fetchAdminUsersData() {
+    const [usersSnap, instructorsSnap] = await Promise.all([
+        getDocs(collection(db, 'app_users')),
+        getDocs(collection(db, 'instructors'))
+    ]);
+    const instructorSet = new Set();
+    instructorsSnap.forEach(d => {
+        if (d.data() && d.data().active === true) instructorSet.add(d.id);
+    });
+    const users = [];
+    usersSnap.forEach(d => {
+        const data = d.data() || {};
+        users.push({
+            uid: d.id,
+            name: data.name || 'משתמש',
+            email: data.email || '',
+            photoURL: data.photoURL || '',
+            lastLogin: data.lastLogin || '',
+            isInstructor: instructorSet.has(d.id)
+        });
+    });
+    users.sort((a, b) => (b.lastLogin || '').localeCompare(a.lastLogin || ''));
+    return users;
+}
+
+export async function setUserInstructorPermission(uid, active) {
+    await setDoc(doc(db, 'instructors', uid), { active: Boolean(active) }, { merge: true });
 }
