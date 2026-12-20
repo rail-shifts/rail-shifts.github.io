@@ -1,17 +1,27 @@
-const CACHE_NAME = 'mishmarot-v135';
+const CACHE_NAME = 'mishmarot-v200';
 const urlsToCache = [
   '/',
   '/index.html',
-  '/style.css',
-  '/script.js',
-  '/manifest.json'
+  '/manifest.json',
+  '/css/tokens.css',
+  '/css/base.css',
+  '/css/components.css',
+  '/css/screens.css',
+  '/css/print.css',
+  '/js/version.js',
+  '/js/theme.js',
+  '/js/icons.js',
+  '/js/logic.js',
+  '/js/firebase.js',
+  '/js/terms.js',
+  '/js/app.js',
+  '/js/views/auth.js',
+  '/js/views/conflictModal.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(urlsToCache);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
   );
   self.skipWaiting();
 });
@@ -32,8 +42,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
-    })
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });

@@ -123,62 +123,58 @@
     // Expose globally for Test environment
     window.pullCloudShiftsForTest = pullCloudShifts;
 
-    // Inject UI into settings modal
+    // Inject UI into v2 #testSyncMount (or legacy #settingsModal fallback)
     function injectSettingsUI() {
         if (document.getElementById('testSyncCard')) return;
 
-        const settingsModal = document.getElementById('settingsModal');
-        if (!settingsModal) return;
-
-        const contentContainer = settingsModal.querySelector('.modal-sheet > div:last-child');
-        if (!contentContainer) return;
+        const v2Mount = document.getElementById('testSyncMount');
+        let contentContainer = v2Mount;
+        if (!contentContainer) {
+            const settingsModal = document.getElementById('settingsModal');
+            if (!settingsModal) return;
+            contentContainer = settingsModal.querySelector('.modal-sheet > div:last-child');
+            if (!contentContainer) return;
+        }
 
         const card = document.createElement('div');
         card.id = 'testSyncCard';
-        card.className = 'card-sub-section';
-        card.style.cssText = 'padding: 14px; border: 1px dashed rgba(0, 210, 255, 0.45); background: rgba(0, 210, 255, 0.05); border-radius: 12px; margin-top: 6px; box-sizing: border-box;';
+        card.className = v2Mount ? 'card' : 'card-sub-section';
+        card.style.cssText = 'border: 1.5px dashed var(--brand-border, rgba(0, 210, 255, 0.45)); background: var(--brand-soft, rgba(0, 210, 255, 0.05)); border-radius: 16px; padding: 14px; box-sizing: border-box;';
 
         const enabled = isSyncEnabled();
 
         card.innerHTML = `
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                 <div style="text-align: right;">
-                    <div style="font-weight: 800; font-size: 0.92rem; color: var(--accent-cyan); display: flex; align-items: center; gap: 6px;">
+                    <div style="font-weight: 800; font-size: 0.94rem; color: var(--brand, var(--accent-cyan)); display: flex; align-items: center; gap: 6px;">
                         <span>🧪 סנכרון ענן (טסטר בלבד)</span>
                     </div>
-                    <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 3px;">
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 3px;">
                         משיכה חד-כיוונית ללא כתיבה לענן (Append)
                     </div>
                 </div>
-                <label style="position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; cursor: pointer;">
+                <label class="toggle-switch" style="position: relative; display: inline-block; width: 48px; height: 28px; flex-shrink: 0; cursor: pointer;">
                     <input type="checkbox" id="testSyncToggle" ${enabled ? 'checked' : ''} style="opacity: 0; width: 0; height: 0; position: absolute;">
-                    <span id="testSyncSlider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: ${enabled ? 'var(--accent-cyan)' : 'rgba(255, 255, 255, 0.2)'}; transition: 0.25s; border-radius: 24px;">
-                        <span id="testSyncThumb" style="position: absolute; content: ''; height: 18px; width: 18px; left: ${enabled ? '22px' : '3px'}; bottom: 3px; background-color: white; transition: 0.25s; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.4);"></span>
-                    </span>
+                    <span class="toggle-track" id="testSyncSlider"></span>
                 </label>
             </div>
             <div id="testSyncActions" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-                <button id="btnPullCloudTest" type="button" style="width: 100%; padding: 9px; background: rgba(0, 136, 255, 0.25); border: 1px solid var(--accent-blue); color: #ffffff; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;">
+                <button id="btnPullCloudTest" type="button" class="btn btn-primary btn-sm" style="width: 100%;">
                     משוך משמרות מהענן עכשיו
                 </button>
-                <div id="testSyncStatus" style="font-size: 0.76rem; color: var(--text-muted); text-align: center; min-height: 14px;"></div>
+                <div id="testSyncStatus" style="font-size: 0.78rem; color: var(--text-muted); text-align: center; min-height: 14px;"></div>
             </div>
         `;
 
         contentContainer.appendChild(card);
 
         const toggle = document.getElementById('testSyncToggle');
-        const slider = document.getElementById('testSyncSlider');
-        const thumb = document.getElementById('testSyncThumb');
         const pullBtn = document.getElementById('btnPullCloudTest');
 
         if (toggle) {
             toggle.addEventListener('change', (e) => {
                 const isChecked = e.target.checked;
                 setSyncEnabled(isChecked);
-                if (slider) slider.style.backgroundColor = isChecked ? 'var(--accent-cyan)' : 'rgba(255, 255, 255, 0.2)';
-                if (thumb) thumb.style.left = isChecked ? '22px' : '3px';
-
                 if (isChecked) {
                     pullCloudShifts(false);
                 } else {
@@ -197,6 +193,7 @@
             });
         }
     }
+    window.mountTestSyncCard = injectSettingsUI;
 
     // Intercept window.openSettingsModal seamlessly even if script.js sets it later
     let _openSettingsModal = window.openSettingsModal;

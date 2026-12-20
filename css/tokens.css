@@ -1,0 +1,123 @@
+/* ==========================================================================
+   RailShift v2 — Design Tokens (Light & Dark Themes)
+   Single source of truth for all colors, surfaces, typography, and spacing.
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    /* Surfaces */
+    --bg: #F3F5F9;
+    --surface: #FFFFFF;
+    --surface-subtle: #F7F9FC;
+    --surface-pressed: #EAEFF6;
+    --tabbar-bg: rgba(255, 255, 255, 0.94);
+
+    /* Borders */
+    --border: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.15);
+
+    /* Text */
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --text-on-brand: #FFFFFF;
+
+    /* Single Brand Accent */
+    --brand: #0066FF;
+    --brand-hover: #0052CC;
+    --brand-soft: rgba(0, 102, 255, 0.10);
+    --brand-border: rgba(0, 102, 255, 0.28);
+
+    /* Semantic Colors (Tuned for crisp contrast on light surfaces) */
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.11);
+    --danger: #DC2626;
+    --danger-soft: rgba(220, 38, 38, 0.10);
+    --prem: #7C3AED;
+    --prem-soft: rgba(124, 58, 237, 0.10);
+    --nalt: #D97706;
+    --nalt-soft: rgba(217, 119, 6, 0.12);
+    --instructor: #0284C7;
+    --instructor-soft: rgba(2, 132, 199, 0.10);
+
+    /* Shift Period Accents */
+    --shift-morning: #D97706;
+    --shift-noon: #0284C7;
+    --shift-night: #4F46E5;
+
+    /* Elevation & Overlays */
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.07);
+    --shadow-sheet: 0 -8px 32px rgba(15, 23, 42, 0.14);
+    --backdrop: rgba(15, 23, 42, 0.45);
+
+    /* Layout & Radii */
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-full: 9999px;
+
+    --tabbar-height: 62px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+    /* Z-Index Layers */
+    --z-tabbar: 100;
+    --z-sticky: 200;
+    --z-sheet: 500;
+    --z-dialog: 700;
+    --z-toast: 900;
+    --z-splash: 1000;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --bg: #0B0F1A;
+    --surface: #131A2A;
+    --surface-subtle: #1A2338;
+    --surface-pressed: #222D46;
+    --tabbar-bg: rgba(19, 26, 42, 0.94);
+
+    /* Borders */
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    /* Text */
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --text-on-brand: #FFFFFF;
+
+    /* Single Brand Accent */
+    --brand: #3B82F6;
+    --brand-hover: #60A5FA;
+    --brand-soft: rgba(59, 130, 246, 0.16);
+    --brand-border: rgba(59, 130, 246, 0.38);
+
+    /* Semantic Colors (Tuned for crisp contrast on dark surfaces) */
+    --success: #10B981;
+    --success-soft: rgba(16, 185, 129, 0.16);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.16);
+    --prem: #C084FC;
+    --prem-soft: rgba(192, 132, 252, 0.16);
+    --nalt: #FB923C;
+    --nalt-soft: rgba(251, 146, 60, 0.16);
+    --instructor: #38BDF8;
+    --instructor-soft: rgba(56, 189, 248, 0.16);
+
+    /* Shift Period Accents */
+    --shift-morning: #FBBF24;
+    --shift-noon: #38BDF8;
+    --shift-night: #A5B4FC;
+
+    /* Elevation & Overlays */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+    --shadow-sheet: 0 -10px 36px rgba(0, 0, 0, 0.55);
+    --backdrop: rgba(0, 0, 0, 0.65);
+}

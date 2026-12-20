@@ -1,0 +1,170 @@
+// Firebase integration (Auth: Google + Email/Password + Guest, Firestore shifts & instructor permissions)
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+import {
+    getAuth,
+    GoogleAuthProvider,
+    signInWithPopup,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    updateProfile,
+    sendPasswordResetEmail,
+    setPersistence,
+    browserLocalPersistence,
+    signOut,
+    onAuthStateChanged
+} from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+import {
+    getFirestore,
+    collection,
+    doc,
+    setDoc,
+    getDocs,
+    deleteDoc,
+    getDoc,
+    enableIndexedDbPersistence
+} from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+export const OWNER_UID = 'ShasTZArs9Uqddy973BmlW4oP7T2';
+export const isTestEnvironment = window.location.hostname.includes('vercel.app') || window.location.hostname === 'localhost';
+
+const firebaseConfig = {
+    apiKey: 'AIzaSyDNq260cSPIXAgbLdYAAU1pvpB-mnHRiZw',
+    authDomain: 'railway-shifts.firebaseapp.com',
+    projectId: 'railway-shifts',
+    storageBucket: 'railway-shifts.firebasestorage.app',
+    messagingSenderId: '604151596005',
+    appId: '1:604151596005:web:e77d55a4fbc56ea63d650c'
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+// Keep globals exposed for test-sync.js compatibility in Test environment
+window.db = db;
+window.auth = auth;
+window.collection = collection;
+window.getDocs = getDocs;
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+setPersistence(auth, browserLocalPersistence).catch(err => console.warn('[Auth] Persistence:', err));
+enableIndexedDbPersistence(db).catch(err => console.log('[Firestore] Offline persistence notice:', err.code || err));
+
+export function observeAuth(callback) {
+    return onAuthStateChanged(auth, callback);
+}
+
+export async function signInWithGoogle() {
+    return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithEmail(email, password) {
+    return signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function signUpWithEmail(name, email, password) {
+    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const cleanName = (name || '').trim();
+    if (cleanName && cred.user) {
+        await updateProfile(cred.user, { displayName: cleanName });
+    }
+    return cred;
+}
+
+export async function sendResetEmail(email) {
+    return sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function signOutUser() {
+    return signOut(auth);
+}
+
+export function translateAuthError(error) {
+    const code = (error && error.code) || '';
+    switch (code) {
+        case 'auth/invalid-email':
+            return 'כתובת האימייל אינה תקינה.';
+        case 'auth/user-disabled':
+            return 'חשבון זה הושבת. פנה למנהל המערכת.';
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+            return 'אימייל או סיסמה שגויים. בדוק ונסה שוב.';
+        case 'auth/email-already-in-use':
+            return 'כבר קיים חשבון עם כתובת האימייל הזו.';
+        case 'auth/weak-password':
+            return 'הסיסמה חלשה מדי — יש לבחור לפחות 6 תווים.';
+        case 'auth/too-many-requests':
+            return 'בוצעו יותר מדי ניסיונות. המתן מעט ונסה שוב.';
+        case 'auth/network-request-failed':
+            return 'אין חיבור לאינטרנט. בדוק את הרשת ונסה שוב.';
+        case 'auth/popup-closed-by-user':
+        case 'auth/cancelled-popup-request':
+            return '';
+        case 'auth/popup-blocked':
+            return 'הדפדפן חסם את חלון ההתחברות של Google. אפשר חלונות קופצים ונסה שוב.';
+        default:
+            return 'אירעה שגיאה בהתחברות. נסה שוב בעוד רגע.';
+    }
+}
+
+export async function checkInstructorPermission(uid) {
+    if (!uid) return false;
+    if (uid === OWNER_UID) {
+        const override = localStorage.getItem('owner_instructor_override');
+        return override !== null ? override === 'true' : true;
+    }
+    try {
+        const snap = await getDoc(doc(db, 'instructors', uid));
+        return snap.exists() && snap.data().active === true;
+    } catch (e) {
+        console.warn('[Auth] Instructor check error:', e);
+        return false;
+    }
+}
+
+export async function recordAppUser(user) {
+    if (!user || isTestEnvironment) return;
+    try {
+        await setDoc(doc(db, 'app_users', user.uid), {
+            email: user.email || 'לא ידוע',
+            name: user.displayName || 'משתמש',
+            photoURL: user.photoURL || '',
+            lastLogin: new Date().toISOString()
+        }, { merge: true });
+    } catch (e) {
+        console.warn('[Firestore] Failed to log user:', e);
+    }
+}
+
+export async function fetchCloudShifts(uid) {
+    const snap = await getDocs(collection(db, 'users', uid, 'shifts'));
+    const list = [];
+    snap.forEach(d => list.push(d.data()));
+    return list;
+}
+
+export async function saveShiftToCloud(uid, shiftObj) {
+    if (!uid || isTestEnvironment) return;
+    await setDoc(doc(db, 'users', uid, 'shifts', String(shiftObj.id)), shiftObj);
+}
+
+export async function deleteShiftFromCloud(uid, shiftId) {
+    if (!uid || isTestEnvironment) return;
+    await deleteDoc(doc(db, 'users', uid, 'shifts', String(shiftId)));
+}
+
+export async function replaceCloudShifts(uid, finalShifts, existingCloudIds = []) {
+    if (!uid || isTestEnvironment) return;
+    const finalIds = new Set(finalShifts.map(s => String(s.id)));
+    for (const oldId of existingCloudIds) {
+        if (!finalIds.has(String(oldId))) {
+            try { await deleteDoc(doc(db, 'users', uid, 'shifts', String(oldId))); } catch (e) { /* noop */ }
+        }
+    }
+    for (const shift of finalShifts) {
+        try { await setDoc(doc(db, 'users', uid, 'shifts', String(shift.id)), shift); } catch (e) { /* noop */ }
+    }
+}

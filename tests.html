@@ -656,6 +656,122 @@ function pdfXrefIsValid(pdfStr) {
     return true;
 }
 
+function validateSubRangeWithinShift(subStart, subEnd, adjustedSStart, adjustedSEnd, label) {
+    let startInvalid = false;
+    let endInvalid = false;
+    let errorMsg = '';
+
+    if (subStart) {
+        let pStartMins = timeToMinutes(subStart);
+        while (pStartMins < adjustedSStart) pStartMins += 1440;
+        if (pStartMins < adjustedSStart || pStartMins > adjustedSEnd) {
+            startInvalid = true;
+            errorMsg = `תחילת ה${label} חורגת מהמשמרת`;
+        }
+    }
+    if (subEnd) {
+        let pEndMins = timeToMinutes(subEnd);
+        while (pEndMins < adjustedSStart) pEndMins += 1440;
+        if (pEndMins > adjustedSEnd) {
+            endInvalid = true;
+            errorMsg = `סיום ה${label} חורג מהמשמרת`;
+        }
+    }
+    if (subStart && subEnd) {
+        let pStartMins = timeToMinutes(subStart);
+        while (pStartMins < adjustedSStart) pStartMins += 1440;
+        let pEndMins = timeToMinutes(subEnd);
+        while (pEndMins < adjustedSStart) pEndMins += 1440;
+        let subDuration = pEndMins - pStartMins;
+        if (subDuration < 0) subDuration += 1440;
+        const shiftDuration = adjustedSEnd - adjustedSStart;
+        if (subDuration > shiftDuration + 2 || subDuration === 0) {
+            startInvalid = true;
+            endInvalid = true;
+            errorMsg = `זמני ה${label} שגויים`;
+        }
+    }
+    return { startInvalid, endInvalid, errorMsg };
+}
+
+function validateShiftInput({ shiftStart = '', shiftEnd = '', premStart = '', premEnd = '', instructorStart = '', instructorEnd = '' } = {}) {
+    let startInvalid = false, endInvalid = false, bothEmptyInvalid = false, shiftError = '';
+    if (!shiftStart && !shiftEnd) {
+        startInvalid = true; endInvalid = true; bothEmptyInvalid = true; shiftError = 'חסרה שעת כניסה או יציאה';
+    } else if (shiftStart && shiftEnd && shiftStart === shiftEnd) {
+        startInvalid = true; endInvalid = true; shiftError = 'שעות כניסה ויציאה זהות';
+    } else if (shiftStart && shiftEnd) {
+        let sStart = timeToMinutes(shiftStart), sEnd = timeToMinutes(shiftEnd);
+        if (sEnd <= sStart) sEnd += 1440;
+        if (sEnd - sStart > 780) { startInvalid = true; endInvalid = true; shiftError = 'חריגה מ-13 שעות'; }
+    }
+    let adjustedSStart = timeToMinutes(shiftStart);
+    let adjustedSEnd = shiftEnd ? timeToMinutes(shiftEnd) : adjustedSStart + 1440;
+    if (shiftStart && shiftEnd && adjustedSEnd <= adjustedSStart) adjustedSEnd += 1440;
+    if (!shiftStart && shiftEnd) adjustedSStart = adjustedSEnd - 1440;
+    const hasShiftBounds = Boolean(shiftStart || shiftEnd);
+    const premRes = hasShiftBounds ? validateSubRangeWithinShift(premStart, premEnd, adjustedSStart, adjustedSEnd, 'פרמיה') : { startInvalid: false, endInvalid: false, errorMsg: '' };
+    const instRes = hasShiftBounds ? validateSubRangeWithinShift(instructorStart, instructorEnd, adjustedSStart, adjustedSEnd, 'הדרכה') : { startInvalid: false, endInvalid: false, errorMsg: '' };
+    return {
+        valid: !startInvalid && !endInvalid && !premRes.startInvalid && !premRes.endInvalid && !instRes.startInvalid && !instRes.endInvalid,
+        startInvalid, endInvalid, bothEmptyInvalid,
+        premStartInvalid: premRes.startInvalid, premEndInvalid: premRes.endInvalid,
+        instructorStartInvalid: instRes.startInvalid, instructorEndInvalid: instRes.endInvalid,
+        shiftError, premError: premRes.errorMsg, instructorError: instRes.errorMsg
+    };
+}
+
+function shiftContentSignature(s) {
+    return JSON.stringify([
+        s.date || '', s.startTime || '', s.endTime || '', (s.siddur || '').trim(),
+        Number(s.naltStartMinutes) || 0, Number(s.naltEndMinutes) || 0,
+        s.premStartTime || '', s.premEndTime || '',
+        s.instructorStartTime || '', s.instructorEndTime || '', (s.notes || '').trim()
+    ]);
+}
+
+function analyzeSyncConflicts(cloudShifts = [], localShifts = []) {
+    const cloudList = Array.isArray(cloudShifts) ? cloudShifts : [];
+    const localList = Array.isArray(localShifts) ? localShifts : [];
+    if (cloudList.length === 0 && localList.length === 0) return { type: 'identical', conflicts: [], onlyLocal: [], onlyCloud: [], common: [] };
+    if (localList.length === 0) return { type: 'cloud_only', conflicts: [], onlyLocal: [], onlyCloud: [...cloudList], common: [] };
+    if (cloudList.length === 0) return { type: 'local_only', conflicts: [], onlyLocal: [...localList], onlyCloud: [], common: [] };
+
+    const matchedCloudIds = new Set(), matchedLocalIds = new Set(), common = [], conflicts = [];
+    const cloudById = new Map(cloudList.map(s => [String(s.id), s]));
+    localList.forEach(local => {
+        const cloud = cloudById.get(String(local.id));
+        if (cloud) {
+            matchedLocalIds.add(String(local.id));
+            matchedCloudIds.add(String(cloud.id));
+            if (shiftContentSignature(local) === shiftContentSignature(cloud)) common.push(cloud);
+            else conflicts.push({ local, cloud });
+        }
+    });
+    const remainingLocal = localList.filter(s => !matchedLocalIds.has(String(s.id)));
+    const remainingCloud = cloudList.filter(s => !matchedCloudIds.has(String(s.id)));
+    remainingLocal.forEach(local => {
+        const exactCloud = remainingCloud.find(c => !matchedCloudIds.has(String(c.id)) && shiftContentSignature(c) === shiftContentSignature(local));
+        if (exactCloud) {
+            matchedLocalIds.add(String(local.id));
+            matchedCloudIds.add(String(exactCloud.id));
+            common.push(exactCloud);
+            return;
+        }
+        const sameDateCloud = remainingCloud.find(c => !matchedCloudIds.has(String(c.id)) && c.date && c.date === local.date);
+        if (sameDateCloud) {
+            matchedLocalIds.add(String(local.id));
+            matchedCloudIds.add(String(sameDateCloud.id));
+            conflicts.push({ local, cloud: sameDateCloud });
+        }
+    });
+    const onlyLocal = localList.filter(s => !matchedLocalIds.has(String(s.id)));
+    const onlyCloud = cloudList.filter(s => !matchedCloudIds.has(String(s.id)));
+    if (conflicts.length > 0) return { type: 'shift_conflicts', conflicts, onlyLocal, onlyCloud, common };
+    if (onlyLocal.length === 0 && onlyCloud.length === 0) return { type: 'identical', conflicts: [], onlyLocal: [], onlyCloud: [], common };
+    return { type: 'count_diff', conflicts: [], onlyLocal, onlyCloud, common };
+}
+
 function checkIsShiftActive(shift, currentTimeMs) {
     if (!shift || !shift.startTime || shift.endTime || !shift.date) return false;
     const MAX_SHIFT_MS = 12.5 * 60 * 60 * 1000;
@@ -1076,6 +1192,48 @@ function runAllTests() {
                     { desc: 'אורך זרם התמונה תואם לגודל ה-JPEG', actual: pdf1.includes('/Filter /DCTDecode /Length 4 '), expected: true },
                     { desc: 'טבלת xref תקינה (עמוד אחד)', actual: pdfXrefIsValid(pdf1), expected: true },
                     { desc: 'טבלת xref תקינה (שני עמודים)', actual: pdfXrefIsValid(pdf2), expected: true }
+                ];
+            })()
+        },
+        {
+            title: '12. ולידציית משמרת כולל פרמיית הדרכה (validateShiftInput)',
+            tests: (() => {
+                const ok = validateShiftInput({ shiftStart: '06:00', shiftEnd: '14:00', instructorStart: '08:00', instructorEnd: '12:00' });
+                const instOut = validateShiftInput({ shiftStart: '06:00', shiftEnd: '14:00', instructorStart: '05:00', instructorEnd: '12:00' });
+                const instEndOut = validateShiftInput({ shiftStart: '06:00', shiftEnd: '14:00', instructorStart: '08:00', instructorEnd: '15:00' });
+                const instSame = validateShiftInput({ shiftStart: '06:00', shiftEnd: '14:00', instructorStart: '10:00', instructorEnd: '10:00' });
+                const nightInst = validateShiftInput({ shiftStart: '22:00', shiftEnd: '06:00', instructorStart: '23:00', instructorEnd: '04:00' });
+                return [
+                    { desc: 'פרמיית הדרכה בתוך שעות המשמרת תקינה', actual: ok.valid, expected: true },
+                    { desc: 'תחילת הדרכה לפני תחילת המשמרת נחסמת', actual: instOut.instructorStartInvalid, expected: true },
+                    { desc: 'סיום הדרכה אחרי סיום המשמרת נחסם', actual: instEndOut.instructorEndInvalid, expected: true },
+                    { desc: 'זמני הדרכה זהים נחסמים', actual: instSame.valid, expected: false },
+                    { desc: 'פרמיית הדרכה במשמרת לילה חוצת חצות תקינה', actual: nightInst.valid, expected: true }
+                ];
+            })()
+        },
+        {
+            title: '13. ניתוח התנגשויות סנכרון חכם (analyzeSyncConflicts)',
+            tests: (() => {
+                const s1 = { id: 'a', date: '2026-12-10', startTime: '06:00', endTime: '14:00', siddur: '101' };
+                const s1Edited = { id: 'a', date: '2026-12-10', startTime: '06:00', endTime: '15:00', siddur: '101' };
+                const s1DiffIdSameDate = { id: 'b', date: '2026-12-10', startTime: '07:00', endTime: '15:00', siddur: '202' };
+                const s2 = { id: 'c', date: '2026-12-12', startTime: '14:00', endTime: '22:00', siddur: '303' };
+
+                const rIdent = analyzeSyncConflicts([s1], [s1]);
+                const rCloudOnly = analyzeSyncConflicts([s1], []);
+                const rLocalOnly = analyzeSyncConflicts([], [s1]);
+                const rConflictId = analyzeSyncConflicts([s1], [s1Edited]);
+                const rConflictDate = analyzeSyncConflicts([s1], [s1DiffIdSameDate]);
+                const rCountDiff = analyzeSyncConflicts([s1], [s2]);
+
+                return [
+                    { desc: 'נתונים זהים מזוהים כ-identical ללא הצקת חלון', actual: rIdent.type, expected: 'identical' },
+                    { desc: 'מכשיר ריק וענן מלא מזוהה כ-cloud_only', actual: rCloudOnly.type, expected: 'cloud_only' },
+                    { desc: 'ענן ריק ומכשיר מלא מזוהה כ-local_only', actual: rLocalOnly.type, expected: 'local_only' },
+                    { desc: 'אותו ID עם שעות שונות מזוהה כ-shift_conflicts (התנגשות 1)', actual: rConflictId.type + ':' + rConflictId.conflicts.length, expected: 'shift_conflicts:1' },
+                    { desc: 'אותו תאריך עם ID שונה ושעות שונות מזוהה כ-shift_conflicts', actual: rConflictDate.type + ':' + rConflictDate.conflicts.length, expected: 'shift_conflicts:1' },
+                    { desc: 'תאריכים שונים ללא חפיפה מזוהים כ-count_diff (1 ענן, 1 מקומי)', actual: `${rCountDiff.type}:${rCountDiff.onlyCloud.length}:${rCountDiff.onlyLocal.length}`, expected: 'count_diff:1:1' }
                 ];
             })()
         }
