@@ -2,6 +2,7 @@
 import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 import { showDialog } from '../dialog.js';
+import { resolveAvatarSrc } from './avatarModal.js';
 import { OWNER_UID, fetchAdminUsersData, setUserInstructorPermission } from '../firebase.js';
 
 function formatShortLoginDate(iso) {
@@ -64,8 +65,9 @@ export async function renderAdminView(root, { onBack, onNotify }) {
         listContainer.innerHTML = filtered.map(u => {
             const isOwnerRow = u.uid === OWNER_UID;
             const initial = (u.name || u.email || '?').charAt(0).toUpperCase();
-            const avatar = u.photoURL
-                ? `<img src="${escapeReportHtml(u.photoURL)}" alt="" referrerpolicy="no-referrer">`
+            const avatarSrc = resolveAvatarSrc(u, u);
+            const avatar = avatarSrc
+                ? `<img src="${escapeReportHtml(avatarSrc)}" alt="" referrerpolicy="no-referrer">`
                 : `<span>${escapeReportHtml(initial)}</span>`;
 
             return `

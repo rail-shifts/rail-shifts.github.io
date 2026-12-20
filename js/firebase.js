@@ -188,7 +188,9 @@ export async function fetchUserProfile(uid) {
         return {
             customName: typeof d.customName === 'string' ? d.customName : '',
             role: typeof d.role === 'string' ? d.role : '',
-            homeStation: typeof d.homeStation === 'string' ? d.homeStation : ''
+            homeStation: typeof d.homeStation === 'string' ? d.homeStation : '',
+            avatarType: typeof d.avatarType === 'string' ? d.avatarType : 'google',
+            avatarValue: typeof d.avatarValue === 'string' ? d.avatarValue : ''
         };
     } catch (e) {
         console.warn('[Firestore] Failed to fetch profile:', e);
@@ -198,11 +200,16 @@ export async function fetchUserProfile(uid) {
 
 export async function saveUserProfile(uid, profile) {
     if (!uid || isTestEnvironment) return;
-    await setDoc(doc(db, 'app_users', uid), {
+    const payload = {
         customName: (profile.customName || '').trim(),
         role: (profile.role || '').trim(),
         homeStation: (profile.homeStation || '').trim()
-    }, { merge: true });
+    };
+    if (typeof profile.avatarType === 'string') {
+        payload.avatarType = profile.avatarType;
+        payload.avatarValue = typeof profile.avatarValue === 'string' ? profile.avatarValue : '';
+    }
+    await setDoc(doc(db, 'app_users', uid), payload, { merge: true });
 }
 
 export async function fetchAdminUsersData() {
@@ -222,6 +229,8 @@ export async function fetchAdminUsersData() {
             name: data.customName || data.name || 'משתמש',
             email: data.email || '',
             photoURL: data.photoURL || '',
+            avatarType: data.avatarType || 'google',
+            avatarValue: data.avatarValue || '',
             lastLogin: data.lastLogin || '',
             isInstructor: instructorSet.has(d.id)
         });

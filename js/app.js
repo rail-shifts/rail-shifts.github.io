@@ -31,6 +31,7 @@ import { renderHomeView as mountHomeDashboard, stopHomeClock } from './views/hom
 import { renderCalendarView as mountCalendarView } from './views/calendar.js';
 import { openShiftModal } from './views/shiftModal.js';
 import { renderAdminView } from './views/admin.js';
+import { openAvatarPickerModal, resolveAvatarSrc } from './views/avatarModal.js';
 
 const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
@@ -43,16 +44,18 @@ function getProfileStorageKey(uid) {
 }
 
 function loadLocalProfile(uid) {
-    if (!uid) return { customName: '', role: '', homeStation: '' };
+    if (!uid) return { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' };
     try {
         const parsed = JSON.parse(localStorage.getItem(getProfileStorageKey(uid)) || '{}');
         return {
             customName: typeof parsed.customName === 'string' ? parsed.customName : '',
             role: typeof parsed.role === 'string' ? parsed.role : '',
-            homeStation: typeof parsed.homeStation === 'string' ? parsed.homeStation : ''
+            homeStation: typeof parsed.homeStation === 'string' ? parsed.homeStation : '',
+            avatarType: typeof parsed.avatarType === 'string' ? parsed.avatarType : 'google',
+            avatarValue: typeof parsed.avatarValue === 'string' ? parsed.avatarValue : ''
         };
     } catch {
-        return { customName: '', role: '', homeStation: '' };
+        return { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' };
     }
 }
 
@@ -61,7 +64,9 @@ function saveLocalProfile(uid, profile) {
     localStorage.setItem(getProfileStorageKey(uid), JSON.stringify({
         customName: (profile.customName || '').trim(),
         role: (profile.role || '').trim(),
-        homeStation: (profile.homeStation || '').trim()
+        homeStation: (profile.homeStation || '').trim(),
+        avatarType: typeof profile.avatarType === 'string' ? profile.avatarType : 'google',
+        avatarValue: typeof profile.avatarValue === 'string' ? profile.avatarValue : ''
     }));
 }
 
@@ -87,7 +92,7 @@ const state = {
     user: null,
     isGuest: localStorage.getItem(GUEST_MODE_KEY) === 'true',
     isInstructor: false,
-    profile: { customName: '', role: '', homeStation: '' },
+    profile: { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' },
     shifts: [],
     currentView: 'home', // 'home' | 'calendar' | 'profile'
     previousTab: 'home',
@@ -201,8 +206,9 @@ function getAccountTypeLabel() {
 }
 
 function getAvatarHtml(sizeClass = '') {
-    if (state.user && state.user.photoURL) {
-        return `<img src="${escapeReportHtml(state.user.photoURL)}" alt="" referrerpolicy="no-referrer">`;
+    const src = resolveAvatarSrc(state.user, state.profile);
+    if (src) {
+        return `<img src="${escapeReportHtml(src)}" alt="" referrerpolicy="no-referrer">`;
     }
     const name = getDisplayName();
     const initial = name ? name.charAt(0).toUpperCase() : '';
@@ -410,6 +416,7 @@ function openEditProfileModal(onSaved) {
         const nextStation = overlay.querySelector('#epStation').value.trim();
 
         const nextProfile = {
+            ...state.profile,
             customName: nextName,
             role: nextRole,
             homeStation: HOME_STATIONS.includes(nextStation) ? nextStation : ''
@@ -461,7 +468,10 @@ function renderProfileSettingsView(root) {
         tabBodyHtml = `
             <div class="card profile-unified-card">
                 <div class="profile-center-hero">
-                    <div class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</div>
+                    <button type="button" class="profile-avatar-btn" id="btnEditAvatar" aria-label="שינוי תמונת פרופיל">
+                        <span class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</span>
+                        <span class="profile-avatar-badge" aria-hidden="true"><span class="icon icon-xs">${ICONS.camera}</span></span>
+                    </button>
                     <div class="profile-badges-center">${statusBadge}${roleBadge}</div>
                 </div>
 
@@ -659,6 +669,38 @@ function renderProfileSettingsView(root) {
             renderProfileSettingsView(root);
         });
     });
+
+    const editAvatarBtn = root.querySelector('#btnEditAvatar');
+    if (editAvatarBtn) {
+        editAvatarBtn.addEventListener('click', () => {
+            if (!isLoggedIn) {
+                showToast('יש להתחבר לחשבון כדי לשנות תמונת פרופיל');
+                return;
+            }
+            openAvatarPickerModal({
+                user: state.user,
+                profile: state.profile,
+                displayName: getFullDisplayName(),
+                onNotify: showToast,
+                onSave: async ({ avatarType, avatarValue }) => {
+                    const nextProfile = {
+                        ...state.profile,
+                        avatarType,
+                        avatarValue
+                    };
+                    state.profile = nextProfile;
+                    saveLocalProfile(state.user.uid, nextProfile);
+                    renderProfileSettingsView(root);
+                    showToast('תמונת הפרופיל עודכנה');
+                    try {
+                        await saveUserProfile(state.user.uid, nextProfile);
+                    } catch (err) {
+                        console.warn('[Profile] Cloud avatar save error:', err);
+                    }
+                }
+            });
+        });
+    }
 
     const editProfileBtn = root.querySelector('#btnEditProfile');
     if (editProfileBtn) {
@@ -919,19 +961,23 @@ function bootstrap() {
                     checkInstructorPermission(user.uid),
                     fetchUserProfile(user.uid),
                     syncUserData(user),
-                    waitForInitialReady(user.photoURL || '')
+                    waitForInitialReady(resolveAvatarSrc(user, state.profile))
                 ]);
                 if (cloudProfile) {
                     state.profile = isTestEnvironment
                         ? {
                             customName: state.profile.customName || cloudProfile.customName || '',
                             role: state.profile.role || cloudProfile.role || '',
-                            homeStation: state.profile.homeStation || cloudProfile.homeStation || ''
+                            homeStation: state.profile.homeStation || cloudProfile.homeStation || '',
+                            avatarType: state.profile.avatarType && state.profile.avatarType !== 'google' ? state.profile.avatarType : (cloudProfile.avatarType || 'google'),
+                            avatarValue: state.profile.avatarValue || cloudProfile.avatarValue || ''
                         }
                         : {
                             customName: cloudProfile.customName || state.profile.customName || '',
                             role: cloudProfile.role || state.profile.role || '',
-                            homeStation: cloudProfile.homeStation || state.profile.homeStation || ''
+                            homeStation: cloudProfile.homeStation || state.profile.homeStation || '',
+                            avatarType: cloudProfile.avatarType || state.profile.avatarType || 'google',
+                            avatarValue: cloudProfile.avatarValue || state.profile.avatarValue || ''
                         };
                     saveLocalProfile(user.uid, state.profile);
                 }
@@ -944,7 +990,7 @@ function bootstrap() {
                 hideSplashAfterPaint();
             } else {
                 state.isInstructor = false;
-                state.profile = { customName: '', role: '', homeStation: '' };
+                state.profile = { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' };
                 window.isUserInstructor = false;
                 await waitForInitialReady('');
                 state.initialized = true;

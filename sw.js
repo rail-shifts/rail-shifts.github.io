@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v213';
+const CACHE_NAME = 'mishmarot-v214';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -22,7 +22,11 @@ const urlsToCache = [
   '/js/views/calendar.js',
   '/js/views/shiftModal.js',
   '/js/views/admin.js',
-  '/js/views/conflictModal.js'
+  '/js/views/conflictModal.js',
+  '/js/views/avatarModal.js',
+  '/assets/avatars/watchman.jpg',
+  '/assets/avatars/shunter.jpg',
+  '/assets/avatars/instructor.jpg'
 ];
 
 self.addEventListener('install', (event) => {
