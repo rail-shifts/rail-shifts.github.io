@@ -339,8 +339,12 @@ export function renderCalendarView(root, ctx) {
     }
 
     // Wire Monthly Summary & PDF sheet
-    root.querySelector('#btnCalSummary').addEventListener('click', () => {
-        openMonthlySummarySheet(calState.monthKey, getShifts(), onNotify);
+    const summaryBtn = root.querySelector('#btnCalSummary');
+    summaryBtn.addEventListener('click', () => {
+        summaryBtn.classList.add('is-active');
+        openMonthlySummarySheet(calState.monthKey, getShifts(), onNotify, () => {
+            summaryBtn.classList.remove('is-active');
+        });
     });
 
     // Wire Day clicks -> Day Detail Bottom Sheet
@@ -350,22 +354,37 @@ export function renderCalendarView(root, ctx) {
         });
     });
 
-    // Horizontal swipe on calendar board to switch months
+    // Horizontal swipe on calendar board to switch months (prevent horizontal scroll lock on iOS)
     const board = root.querySelector('#calBoardCard');
     if (board) {
-        let sx = 0, sy = 0;
+        let sx = 0, sy = 0, isHorizontal = false;
         board.addEventListener('touchstart', e => {
+            if (!e.touches || e.touches.length !== 1) return;
             sx = e.touches[0].clientX;
             sy = e.touches[0].clientY;
+            isHorizontal = false;
         }, { passive: true });
+        board.addEventListener('touchmove', e => {
+            if (!e.touches || e.touches.length !== 1) return;
+            const dx = Math.abs(e.touches[0].clientX - sx);
+            const dy = Math.abs(e.touches[0].clientY - sy);
+            if (!isHorizontal && dx > 10 && dx > dy * 1.2) {
+                isHorizontal = true;
+            }
+            if (isHorizontal && e.cancelable) {
+                e.preventDefault();
+            }
+        }, { passive: false });
         board.addEventListener('touchend', e => {
+            if (!e.changedTouches || !e.changedTouches.length) return;
             const dx = e.changedTouches[0].clientX - sx;
             const dy = e.changedTouches[0].clientY - sy;
-            if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.35) {
                 const delta = dx > 0 ? 1 : -1;
                 calState.monthKey = shiftMonthKey(calState.monthKey, delta);
-                renderCalendarView(root, ctx);
+                requestAnimationFrame(() => renderCalendarView(root, ctx));
             }
+            isHorizontal = false;
         }, { passive: true });
     }
 
@@ -632,10 +651,14 @@ function openMonthPickerSheet(calState, shifts, onSelectMonth) {
     document.body.appendChild(overlay);
     document.body.classList.add('no-scroll');
 
+    let closed = false;
     const close = () => {
+        if (closed) return;
+        closed = true;
         overlay.classList.remove('open');
         overlay.classList.add('closing');
         document.body.classList.remove('no-scroll');
+        if (typeof onClose === 'function') onClose();
         setTimeout(() => overlay.remove(), 230);
     };
 
@@ -694,7 +717,7 @@ function openMonthPickerSheet(calState, shifts, onSelectMonth) {
     requestAnimationFrame(() => overlay.classList.add('open'));
 }
 
-function openMonthlySummarySheet(monthKey, shifts, onNotify) {
+function openMonthlySummarySheet(monthKey, shifts, onNotify, onClose = null) {
     const existing = document.getElementById('monthlySummarySheet');
     if (existing) existing.remove();
 
@@ -750,10 +773,14 @@ function openMonthlySummarySheet(monthKey, shifts, onNotify) {
     document.body.appendChild(overlay);
     document.body.classList.add('no-scroll');
 
+    let closed = false;
     const close = () => {
+        if (closed) return;
+        closed = true;
         overlay.classList.remove('open');
         overlay.classList.add('closing');
         document.body.classList.remove('no-scroll');
+        if (typeof onClose === 'function') onClose();
         setTimeout(() => overlay.remove(), 230);
     };
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v212';
+const CACHE_NAME = 'mishmarot-v213';
 const urlsToCache = [
   '/',
   '/index.html',

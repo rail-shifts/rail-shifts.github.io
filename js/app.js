@@ -873,6 +873,9 @@ function hideSplashAfterPaint() {
 }
 
 function bootstrap() {
+    // Enable iOS Safari / PWA :active tap feedback across all buttons
+    document.addEventListener('touchstart', () => {}, { passive: true });
+
     initThemeListener();
     initDynamicFavicon();
     initTabBar();
