@@ -1833,20 +1833,54 @@
 
 .admin-sync-block {
     border-top: 1px solid var(--border);
-    padding-top: 14px;
+    padding-top: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-}
-
-.admin-sync-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
 }
 
-.admin-sync-actions .btn {
-    width: 100%;
+.admin-sync-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.admin-sync-icon-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.admin-sync-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.admin-sync-icon-btn:active:not(:disabled) {
+    transform: scale(0.92);
+}
+
+.admin-sync-icon-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.admin-sync-icon-btn.is-pull {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.admin-sync-icon-btn.is-reset {
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
 .admin-sync-status {

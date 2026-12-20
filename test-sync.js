@@ -36,9 +36,11 @@
             return;
         }
 
+        const PULL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+
         if (btn) {
             btn.disabled = true;
-            btn.textContent = 'מושך נתונים...';
+            btn.innerHTML = '<span class="spinner" style="width:16px; height:16px; border-width:2px;"></span>';
         }
         if (statusEl) statusEl.textContent = 'טוען נתונים מהענן...';
 
@@ -107,7 +109,7 @@
         } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'משוך נתונים';
+                btn.innerHTML = `<span class="icon icon-sm">${PULL_ICON}</span>`;
             }
         }
     }
@@ -160,24 +162,44 @@
         block.className = 'admin-sync-block';
 
         block.innerHTML = `
-            <div class="list-row-main">
-                <span class="list-row-icon">
-                    <span class="icon icon-md">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
-                            <polyline points="8 15 12 19 16 15"/>
-                            <line x1="12" y1="11" x2="12" y2="19"/>
-                        </svg>
+            <div class="admin-sync-row">
+                <div class="list-row-main">
+                    <span class="list-row-icon">
+                        <span class="icon icon-md">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+                                <polyline points="8 15 12 19 16 15"/>
+                                <line x1="12" y1="11" x2="12" y2="19"/>
+                            </svg>
+                        </span>
                     </span>
-                </span>
-                <div>
-                    <div class="list-row-title">משיכת נתוני ענן</div>
-                    <div class="list-row-sub">סביבת טסטר — משיכה ללא כתיבה או איפוס מקומי</div>
+                    <div style="min-width:0;">
+                        <div class="list-row-title">משיכת נתוני ענן לטסטר</div>
+                        <div class="list-row-sub">משיכה ללא כתיבה או איפוס מקומי</div>
+                    </div>
                 </div>
-            </div>
-            <div class="admin-sync-actions">
-                <button id="btnPullCloudTest" type="button" class="btn btn-primary btn-sm">משוך נתונים</button>
-                <button id="btnClearTestShifts" type="button" class="btn btn-danger-soft btn-sm">איפוס לוח שנה</button>
+                <div class="admin-sync-icon-actions">
+                    <button id="btnPullCloudTest" type="button" class="admin-sync-icon-btn is-pull" aria-label="משיכת נתונים מהענן" title="משיכת נתונים">
+                        <span class="icon icon-sm">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                        </span>
+                    </button>
+                    <button id="btnClearTestShifts" type="button" class="admin-sync-icon-btn is-reset" aria-label="איפוס לוח שנה מקומי" title="איפוס לוח שנה">
+                        <span class="icon icon-sm">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                                <path d="M10 11v6"/>
+                                <path d="M14 11v6"/>
+                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                            </svg>
+                        </span>
+                    </button>
+                </div>
             </div>
             <div id="testSyncStatus" class="admin-sync-status"></div>
         `;
