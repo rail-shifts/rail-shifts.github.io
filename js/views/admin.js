@@ -1,6 +1,7 @@
 // RailShift v2 — Owner Admin Permissions Screen (Manage Instructor Permissions)
 import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
+import { showDialog } from '../dialog.js';
 import { OWNER_UID, fetchAdminUsersData, setUserInstructorPermission } from '../firebase.js';
 
 function formatShortLoginDate(iso) {
@@ -94,10 +95,31 @@ export async function renderAdminView(root, { onBack, onNotify }) {
             toggle.addEventListener('change', async (e) => {
                 const uid = e.target.dataset.adminUid;
                 const nextState = e.target.checked;
+                const target = allUsers.find(u => u.uid === uid);
+                const userLabel = target
+                    ? (target.email && target.name && target.name !== target.email
+                        ? `${target.name} (${target.email})`
+                        : (target.email || target.name || uid))
+                    : uid;
+
+                const confirmed = await showDialog({
+                    title: nextState ? 'הפעלת הרשאת מדריך' : 'הסרת הרשאת מדריך',
+                    message: nextState
+                        ? `האם להפעיל הרשאת מדריך עבור ${userLabel}? המשתמש יקבל גישה לשדות פרמיית הדרכה.`
+                        : `האם להסיר את הרשאת המדריך מ-${userLabel}?`,
+                    confirmText: nextState ? 'הפעל הרשאה' : 'הסר הרשאה',
+                    cancelText: 'ביטול',
+                    danger: !nextState
+                });
+
+                if (!confirmed) {
+                    e.target.checked = !nextState;
+                    return;
+                }
+
                 e.target.disabled = true;
                 try {
                     await setUserInstructorPermission(uid, nextState);
-                    const target = allUsers.find(u => u.uid === uid);
                     if (target) target.isInstructor = nextState;
                     onNotify(nextState ? 'הרשאת מדריך הופעלה למשתמש' : 'הרשאת מדריך בוטלה');
                     drawList();

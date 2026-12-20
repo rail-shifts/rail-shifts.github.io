@@ -17,7 +17,17 @@
         if (oldSt) oldSt.remove();
     } catch(e) {}
 
+    const OWNER_UID = 'ShasTZArs9Uqddy973BmlW4oP7T2';
     const STORAGE_KEY = 'railway_test_sync_enabled';
+
+    function getActiveUid() {
+        const user = window.currentUser || (window.auth && window.auth.currentUser);
+        return user ? user.uid : null;
+    }
+
+    function isOwnerUser() {
+        return getActiveUid() === OWNER_UID;
+    }
 
     function isSyncEnabled() {
         return localStorage.getItem(STORAGE_KEY) === 'true';
@@ -27,13 +37,13 @@
         localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false');
     }
 
-    // Pull shifts from cloud into local shifts non-destructively
+    // Pull shifts from cloud into local shifts non-destructively (Owner only)
     async function pullCloudShifts(isSilent = false) {
+        if (!isOwnerUser()) return;
         const statusEl = document.getElementById('testSyncStatus');
         const btn = document.getElementById('btnPullCloudTest');
 
-        const user = window.currentUser || (window.auth && window.auth.currentUser);
-        const uid = user ? user.uid : localStorage.getItem('railway_last_user');
+        const uid = getActiveUid();
 
         if (!uid || !window.db || !window.collection || !window.getDocs) {
             if (!isSilent) {
@@ -100,6 +110,7 @@
             if (typeof updateActiveShiftUI === 'function') updateActiveShiftUI();
             if (typeof updateMonthlySummary === 'function') updateMonthlySummary();
             if (typeof updateMonthStatsBadge === 'function') updateMonthStatsBadge();
+            if (typeof window.onTestSyncCompleted === 'function') window.onTestSyncCompleted(window.shifts);
 
             const msg = `נמשכו ${cloudShifts.length} משמרות (נוספו ${addedCount} חדשות)`;
             if (statusEl) statusEl.textContent = msg;
@@ -123,18 +134,18 @@
     // Expose globally for Test environment
     window.pullCloudShiftsForTest = pullCloudShifts;
 
-    // Inject UI into v2 #testSyncMount (or legacy #settingsModal fallback)
+    // Inject UI into v2 #testSyncMount (Owner only)
     function injectSettingsUI() {
-        if (document.getElementById('testSyncCard')) return;
+        const existingCard = document.getElementById('testSyncCard');
+        if (!isOwnerUser()) {
+            if (existingCard) existingCard.remove();
+            return;
+        }
+        if (existingCard) return;
 
         const v2Mount = document.getElementById('testSyncMount');
-        let contentContainer = v2Mount;
-        if (!contentContainer) {
-            const settingsModal = document.getElementById('settingsModal');
-            if (!settingsModal) return;
-            contentContainer = settingsModal.querySelector('.modal-sheet > div:last-child');
-            if (!contentContainer) return;
-        }
+        if (!v2Mount) return;
+        const contentContainer = v2Mount;
 
         const card = document.createElement('div');
         card.id = 'testSyncCard';
@@ -234,11 +245,11 @@
     window.addEventListener('load', injectSettingsUI);
     [100, 400, 1000, 2500].forEach(ms => setTimeout(injectSettingsUI, ms));
 
-    // Auto-run if enabled upon authentication
+    // Auto-run if enabled upon authentication (Owner only)
     let hasAutoSynced = false;
     function checkAndAutoSync() {
-        if (hasAutoSynced || !isSyncEnabled()) return;
-        const uid = (window.currentUser && window.currentUser.uid) || (window.auth && window.auth.currentUser && window.auth.currentUser.uid);
+        if (hasAutoSynced || !isSyncEnabled() || !isOwnerUser()) return;
+        const uid = getActiveUid();
         if (uid && window.db && window.collection && window.getDocs) {
             hasAutoSynced = true;
             console.log('[TestSync] Auto-pulling cloud shifts for test environment...');

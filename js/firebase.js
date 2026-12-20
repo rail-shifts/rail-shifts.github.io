@@ -179,6 +179,32 @@ export async function replaceCloudShifts(uid, finalShifts, existingCloudIds = []
     }
 }
 
+export async function fetchUserProfile(uid) {
+    if (!uid) return null;
+    try {
+        const snap = await getDoc(doc(db, 'app_users', uid));
+        if (!snap.exists()) return null;
+        const d = snap.data() || {};
+        return {
+            customName: typeof d.customName === 'string' ? d.customName : '',
+            role: typeof d.role === 'string' ? d.role : '',
+            homeStation: typeof d.homeStation === 'string' ? d.homeStation : ''
+        };
+    } catch (e) {
+        console.warn('[Firestore] Failed to fetch profile:', e);
+        return null;
+    }
+}
+
+export async function saveUserProfile(uid, profile) {
+    if (!uid || isTestEnvironment) return;
+    await setDoc(doc(db, 'app_users', uid), {
+        customName: (profile.customName || '').trim(),
+        role: (profile.role || '').trim(),
+        homeStation: (profile.homeStation || '').trim()
+    }, { merge: true });
+}
+
 export async function fetchAdminUsersData() {
     const [usersSnap, instructorsSnap] = await Promise.all([
         getDocs(collection(db, 'app_users')),
@@ -193,7 +219,7 @@ export async function fetchAdminUsersData() {
         const data = d.data() || {};
         users.push({
             uid: d.id,
-            name: data.name || 'משתמש',
+            name: data.customName || data.name || 'משתמש',
             email: data.email || '',
             photoURL: data.photoURL || '',
             lastLogin: data.lastLogin || '',

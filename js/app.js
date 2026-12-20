@@ -17,6 +17,8 @@ import {
     signOutUser,
     checkInstructorPermission,
     recordAppUser,
+    fetchUserProfile,
+    saveUserProfile,
     fetchCloudShifts,
     replaceCloudShifts,
     saveShiftToCloud,
@@ -32,12 +34,59 @@ import { renderAdminView } from './views/admin.js';
 const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
 const LAST_USER_KEY = 'railway_last_user';
+const NOTIF_PREFS_KEY = 'railshift_notif_prefs';
+const HOME_STATIONS = ['אשדוד', 'דימונה', 'חיפה'];
+
+function getProfileStorageKey(uid) {
+    return `railshift_profile_${uid}`;
+}
+
+function loadLocalProfile(uid) {
+    if (!uid) return { customName: '', role: '', homeStation: '' };
+    try {
+        const parsed = JSON.parse(localStorage.getItem(getProfileStorageKey(uid)) || '{}');
+        return {
+            customName: typeof parsed.customName === 'string' ? parsed.customName : '',
+            role: typeof parsed.role === 'string' ? parsed.role : '',
+            homeStation: typeof parsed.homeStation === 'string' ? parsed.homeStation : ''
+        };
+    } catch {
+        return { customName: '', role: '', homeStation: '' };
+    }
+}
+
+function saveLocalProfile(uid, profile) {
+    if (!uid) return;
+    localStorage.setItem(getProfileStorageKey(uid), JSON.stringify({
+        customName: (profile.customName || '').trim(),
+        role: (profile.role || '').trim(),
+        homeStation: (profile.homeStation || '').trim()
+    }));
+}
+
+function loadNotifPrefs() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(NOTIF_PREFS_KEY) || '{}');
+        return {
+            enabled: Boolean(parsed.enabled),
+            openShiftReminder: parsed.openShiftReminder !== false,
+            naltReminder: parsed.naltReminder !== false
+        };
+    } catch {
+        return { enabled: false, openShiftReminder: true, naltReminder: true };
+    }
+}
+
+function saveNotifPrefs(prefs) {
+    localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(prefs));
+}
 
 const state = {
     initialized: false,
     user: null,
     isGuest: localStorage.getItem(GUEST_MODE_KEY) === 'true',
     isInstructor: false,
+    profile: { customName: '', role: '', homeStation: '' },
     shifts: [],
     currentView: 'home', // 'home' | 'calendar' | 'profile'
     previousTab: 'home',
@@ -68,6 +117,10 @@ export function showToast(msg) {
     }, 2400);
 }
 window.showStatusBubbleToast = showToast;
+window.onTestSyncCompleted = (syncedShifts) => {
+    saveLocalShifts(Array.isArray(syncedShifts) ? syncedShifts : loadLocalShifts());
+    if (state.currentView === 'home' || state.currentView === 'calendar') renderAppShell();
+};
 
 function loadLocalShifts() {
     try {
@@ -119,18 +172,30 @@ function getTimeGreeting() {
     return 'לילה טוב';
 }
 
-function getDisplayName() {
-    if (state.user) {
-        if (state.user.displayName) return state.user.displayName.split(' ')[0];
-        if (state.user.email) return state.user.email.split('@')[0];
-        return 'משתמש';
-    }
-    return 'אורח';
+function getDefaultAccountName(user) {
+    if (!user) return 'אורח';
+    if (user.displayName && user.displayName.trim()) return user.displayName.trim();
+    if (user.email) return user.email.split('@')[0];
+    return 'משתמש';
 }
 
 function getFullDisplayName() {
-    if (state.user) return state.user.displayName || state.user.email || 'משתמש מחובר';
-    return 'מצב אורח';
+    if (!state.user) return 'אורח';
+    const custom = (state.profile && state.profile.customName || '').trim();
+    return custom || getDefaultAccountName(state.user);
+}
+
+function getDisplayName() {
+    if (!state.user) return 'אורח';
+    const full = getFullDisplayName();
+    return full.split(/\s+/)[0] || full;
+}
+
+function getAccountTypeLabel() {
+    if (!state.user) return 'אורח';
+    if (state.user.uid === OWNER_UID) return 'בעלים';
+    if (state.isInstructor) return 'מדריך';
+    return 'משתמש רגיל';
 }
 
 function getAvatarHtml(sizeClass = '') {
@@ -251,6 +316,126 @@ function renderCalendarView(root) {
     });
 }
 
+function openEditProfileModal(onSaved) {
+    if (!state.user) {
+        showToast('יש להתחבר לחשבון כדי לערוך פרטים');
+        return;
+    }
+    const existing = document.getElementById('editProfileModal');
+    if (existing) existing.remove();
+
+    const defaultName = getDefaultAccountName(state.user);
+    const currentName = (state.profile.customName || '').trim() || defaultName;
+    const currentRole = (state.profile.role || '').trim();
+    const currentStation = (state.profile.homeStation || '').trim();
+    const accountType = getAccountTypeLabel();
+
+    const stationOptions = [
+        `<option value="" ${!currentStation ? 'selected' : ''}>לא נבחרה</option>`,
+        ...HOME_STATIONS.map(st => `<option value="${st}" ${currentStation === st ? 'selected' : ''}>${st}</option>`)
+    ].join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'editProfileModal';
+    overlay.className = 'modal-backdrop';
+    overlay.innerHTML = `
+        <div class="sheet-panel shift-form-sheet" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+            <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
+            <div class="modal-head">
+                <h2 class="modal-head-title" id="editProfileTitle">עריכת פרטים אישיים</h2>
+                <button type="button" class="icon-btn" id="btnCloseEditProfile" aria-label="סגירה" style="width:36px; height:36px;">
+                    <span class="icon icon-md">${ICONS.x}</span>
+                </button>
+            </div>
+
+            <form id="editProfileForm" class="modal-body shift-form-body" novalidate>
+                <div class="form-card">
+                    <div class="field">
+                        <label class="field-label" for="epFullName">שם מלא</label>
+                        <input type="text" id="epFullName" class="input" placeholder="${escapeReportHtml(defaultName)}" value="${escapeReportHtml(currentName)}">
+                    </div>
+
+                    <div class="field">
+                        <label class="field-label" for="epEmail">אימייל (קבוע)</label>
+                        <div class="field-readonly-wrap">
+                            <input type="email" id="epEmail" class="input input-ltr" value="${escapeReportHtml(state.user.email || '')}" disabled>
+                            <span class="field-readonly-lock"><span class="icon icon-xs">${ICONS.lock}</span></span>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label class="field-label" for="epRole">תפקיד (אופציונלי)</label>
+                        <input type="text" id="epRole" class="input" placeholder="לדוגמה: נהג קטר" value="${escapeReportHtml(currentRole)}">
+                    </div>
+
+                    <div class="field">
+                        <label class="field-label" for="epStation">תחנת אם (אופציונלי)</label>
+                        <select id="epStation" class="input">${stationOptions}</select>
+                    </div>
+
+                    <div class="field">
+                        <label class="field-label" for="epAccountType">סוג חשבון</label>
+                        <div class="field-readonly-wrap">
+                            <input type="text" id="epAccountType" class="input" value="${escapeReportHtml(accountType)}" disabled>
+                            <span class="field-readonly-lock"><span class="icon icon-xs">${ICONS.lock}</span></span>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div class="modal-foot shift-form-foot">
+                <button type="submit" form="editProfileForm" class="btn btn-primary" id="btnSaveProfile">שמור פרטים</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+    document.body.classList.add('no-scroll');
+
+    let closed = false;
+    const close = () => {
+        if (closed) return;
+        closed = true;
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        overlay.classList.remove('open');
+        overlay.classList.add('closing');
+        document.body.classList.remove('no-scroll');
+        setTimeout(() => overlay.remove(), 220);
+    };
+
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.querySelector('#btnCloseEditProfile').addEventListener('click', close);
+
+    overlay.querySelector('#editProfileForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nextName = overlay.querySelector('#epFullName').value.trim();
+        const nextRole = overlay.querySelector('#epRole').value.trim();
+        const nextStation = overlay.querySelector('#epStation').value.trim();
+
+        const nextProfile = {
+            customName: nextName,
+            role: nextRole,
+            homeStation: HOME_STATIONS.includes(nextStation) ? nextStation : ''
+        };
+
+        state.profile = nextProfile;
+        saveLocalProfile(state.user.uid, nextProfile);
+        close();
+        if (typeof onSaved === 'function') onSaved();
+        showToast('פרטי הפרופיל עודכנו');
+
+        try {
+            await saveUserProfile(state.user.uid, nextProfile);
+        } catch (err) {
+            console.warn('[Profile] Cloud save error:', err);
+        }
+    });
+
+    requestAnimationFrame(() => overlay.classList.add('open'));
+}
+
 function renderProfileSettingsView(root) {
     const themePref = getSavedThemePreference();
     const isOwner = Boolean(state.user && state.user.uid === OWNER_UID);
@@ -265,27 +450,58 @@ function renderProfileSettingsView(root) {
         ? `<span class="badge badge-success"><span class="badge-dot"></span>${isTestEnvironment ? 'מחובר (סביבת טסט)' : 'מסונכרן לענן'}</span>`
         : `<span class="badge badge-muted"><span class="badge-dot"></span>מצב אורח — מקומי בלבד</span>`;
 
-    const roleBadge = state.isInstructor
-        ? `<span class="badge badge-brand">מדריך</span>`
-        : '';
+    const accountTypeLabel = getAccountTypeLabel();
+    const roleBadge = isOwner
+        ? `<span class="badge badge-brand">בעלים</span>`
+        : (state.isInstructor ? `<span class="badge badge-brand">מדריך</span>` : '');
 
     let tabBodyHtml = '';
 
     if (activeTab === 'profile') {
+        const displayFullName = getFullDisplayName();
+        const displayEmail = isLoggedIn && state.user.email ? state.user.email : '';
+        const displayRole = isLoggedIn ? (state.profile.role || '').trim() : '';
+        const displayStation = isLoggedIn ? (state.profile.homeStation || '').trim() : '';
+
         tabBodyHtml = `
             <div class="card profile-hero-card">
                 <div class="profile-avatar-lg">${getAvatarHtml('icon-lg')}</div>
                 <div class="profile-meta">
-                    <div class="profile-name">${escapeReportHtml(getFullDisplayName())}</div>
-                    ${isLoggedIn && state.user.email ? `<div class="profile-email">${escapeReportHtml(state.user.email)}</div>` : ''}
+                    <div class="profile-name">${escapeReportHtml(displayFullName)}</div>
+                    ${displayEmail ? `<div class="profile-email">${escapeReportHtml(displayEmail)}</div>` : ''}
                     <div class="profile-badges">${statusBadge}${roleBadge}</div>
                 </div>
             </div>
 
-            <div class="card card-tight" style="display:flex; flex-direction:column; gap:6px;">
-                <div style="font-weight:700; font-size:0.94rem;">פרטים אישיים</div>
-                <div style="font-size:0.86rem; color:var(--text-muted); line-height:1.5;">
-                    כאן נוסיף בהמשך פרטי תפקיד, בסיס אם (דיפו) ומידע אישי נוסף על החשבון.
+            <div class="card">
+                <div class="profile-card-head">
+                    <div class="profile-card-title">פרטים אישיים</div>
+                    <button type="button" class="profile-edit-btn" id="btnEditProfile">
+                        <span class="icon icon-xs">${ICONS.edit}</span>
+                        <span>עריכה</span>
+                    </button>
+                </div>
+                <div class="profile-detail-list">
+                    <div class="profile-detail-row">
+                        <span class="profile-detail-label">שם מלא</span>
+                        <span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>
+                    </div>
+                    <div class="profile-detail-row">
+                        <span class="profile-detail-label">אימייל</span>
+                        <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'}">${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
+                    </div>
+                    <div class="profile-detail-row">
+                        <span class="profile-detail-label">תפקיד</span>
+                        <span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || 'לא הוזן')}</span>
+                    </div>
+                    <div class="profile-detail-row">
+                        <span class="profile-detail-label">תחנת אם</span>
+                        <span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || 'לא נבחרה')}</span>
+                    </div>
+                    <div class="profile-detail-row">
+                        <span class="profile-detail-label">סוג חשבון</span>
+                        <span class="profile-detail-value"><span class="badge ${isOwner || state.isInstructor ? 'badge-brand' : 'badge-muted'}">${escapeReportHtml(accountTypeLabel)}</span></span>
+                    </div>
                 </div>
             </div>
 
@@ -297,6 +513,7 @@ function renderProfileSettingsView(root) {
             </div>
         `;
     } else if (activeTab === 'settings') {
+        const notifPrefs = loadNotifPrefs();
         tabBodyHtml = `
             <div>
                 <div class="section-label">תצוגה</div>
@@ -319,7 +536,56 @@ function renderProfileSettingsView(root) {
                 </div>
             </div>
 
-            <div id="testSyncMount"></div>
+            <div>
+                <div class="section-label-row">
+                    <div class="section-label">התראות</div>
+                    <span class="badge badge-brand">בקרוב</span>
+                </div>
+                <div class="card">
+                    <div class="toggle-row" style="padding-top: 2px;">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.bell}</span></span>
+                            <div>
+                                <div class="list-row-title">הפעלת התראות</div>
+                                <div class="list-row-sub">קבלת תזכורות חכמות לטלפון</div>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleNotifMaster" ${notifPrefs.enabled ? 'checked' : ''}>
+                            <span class="toggle-track"></span>
+                        </label>
+                    </div>
+                    <div class="notif-sub-rows ${notifPrefs.enabled ? '' : 'is-disabled'}" id="notifSubRows">
+                        <div class="toggle-row">
+                            <div class="list-row-main">
+                                <div>
+                                    <div class="list-row-title">משמרת שנשכחה פתוחה</div>
+                                    <div class="list-row-sub">תזכורת כשעבר זמן המשמרת ועדיין לא יצאת</div>
+                                </div>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="toggleNotifOpenShift" ${notifPrefs.openShiftReminder ? 'checked' : ''} ${notifPrefs.enabled ? '' : 'disabled'}>
+                                <span class="toggle-track"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row" style="padding-bottom: 4px;">
+                            <div class="list-row-main">
+                                <div>
+                                    <div class="list-row-title">זיהוי ותזכורת נל״ת</div>
+                                    <div class="list-row-sub">התראה למילוי נל״ת בסיום משמרת לפי מסלול</div>
+                                </div>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="toggleNotifNalt" ${notifPrefs.naltReminder ? 'checked' : ''} ${notifPrefs.enabled ? '' : 'disabled'}>
+                                <span class="toggle-track"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="notif-preview-note">
+                        תצוגה מקדימה — שליחת התראות לטלפון וזיהוי חכם יופעלו בעדכון הקרוב.
+                    </div>
+                </div>
+            </div>
 
             <div>
                 <div class="section-label">מידע ומשפטי</div>
@@ -372,6 +638,8 @@ function renderProfileSettingsView(root) {
                     </button>
                 </div>
             </div>
+
+            <div id="testSyncMount"></div>
         `;
     }
 
@@ -405,8 +673,43 @@ function renderProfileSettingsView(root) {
         });
     });
 
+    const editProfileBtn = root.querySelector('#btnEditProfile');
+    if (editProfileBtn) {
+        editProfileBtn.addEventListener('click', () => {
+            if (!isLoggedIn) {
+                showToast('יש להתחבר לחשבון כדי לערוך פרטים');
+                return;
+            }
+            openEditProfileModal(() => renderProfileSettingsView(root));
+        });
+    }
+
     const termsBtn = root.querySelector('#btnSettingsTerms');
     if (termsBtn) termsBtn.addEventListener('click', () => openTermsModal());
+
+    const notifMaster = root.querySelector('#toggleNotifMaster');
+    const notifOpenShift = root.querySelector('#toggleNotifOpenShift');
+    const notifNalt = root.querySelector('#toggleNotifNalt');
+    const notifSubRows = root.querySelector('#notifSubRows');
+    if (notifMaster) {
+        const persistNotif = () => {
+            const next = {
+                enabled: notifMaster.checked,
+                openShiftReminder: notifOpenShift ? notifOpenShift.checked : true,
+                naltReminder: notifNalt ? notifNalt.checked : true
+            };
+            saveNotifPrefs(next);
+            if (notifSubRows) notifSubRows.classList.toggle('is-disabled', !next.enabled);
+            if (notifOpenShift) notifOpenShift.disabled = !next.enabled;
+            if (notifNalt) notifNalt.disabled = !next.enabled;
+        };
+        notifMaster.addEventListener('change', () => {
+            persistNotif();
+            showToast(notifMaster.checked ? 'התראות הופעלו (תצוגה מקדימה)' : 'התראות כובו');
+        });
+        if (notifOpenShift) notifOpenShift.addEventListener('change', persistNotif);
+        if (notifNalt) notifNalt.addEventListener('change', persistNotif);
+    }
 
     root.querySelectorAll('#themeSegmented .segmented-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -454,7 +757,7 @@ function renderProfileSettingsView(root) {
         });
     }
 
-    if (activeTab === 'settings' && typeof window.mountTestSyncCard === 'function') {
+    if (activeTab === 'admin' && isOwner && typeof window.mountTestSyncCard === 'function') {
         window.mountTestSyncCard();
     }
 }
@@ -608,11 +911,27 @@ function bootstrap() {
             if (user) {
                 state.isGuest = false;
                 localStorage.removeItem(GUEST_MODE_KEY);
-                const [isInst] = await Promise.all([
+                state.profile = loadLocalProfile(user.uid);
+                const [isInst, cloudProfile] = await Promise.all([
                     checkInstructorPermission(user.uid),
+                    fetchUserProfile(user.uid),
                     syncUserData(user),
                     waitForInitialReady(user.photoURL || '')
                 ]);
+                if (cloudProfile) {
+                    state.profile = isTestEnvironment
+                        ? {
+                            customName: state.profile.customName || cloudProfile.customName || '',
+                            role: state.profile.role || cloudProfile.role || '',
+                            homeStation: state.profile.homeStation || cloudProfile.homeStation || ''
+                        }
+                        : {
+                            customName: cloudProfile.customName || state.profile.customName || '',
+                            role: cloudProfile.role || state.profile.role || '',
+                            homeStation: cloudProfile.homeStation || state.profile.homeStation || ''
+                        };
+                    saveLocalProfile(user.uid, state.profile);
+                }
                 state.isInstructor = isInst;
                 window.isUserInstructor = isInst;
                 recordAppUser(user);
@@ -622,6 +941,7 @@ function bootstrap() {
                 hideSplashAfterPaint();
             } else {
                 state.isInstructor = false;
+                state.profile = { customName: '', role: '', homeStation: '' };
                 window.isUserInstructor = false;
                 await waitForInitialReady('');
                 state.initialized = true;

@@ -57,6 +57,7 @@ export function openShiftModal({
     const hasPrem = Boolean(shift && (shift.premStartTime || shift.premEndTime || shift.fullPrem));
     const hasInst = Boolean(shift && (shift.instructorStartTime || shift.instructorEndTime));
     const hasNotes = Boolean(shift && shift.notes && shift.notes.trim());
+    const hasAnyOptional = hasNalt || hasPrem || hasNotes;
 
     const overlay = document.createElement('div');
     overlay.id = 'shiftFormModal';
@@ -83,7 +84,7 @@ export function openShiftModal({
                                 <span>פרמיה מלאה</span>
                             </label>
                         </div>
-                        <input type="text" id="sfSiddur" class="input" placeholder="לדוגמה: 4717 אשדוד - דימונה" value="${escapeReportHtml((shift && shift.siddur) || '')}">
+                        <input type="text" id="sfSiddur" class="input" placeholder="לדוגמה: 4422 דימונה - בני ברק" value="${escapeReportHtml((shift && shift.siddur) || '')}">
                     </div>
 
                     <div class="field">
@@ -104,67 +105,77 @@ export function openShiftModal({
                     <div id="sfShiftError" class="field-error"></div>
                 </div>
 
-                <!-- Optional 1: NALT -->
-                <div class="collapsible-card ${hasNalt ? 'is-open' : ''}" id="secNalt">
-                    <button type="button" class="collapsible-head" data-toggle-sec="secNalt">
+                <!-- Unified Optional Section: NALT, Premium, Notes -->
+                <div class="collapsible-card ${hasAnyOptional ? 'is-open' : ''}" id="secOptional">
+                    <button type="button" class="collapsible-head" data-toggle-sec="secOptional">
                         <span class="collapsible-title">
-                            <span class="detail-icon is-nalt" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.car}</span></span>
-                            <span>נל״ת (אופציונלי)</span>
-                            <span class="collapsible-badge" id="badgeNalt"></span>
+                            <span class="detail-icon is-optional" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.plus}</span></span>
+                            <span class="collapsible-title-text">אופציונלי (נל״ת, פרמיה, הערות)</span>
+                            <span class="collapsible-badge" id="badgeOptional"></span>
                         </span>
                         <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
                     </button>
-                    <div class="collapsible-body">
-                        <div class="form-two-col">
-                            <div class="field">
-                                <label class="field-label" for="sfNaltStart">נל״ת הלוך</label>
-                                <select id="sfNaltStart" class="input">${buildNaltOptionsHtml(naltStartMins)}</select>
-                                <input type="text" id="sfNaltStartCustom" class="input num hidden" placeholder="למשל 01:15" inputmode="numeric" value="${naltStartMins > 0 && !PRESET_NALT_MINUTES.includes(naltStartMins) ? formatMinutesToDisplay(naltStartMins) : ''}">
+                    <div class="collapsible-body optional-group-body">
+                        <!-- NALT -->
+                        <div class="optional-subblock">
+                            <div class="optional-subhead">
+                                <span class="detail-icon is-nalt" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.car}</span></span>
+                                <span>נל״ת</span>
                             </div>
-                            <div class="field">
-                                <label class="field-label" for="sfNaltEnd">נל״ת חזור</label>
-                                <select id="sfNaltEnd" class="input">${buildNaltOptionsHtml(naltEndMins)}</select>
-                                <input type="text" id="sfNaltEndCustom" class="input num hidden" placeholder="למשל 01:15" inputmode="numeric" value="${naltEndMins > 0 && !PRESET_NALT_MINUTES.includes(naltEndMins) ? formatMinutesToDisplay(naltEndMins) : ''}">
+                            <div class="form-two-col">
+                                <div class="field">
+                                    <label class="field-label" for="sfNaltStart">נל״ת הלוך</label>
+                                    <select id="sfNaltStart" class="input">${buildNaltOptionsHtml(naltStartMins)}</select>
+                                    <input type="text" id="sfNaltStartCustom" class="input num hidden" placeholder="למשל 01:15" inputmode="numeric" value="${naltStartMins > 0 && !PRESET_NALT_MINUTES.includes(naltStartMins) ? formatMinutesToDisplay(naltStartMins) : ''}">
+                                </div>
+                                <div class="field">
+                                    <label class="field-label" for="sfNaltEnd">נל״ת חזור</label>
+                                    <select id="sfNaltEnd" class="input">${buildNaltOptionsHtml(naltEndMins)}</select>
+                                    <input type="text" id="sfNaltEndCustom" class="input num hidden" placeholder="למשל 01:15" inputmode="numeric" value="${naltEndMins > 0 && !PRESET_NALT_MINUTES.includes(naltEndMins) ? formatMinutesToDisplay(naltEndMins) : ''}">
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <!-- Optional 2: Premium -->
-                <div class="collapsible-card ${hasPrem ? 'is-open' : ''}" id="secPrem">
-                    <button type="button" class="collapsible-head" data-toggle-sec="secPrem">
-                        <span class="collapsible-title">
-                            <span class="detail-icon is-prem" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.star}</span></span>
-                            <span>פרמיה (אופציונלי)</span>
-                            <span class="collapsible-badge" id="badgePrem"></span>
-                        </span>
-                        <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
-                    </button>
-                    <div class="collapsible-body">
-                        <div class="form-two-col">
-                            <div class="field">
-                                <label class="field-label" for="sfPremStart">משעה</label>
-                                <input type="time" id="sfPremStart" class="input num" value="${escapeReportHtml((shift && shift.premStartTime) || '')}">
+                        <!-- Premium -->
+                        <div class="optional-subblock">
+                            <div class="optional-subhead-row">
+                                <div class="optional-subhead">
+                                    <span class="detail-icon is-prem" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.star}</span></span>
+                                    <span>פרמיה</span>
+                                </div>
+                                <button type="button" class="auth-link-btn" id="btnClearPrem">נקה פרמיה</button>
                             </div>
-                            <div class="field">
-                                <label class="field-label" for="sfPremEnd">עד שעה</label>
-                                <input type="time" id="sfPremEnd" class="input num" value="${escapeReportHtml((shift && shift.premEndTime) || '')}">
+                            <div class="form-two-col">
+                                <div class="field">
+                                    <label class="field-label" for="sfPremStart">משעה</label>
+                                    <input type="time" id="sfPremStart" class="input num" value="${escapeReportHtml((shift && shift.premStartTime) || '')}">
+                                </div>
+                                <div class="field">
+                                    <label class="field-label" for="sfPremEnd">עד שעה</label>
+                                    <input type="time" id="sfPremEnd" class="input num" value="${escapeReportHtml((shift && shift.premEndTime) || '')}">
+                                </div>
                             </div>
-                        </div>
-                        <div class="form-sub-footer">
                             <div id="sfPremError" class="field-error"></div>
-                            <button type="button" class="auth-link-btn" id="btnClearPrem">נקה פרמיה</button>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="optional-subblock">
+                            <div class="optional-subhead">
+                                <span class="detail-icon is-muted" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.messageSquare}</span></span>
+                                <span>הערות</span>
+                            </div>
+                            <textarea id="sfNotes" class="input shift-notes-area" rows="3" placeholder="לדוגמה: עיכוב בגלל תקלה, החלפת משמרת...">${escapeReportHtml((shift && shift.notes) || '')}</textarea>
                         </div>
                     </div>
                 </div>
 
-                <!-- Optional 3: Instructor Premium (Instructors & Owner only) -->
+                <!-- Separate Optional: Instructor Premium (Instructors & Owner only) -->
                 ${isInstructor ? `
                 <div class="collapsible-card ${hasInst ? 'is-open' : ''}" id="secInst">
                     <button type="button" class="collapsible-head" data-toggle-sec="secInst">
                         <span class="collapsible-title">
                             <span class="detail-icon is-inst" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.graduationCap}</span></span>
-                            <span>פרמיית הדרכה (אופציונלי)</span>
+                            <span class="collapsible-title-text">פרמיית הדרכה (אופציונלי)</span>
                             <span class="collapsible-badge" id="badgeInst"></span>
                         </span>
                         <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
@@ -187,26 +198,11 @@ export function openShiftModal({
                     </div>
                 </div>
                 ` : ''}
-
-                <!-- Optional 4: Notes -->
-                <div class="collapsible-card ${hasNotes ? 'is-open' : ''}" id="secNotes">
-                    <button type="button" class="collapsible-head" data-toggle-sec="secNotes">
-                        <span class="collapsible-title">
-                            <span class="detail-icon is-muted" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.messageSquare}</span></span>
-                            <span>הערות (אופציונלי)</span>
-                            <span class="collapsible-badge" id="badgeNotes"></span>
-                        </span>
-                        <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
-                    </button>
-                    <div class="collapsible-body">
-                        <textarea id="sfNotes" class="input shift-notes-area" rows="3" placeholder="לדוגמה: עיכוב בגלל תקלה, החלפת משמרת...">${escapeReportHtml((shift && shift.notes) || '')}</textarea>
-                    </div>
-                </div>
-
-                <div style="padding-top: 4px;">
-                    <button type="submit" class="btn btn-primary" id="btnSaveShift">${isEdit ? 'שמור שינויים' : 'שמור משמרת'}</button>
-                </div>
             </form>
+
+            <div class="modal-foot shift-form-foot">
+                <button type="submit" form="shiftModalForm" class="btn btn-primary" id="btnSaveShift">${isEdit ? 'שמור שינויים' : 'שמור משמרת'}</button>
+            </div>
         </div>
     `;
 
@@ -280,15 +276,16 @@ export function openShiftModal({
     function updateBadges() {
         const ns = getNaltMinutes(elNaltStart, elNaltStartCustom);
         const ne = getNaltMinutes(elNaltEnd, elNaltEndCustom);
-        const badgeNalt = overlay.querySelector('#badgeNalt');
-        if (badgeNalt) badgeNalt.textContent = (ns + ne) > 0 ? formatMinutesToDisplay(ns + ne) : '';
+        const hasPremFilled = Boolean((elPremStart.value && elPremEnd.value) || elFullPrem.checked);
+        const hasNotesFilled = Boolean(elNotes.value.trim());
 
-        const badgePrem = overlay.querySelector('#badgePrem');
-        if (badgePrem) {
-            badgePrem.textContent = (elPremStart.value && elPremEnd.value)
-                ? `${elPremStart.value}–${elPremEnd.value}`
-                : (elFullPrem.checked ? 'מלאה' : '');
-        }
+        let optCount = 0;
+        if ((ns + ne) > 0) optCount++;
+        if (hasPremFilled) optCount++;
+        if (hasNotesFilled) optCount++;
+
+        const badgeOptional = overlay.querySelector('#badgeOptional');
+        if (badgeOptional) badgeOptional.textContent = optCount > 0 ? `${optCount} מלא` : '';
 
         const badgeInst = overlay.querySelector('#badgeInst');
         if (badgeInst && elInstStart && elInstEnd) {
@@ -296,9 +293,6 @@ export function openShiftModal({
                 ? `${elInstStart.value}–${elInstEnd.value}`
                 : '';
         }
-
-        const badgeNotes = overlay.querySelector('#badgeNotes');
-        if (badgeNotes) badgeNotes.textContent = elNotes.value.trim() ? 'מלא' : '';
     }
 
     function runValidation(showAll = false) {
@@ -340,7 +334,8 @@ export function openShiftModal({
     elFullPrem.addEventListener('change', () => {
         if (elFullPrem.checked) {
             syncFullPremFromShift();
-            overlay.querySelector('#secPrem').classList.add('is-open');
+            const secOpt = overlay.querySelector('#secOptional');
+            if (secOpt) secOpt.classList.add('is-open');
         } else {
             elPremStart.value = '';
             elPremEnd.value = '';
@@ -395,7 +390,10 @@ export function openShiftModal({
         e.preventDefault();
         const res = runValidation(true);
         if (!res.valid) {
-            if (res.premStartInvalid || res.premEndInvalid) overlay.querySelector('#secPrem').classList.add('is-open');
+            if (res.premStartInvalid || res.premEndInvalid) {
+                const secOpt = overlay.querySelector('#secOptional');
+                if (secOpt) secOpt.classList.add('is-open');
+            }
             if ((res.instructorStartInvalid || res.instructorEndInvalid) && overlay.querySelector('#secInst')) {
                 overlay.querySelector('#secInst').classList.add('is-open');
             }

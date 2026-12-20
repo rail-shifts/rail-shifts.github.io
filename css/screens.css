@@ -1433,12 +1433,26 @@
 /* ---------- 11. Shift Form Modal & Collapsible Sections (Stage 4) ---------- */
 .shift-form-sheet {
     max-height: 90vh;
+    padding-bottom: 0;
 }
 
 .shift-form-body {
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.shift-form-body > * {
+    flex-shrink: 0;
+}
+
+.shift-form-foot {
+    padding: 12px 18px calc(14px + var(--safe-bottom));
+    background: var(--surface);
 }
 
 .form-card {
@@ -1449,6 +1463,11 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+
+.form-card .input,
+.collapsible-body .input {
+    background: var(--surface);
 }
 
 .field-label-row {
@@ -1477,7 +1496,7 @@
 
 .form-two-col {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
 }
 
@@ -1496,6 +1515,7 @@
 
 .shift-notes-area {
     height: auto;
+    min-height: 82px;
     padding: 10px 12px;
     resize: none;
     line-height: 1.5;
@@ -1507,6 +1527,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     overflow: hidden;
+    flex-shrink: 0;
 }
 
 .collapsible-head {
@@ -1515,7 +1536,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 13px 14px;
     text-align: right;
     color: var(--text-primary);
 }
@@ -1529,12 +1550,20 @@
     min-width: 0;
 }
 
+.collapsible-title-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .collapsible-badge {
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 800;
     color: var(--brand);
-    font-family: 'Inter', sans-serif;
-    direction: ltr;
+    background: var(--brand-soft);
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    flex-shrink: 0;
 }
 
 .collapsible-badge:empty {
@@ -1544,6 +1573,7 @@
 .collapsible-chevron {
     color: var(--text-muted);
     transition: transform 0.2s ease;
+    flex-shrink: 0;
 }
 
 .collapsible-card.is-open .collapsible-chevron {
@@ -1552,13 +1582,59 @@
 
 .collapsible-body {
     display: none;
-    padding: 0 14px 14px;
+    padding: 14px;
     border-top: 1px solid var(--border);
-    padding-top: 12px;
 }
 
 .collapsible-card.is-open .collapsible-body {
     display: block;
+}
+
+.detail-icon.is-optional {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.optional-group-body {
+    display: none;
+}
+
+.collapsible-card.is-open .optional-group-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.optional-subblock {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.optional-subblock + .optional-subblock {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.optional-subhead-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.optional-subhead {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.icon-xs {
+    width: 14px;
+    height: 14px;
 }
 
 /* ---------- 12. Owner Admin Permissions Screen (Stage 4) ---------- */
@@ -1666,4 +1742,133 @@
 .admin-user-date {
     font-size: 0.74rem;
     color: var(--text-muted);
+}
+
+/* ---------- 13. Profile Details Card & Notifications Settings ---------- */
+.profile-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.profile-card-title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.profile-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: var(--radius-full);
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 0.82rem;
+    font-weight: 700;
+    transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.profile-edit-btn:active {
+    transform: scale(0.96);
+    opacity: 0.85;
+}
+
+.profile-detail-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.profile-detail-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 2px;
+}
+
+.profile-detail-row + .profile-detail-row {
+    border-top: 1px solid var(--border);
+}
+
+.profile-detail-label {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.profile-detail-value {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-align: left;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-detail-value.is-muted {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.profile-detail-value.is-ltr {
+    direction: ltr;
+}
+
+.field-readonly-wrap {
+    position: relative;
+}
+
+.field-readonly-wrap .input {
+    padding-left: 36px;
+}
+
+.field-readonly-lock {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+    display: inline-flex;
+}
+
+.notif-sub-rows {
+    margin-top: 2px;
+    border-top: 1px solid var(--border);
+    transition: opacity 0.2s ease;
+}
+
+.notif-sub-rows.is-disabled {
+    opacity: 0.48;
+}
+
+.notif-preview-note {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.section-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding-inline: 4px;
+}
+
+.section-label-row .section-label {
+    margin-bottom: 0;
+    padding-inline: 0;
 }
