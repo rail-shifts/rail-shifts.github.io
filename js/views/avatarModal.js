@@ -1,4 +1,4 @@
-// RailShift v2 — Full-Screen Avatar Picker (Mosaic Grid) & Movable/Resizable Frame Cropper
+// RailShift v2 — Full-Screen Avatar Picker (4-Col LTR Mosaic), Fullscreen Lightbox & Frame Cropper
 import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 
@@ -195,6 +195,177 @@ export function openAvatarPickerModal({
         if (typeof onSave === 'function') {
             await onSave({ avatarType: draftType, avatarValue: draftValue });
         }
+    });
+
+    requestAnimationFrame(() => overlay.classList.add('open'));
+}
+
+// Full-Screen Photo Lightbox with Pinch-to-Zoom, Pan, Double-Tap Zoom & Bottom-Side Change Button
+export function openAvatarLightbox({ src, onChangePhoto } = {}) {
+    if (!src) return;
+    const existing = document.getElementById('avatarLightboxModal');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'avatarLightboxModal';
+    overlay.className = 'avatar-lightbox-overlay';
+    overlay.innerHTML = `
+        <div class="avatar-lightbox-top">
+            <button type="button" class="avatar-lb-icon-btn" id="btnCloseLightbox" aria-label="סגירה">
+                <span class="icon icon-md">${ICONS.x}</span>
+            </button>
+        </div>
+
+        <div class="avatar-lightbox-stage" id="avatarLightboxStage">
+            <img src="${escapeReportHtml(src)}" alt="תמונת פרופיל" id="avatarLightboxImg" referrerpolicy="no-referrer" draggable="false">
+        </div>
+
+        <div class="avatar-lightbox-bottom">
+            <button type="button" class="avatar-lb-change-btn" id="btnLightboxChange">
+                <span class="icon icon-sm">${ICONS.camera}</span>
+                <span>החלף תמונה</span>
+            </button>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+    document.body.classList.add('no-scroll');
+
+    const stage = overlay.querySelector('#avatarLightboxStage');
+    const imgEl = overlay.querySelector('#avatarLightboxImg');
+
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    const MIN_SCALE = 1;
+    const MAX_SCALE = 4;
+
+    const applyTransform = (animate = false) => {
+        if (scale <= 1.01) {
+            scale = 1;
+            tx = 0;
+            ty = 0;
+        } else {
+            const rect = stage.getBoundingClientRect();
+            const maxX = (rect.width * (scale - 1)) / 2;
+            const maxY = (rect.height * (scale - 1)) / 2;
+            tx = Math.max(-maxX, Math.min(maxX, tx));
+            ty = Math.max(-maxY, Math.min(maxY, ty));
+        }
+        imgEl.style.transition = animate ? 'transform 0.2s ease' : 'none';
+        imgEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+    };
+
+    let mode = 'none';
+    let lastX = 0;
+    let lastY = 0;
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let lastTapTime = 0;
+
+    const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            const now = Date.now();
+            if (now - lastTapTime < 280) {
+                // Double-tap toggles zoom
+                scale = scale > 1.2 ? 1 : 2.3;
+                tx = 0;
+                ty = 0;
+                applyTransform(true);
+                lastTapTime = 0;
+                return;
+            }
+            lastTapTime = now;
+            mode = 'drag';
+            lastX = e.touches[0].clientX;
+            lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+            if (e.cancelable) e.preventDefault();
+            mode = 'pinch';
+            pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+            pinchStartScale = scale;
+            lastX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            lastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        }
+    }, { passive: false });
+
+    stage.addEventListener('touchmove', (e) => {
+        if (e.cancelable) e.preventDefault();
+        if (mode === 'drag' && e.touches.length === 1 && scale > 1) {
+            tx += e.touches[0].clientX - lastX;
+            ty += e.touches[0].clientY - lastY;
+            lastX = e.touches[0].clientX;
+            lastY = e.touches[0].clientY;
+            applyTransform(false);
+        } else if (e.touches.length === 2 && pinchStartDist > 0) {
+            mode = 'pinch';
+            const dist = getTouchDist(e.touches[0], e.touches[1]);
+            const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, pinchStartScale * (dist / pinchStartDist)));
+            tx += midX - lastX;
+            ty += midY - lastY;
+            lastX = midX;
+            lastY = midY;
+            applyTransform(false);
+        }
+    }, { passive: false });
+
+    stage.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) {
+            mode = 'none';
+            if (scale <= 1.05) applyTransform(true);
+        } else if (e.touches.length === 1) {
+            mode = 'drag';
+            lastX = e.touches[0].clientX;
+            lastY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+
+    // Desktop mouse pan & wheel zoom
+    let mouseDown = false;
+    stage.addEventListener('mousedown', (e) => {
+        if (scale <= 1) return;
+        mouseDown = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+    });
+    const onMouseMove = (e) => {
+        if (!mouseDown) return;
+        tx += e.clientX - lastX;
+        ty += e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        applyTransform(false);
+    };
+    const onMouseUp = () => { mouseDown = false; };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    stage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.88;
+        scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale * factor));
+        applyTransform(false);
+    }, { passive: false });
+
+    let closed = false;
+    const close = () => {
+        if (closed) return;
+        closed = true;
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+        overlay.classList.remove('open');
+        document.body.classList.remove('no-scroll');
+        setTimeout(() => overlay.remove(), 200);
+    };
+
+    overlay.querySelector('#btnCloseLightbox').addEventListener('click', close);
+    overlay.querySelector('#btnLightboxChange').addEventListener('click', () => {
+        close();
+        if (typeof onChangePhoto === 'function') onChangePhoto();
     });
 
     requestAnimationFrame(() => overlay.classList.add('open'));
