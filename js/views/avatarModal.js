@@ -3,12 +3,15 @@ import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 
 export const PRESET_AVATARS = [
-    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=4' },
-    { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=4' },
     { id: 'driver_cab', label: 'נהג קטר', src: 'assets/avatars/driver_cab.jpg?v=1' },
+    { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=4' },
     { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=4' },
+    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=4' },
     { id: 'night_coffee', label: 'משמרת לילה', src: 'assets/avatars/night_coffee.jpg?v=1' },
     { id: 'conductor', label: 'פקח', src: 'assets/avatars/conductor.jpg?v=1' },
+    { id: 'dispatcher', label: 'בקר תנועה', src: 'assets/avatars/dispatcher.jpg?v=1' },
+    { id: 'mechanic', label: 'מכונאי', src: 'assets/avatars/mechanic.jpg?v=1' },
+    { id: 'simnor', label: 'סימנור ירוק', src: 'assets/avatars/simnor.jpg?v=1' },
     { id: 'train_night', label: 'קטר לילה', src: 'assets/avatars/train_night.jpg?v=1' },
     { id: 'train_steam', label: 'קטר קיטור', src: 'assets/avatars/train_steam.jpg?v=1' }
 ];
