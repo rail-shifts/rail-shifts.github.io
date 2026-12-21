@@ -448,7 +448,7 @@ function renderProfileSettingsView(root) {
 
             <div>
                 ${isEditing
-                    ? `<button type="submit" form="inlineProfileForm" class="btn btn-primary" id="btnSaveInlineProfile">שמור פרטים</button>`
+                    ? `<button type="submit" form="inlineProfileForm" class="btn btn-primary" id="btnSaveInlineProfile" disabled>שמור פרטים</button>`
                     : (isLoggedIn
                         ? `<button type="button" class="btn btn-danger-soft" id="btnAccountAction"><span class="icon icon-md">${ICONS.logout}</span><span>התנתקות</span></button>`
                         : `<button type="button" class="btn btn-primary" id="btnAccountAction"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
@@ -646,12 +646,32 @@ function renderProfileSettingsView(root) {
     }
 
     const inlineProfileForm = root.querySelector('#inlineProfileForm');
-    if (inlineProfileForm) {
+    const saveInlineBtn = root.querySelector('#btnSaveInlineProfile');
+    if (inlineProfileForm && isEditing) {
+        const epName = root.querySelector('#epFullName');
+        const epRole = root.querySelector('#epRole');
+        const epStation = root.querySelector('#epStation');
+        const initName = epName ? epName.value.trim() : '';
+        const initRole = epRole ? epRole.value.trim() : '';
+        const initStation = epStation ? epStation.value.trim() : '';
+
+        const syncSaveDirty = () => {
+            if (!saveInlineBtn) return;
+            const changed =
+                (epName ? epName.value.trim() : '') !== initName ||
+                (epRole ? epRole.value.trim() : '') !== initRole ||
+                (epStation ? epStation.value.trim() : '') !== initStation;
+            saveInlineBtn.disabled = !changed;
+        };
+
+        [epName, epRole].forEach(el => { if (el) el.addEventListener('input', syncSaveDirty); });
+        if (epStation) epStation.addEventListener('change', syncSaveDirty);
+
         inlineProfileForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const nextName = root.querySelector('#epFullName').value.trim();
-            const nextRole = root.querySelector('#epRole').value.trim();
-            const nextStation = root.querySelector('#epStation').value.trim();
+            const nextName = epName ? epName.value.trim() : '';
+            const nextRole = epRole ? epRole.value.trim() : '';
+            const nextStation = epStation ? epStation.value.trim() : '';
 
             const nextProfile = {
                 ...state.profile,

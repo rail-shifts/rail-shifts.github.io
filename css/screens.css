@@ -2185,6 +2185,20 @@
     color: var(--text-muted);
 }
 
+.avatar-default-tile {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.avatar-default-initial {
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .avatar-upload-empty-art {
     position: relative;
     display: inline-flex;
