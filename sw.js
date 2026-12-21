@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v227';
+const CACHE_NAME = 'mishmarot-v228';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -28,10 +28,14 @@ const urlsToCache = [
   '/assets/avatars/shunter.jpg',
   '/assets/avatars/instructor.jpg',
   '/assets/avatars/watchman.jpg',
-  '/assets/avatars/night_coffee.jpg',
-  '/assets/avatars/conductor.jpg',
+  '/assets/avatars/car_inspector.jpg',
+  '/assets/avatars/shift_manager.jpg',
+  '/assets/avatars/scheduler.jpg',
+  '/assets/avatars/hr_manager.jpg',
   '/assets/avatars/dispatcher.jpg',
   '/assets/avatars/mechanic.jpg',
+  '/assets/avatars/conductor.jpg',
+  '/assets/avatars/night_coffee.jpg',
   '/assets/avatars/simnor.jpg',
   '/assets/avatars/train_night.jpg',
   '/assets/avatars/train_steam.jpg'
