@@ -71,17 +71,8 @@ export function openAvatarPickerModal({
                 </span>
             `;
         }
-        return `
-            <span class="avatar-upload-empty-art" aria-hidden="true">
-                <span class="avatar-upload-user-ico">${ICONS.user}</span>
-                <span class="avatar-upload-cam-pill"><span class="icon icon-xs">${ICONS.camera}</span></span>
-            </span>
-        `;
+        return `<span class="avatar-upload-plus-ico" aria-hidden="true">${ICONS.plus}</span>`;
     };
-
-    const defaultTileInner = user.photoURL
-        ? `<img src="${escapeReportHtml(user.photoURL)}" alt="תמונת Google" referrerpolicy="no-referrer">`
-        : `<span class="avatar-default-initial">${escapeReportHtml((displayName || '').trim().charAt(0).toUpperCase() || '') || `<span class="icon icon-md">${ICONS.user}</span>`}</span>`;
 
     const presetsHtml = PRESET_AVATARS.map(av => `
         <button type="button" class="avatar-mosaic-cell ${draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
@@ -92,10 +83,13 @@ export function openAvatarPickerModal({
     overlay.innerHTML = `
         <div class="avatar-fullscreen-panel" role="dialog" aria-modal="true" aria-labelledby="avatarPickerTitle">
             <div class="avatar-fs-head shell-inner">
-                <button type="button" class="icon-btn" id="btnCloseAvatarPicker" aria-label="חזרה וביטול">
-                    <span class="icon icon-md">${ICONS.arrowRight}</span>
-                </button>
-                <h2 class="subpage-title" id="avatarPickerTitle">בחירת תמונת פרופיל</h2>
+                <div class="avatar-fs-head-main">
+                    <button type="button" class="icon-btn" id="btnCloseAvatarPicker" aria-label="חזרה וביטול">
+                        <span class="icon icon-md">${ICONS.arrowRight}</span>
+                    </button>
+                    <h2 class="subpage-title" id="avatarPickerTitle">בחירת תמונת פרופיל</h2>
+                </div>
+                <button type="button" class="avatar-fs-reset-btn ${draftType === 'google' ? 'hidden' : ''}" id="btnUseGoogleAvatar">איפוס</button>
             </div>
 
             <div class="avatar-fs-body">
@@ -110,11 +104,8 @@ export function openAvatarPickerModal({
                     <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
 
                     <div class="avatar-mosaic-grid" id="avatarPresetGrid">
-                        <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאת תמונה מהטלפון">
+                        <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאה או צילום תמונה">
                             ${buildUploadTileInner()}
-                        </button>
-                        <button type="button" class="avatar-mosaic-cell avatar-default-tile ${draftType === 'google' ? 'is-selected' : ''}" id="btnUseGoogleAvatar" aria-label="תמונת ברירת מחדל">
-                            ${defaultTileInner}
                         </button>
                         ${presetsHtml}
                     </div>
@@ -155,9 +146,9 @@ export function openAvatarPickerModal({
             uploadTile.classList.toggle('is-selected', draftType === 'custom');
         }
 
-        const defaultTile = overlay.querySelector('#btnUseGoogleAvatar');
-        if (defaultTile) {
-            defaultTile.classList.toggle('is-selected', draftType === 'google');
+        const resetBtn = overlay.querySelector('#btnUseGoogleAvatar');
+        if (resetBtn) {
+            resetBtn.classList.toggle('hidden', draftType === 'google');
         }
 
         overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
