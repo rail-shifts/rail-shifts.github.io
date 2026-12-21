@@ -8,7 +8,7 @@ export const PRESET_AVATARS = [
     { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=2' }
 ];
 
-const RESET_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
+const PENCIL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`;
 
 export function resolveAvatarSrc(user, profile) {
     if (!user) return '';
@@ -227,8 +227,8 @@ export function openAvatarLightbox({ src = '', fallbackInitial = '', onChangePho
         </div>
 
         <div class="avatar-lightbox-bottom">
-            <button type="button" class="avatar-lb-change-icon-btn" id="btnLightboxChange" aria-label="החלפת תמונת פרופיל" title="החלף תמונה">
-                <span class="icon icon-md">${ICONS.camera}</span>
+            <button type="button" class="avatar-lb-change-icon-btn" id="btnLightboxChange" aria-label="עריכת תמונת פרופיל" title="עריכת תמונה">
+                <span class="icon icon-md">${PENCIL_ICON}</span>
             </button>
         </div>
     `;
