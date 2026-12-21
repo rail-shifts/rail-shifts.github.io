@@ -3,9 +3,14 @@ import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 
 export const PRESET_AVATARS = [
-    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=3' },
-    { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=3' },
-    { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=3' }
+    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=4' },
+    { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=4' },
+    { id: 'driver_cab', label: 'נהג קטר', src: 'assets/avatars/driver_cab.jpg?v=1' },
+    { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=4' },
+    { id: 'night_coffee', label: 'משמרת לילה', src: 'assets/avatars/night_coffee.jpg?v=1' },
+    { id: 'conductor', label: 'פקח', src: 'assets/avatars/conductor.jpg?v=1' },
+    { id: 'train_night', label: 'קטר לילה', src: 'assets/avatars/train_night.jpg?v=1' },
+    { id: 'train_steam', label: 'קטר קיטור', src: 'assets/avatars/train_steam.jpg?v=1' }
 ];
 
 const PENCIL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`;
