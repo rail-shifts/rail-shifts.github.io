@@ -396,6 +396,10 @@ function renderProfileSettingsView(root) {
 
         tabBodyHtml = `
             <div class="card profile-unified-card">
+                <button type="button" class="profile-edit-icon-btn profile-card-corner-edit ${isEditing ? 'is-cancel' : ''}" id="btnEditProfile" aria-label="${isEditing ? 'ביטול עריכה' : 'עריכת פרופיל'}">
+                    <span class="icon icon-md">${isEditing ? ICONS.x : ICONS.edit}</span>
+                </button>
+
                 <div class="profile-center-hero">
                     <button type="button" class="profile-avatar-btn" id="btnProfileAvatar" aria-label="${isEditing ? 'שינוי תמונת פרופיל' : 'צפייה בתמונת פרופיל'}">
                         <span class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</span>
@@ -407,56 +411,38 @@ function renderProfileSettingsView(root) {
                 <div class="profile-details-section">
                     <div class="profile-card-head">
                         <div class="profile-card-title">פרטים אישיים</div>
-                        <button type="button" class="profile-edit-icon-btn ${isEditing ? 'is-cancel' : ''}" id="btnEditProfile" aria-label="${isEditing ? 'ביטול עריכה' : 'עריכת פרופיל'}">
-                            <span class="icon icon-md">${isEditing ? ICONS.x : ICONS.edit}</span>
-                        </button>
                     </div>
 
-                    ${isEditing ? `
-                    <form id="inlineProfileForm" class="profile-inline-form" novalidate>
-                        <div class="field">
-                            <label class="field-label" for="epFullName">שם מלא</label>
-                            <input type="text" id="epFullName" class="input" placeholder="${escapeReportHtml(defaultName)}" value="${escapeReportHtml(displayFullName)}">
-                        </div>
-
-                        <div class="field">
-                            <label class="field-label" for="epEmail">אימייל (קבוע)</label>
-                            <div class="field-readonly-wrap">
-                                <input type="email" id="epEmail" class="input input-ltr" value="${escapeReportHtml(displayEmail)}" disabled>
-                                <span class="field-readonly-lock"><span class="icon icon-xs">${ICONS.lock}</span></span>
-                            </div>
-                        </div>
-
-                        <div class="field">
-                            <label class="field-label" for="epRole">תפקיד (אופציונלי)</label>
-                            <input type="text" id="epRole" class="input" placeholder="לדוגמה: נהג קטר" value="${escapeReportHtml(displayRole)}">
-                        </div>
-
-                        <div class="field">
-                            <label class="field-label" for="epStation">תחנת אם (אופציונלי)</label>
-                            <select id="epStation" class="input">${stationOptions}</select>
-                        </div>
-                    </form>
-                    ` : `
-                    <div class="profile-detail-list">
+                    <form id="inlineProfileForm" class="profile-detail-list" novalidate>
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">שם מלא</span>
-                            <span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>
+                            ${isEditing
+                                ? `<input type="text" id="epFullName" class="profile-inline-input" placeholder="${escapeReportHtml(defaultName)}" value="${escapeReportHtml(displayFullName)}">`
+                                : `<span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>`
+                            }
                         </div>
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">אימייל</span>
-                            <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'}">${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
+                            <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'} ${isEditing ? 'is-locked' : ''}">
+                                ${isEditing ? `<span class="icon icon-xs profile-lock-inline">${ICONS.lock}</span>` : ''}
+                                <span>${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
+                            </span>
                         </div>
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">תפקיד</span>
-                            <span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || 'לא הוזן')}</span>
+                            ${isEditing
+                                ? `<input type="text" id="epRole" class="profile-inline-input" placeholder="לדוגמה: נהג קטר" value="${escapeReportHtml(displayRole)}">`
+                                : `<span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || 'לא הוזן')}</span>`
+                            }
                         </div>
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">תחנת אם</span>
-                            <span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || 'לא נבחרה')}</span>
+                            ${isEditing
+                                ? `<select id="epStation" class="profile-inline-select">${stationOptions}</select>`
+                                : `<span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || 'לא נבחרה')}</span>`
+                            }
                         </div>
-                    </div>
-                    `}
+                    </form>
                 </div>
             </div>
 
@@ -633,23 +619,17 @@ function renderProfileSettingsView(root) {
     const profileAvatarBtn = root.querySelector('#btnProfileAvatar');
     if (profileAvatarBtn) {
         profileAvatarBtn.addEventListener('click', () => {
-            if (!isLoggedIn) {
-                showToast('יש להתחבר לחשבון כדי לשנות תמונת פרופיל');
-                return;
-            }
             if (isEditing) {
                 openAvatarPickerForCurrentUser(root);
                 return;
             }
-            const currentSrc = resolveAvatarSrc(state.user, state.profile);
-            if (currentSrc) {
-                openAvatarLightbox({
-                    src: currentSrc,
-                    onChangePhoto: () => openAvatarPickerForCurrentUser(root)
-                });
-            } else {
-                openAvatarPickerForCurrentUser(root);
-            }
+            const currentSrc = isLoggedIn ? resolveAvatarSrc(state.user, state.profile) : '';
+            const initial = isLoggedIn ? (getDisplayName().charAt(0).toUpperCase() || '') : '';
+            openAvatarLightbox({
+                src: currentSrc,
+                fallbackInitial: initial,
+                onChangePhoto: () => openAvatarPickerForCurrentUser(root)
+            });
         });
     }
 

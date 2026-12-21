@@ -3,7 +3,7 @@ import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 
 export const PRESET_AVATARS = [
-    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=2' },
+    { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=3' },
     { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=2' },
     { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=2' }
 ];
@@ -200,11 +200,15 @@ export function openAvatarPickerModal({
     requestAnimationFrame(() => overlay.classList.add('open'));
 }
 
-// Full-Screen Photo Lightbox with Pinch-to-Zoom, Pan, Double-Tap Zoom & Bottom-Side Change Button
-export function openAvatarLightbox({ src, onChangePhoto } = {}) {
-    if (!src) return;
+// Full-Screen Photo Lightbox with Smart Width (no upscaling tiny images), Pinch-to-Zoom & Right-Bottom Icon Button
+export function openAvatarLightbox({ src = '', fallbackInitial = '', onChangePhoto } = {}) {
     const existing = document.getElementById('avatarLightboxModal');
     if (existing) existing.remove();
+
+    const hasImage = Boolean(src);
+    const stageInnerHtml = hasImage
+        ? `<img src="${escapeReportHtml(src)}" alt="תמונת פרופיל" id="avatarLightboxImg" referrerpolicy="no-referrer" draggable="false">`
+        : `<div class="avatar-lightbox-empty" id="avatarLightboxImg">${fallbackInitial ? `<span>${escapeReportHtml(fallbackInitial)}</span>` : `<span class="icon" style="width:72px; height:72px;">${ICONS.user}</span>`}</div>`;
 
     const overlay = document.createElement('div');
     overlay.id = 'avatarLightboxModal';
@@ -217,13 +221,12 @@ export function openAvatarLightbox({ src, onChangePhoto } = {}) {
         </div>
 
         <div class="avatar-lightbox-stage" id="avatarLightboxStage">
-            <img src="${escapeReportHtml(src)}" alt="תמונת פרופיל" id="avatarLightboxImg" referrerpolicy="no-referrer" draggable="false">
+            ${stageInnerHtml}
         </div>
 
         <div class="avatar-lightbox-bottom">
-            <button type="button" class="avatar-lb-change-btn" id="btnLightboxChange">
-                <span class="icon icon-sm">${ICONS.camera}</span>
-                <span>החלף תמונה</span>
+            <button type="button" class="avatar-lb-change-icon-btn" id="btnLightboxChange" aria-label="החלפת תמונת פרופיל" title="החלף תמונה">
+                <span class="icon icon-md">${ICONS.camera}</span>
             </button>
         </div>
     `;
@@ -233,6 +236,31 @@ export function openAvatarLightbox({ src, onChangePhoto } = {}) {
 
     const stage = overlay.querySelector('#avatarLightboxStage');
     const imgEl = overlay.querySelector('#avatarLightboxImg');
+
+    // Smart sizing: expand up to screen width ONLY if image has enough native pixels (never upscale small images)
+    if (hasImage && imgEl && imgEl.tagName === 'IMG') {
+        const applySmartBaseSize = () => {
+            const natW = imgEl.naturalWidth || 0;
+            const natH = imgEl.naturalHeight || 0;
+            if (!natW || !natH) return;
+            const maxDisplayW = Math.min(window.innerWidth - 12, 520);
+            const maxDisplayH = Math.min(window.innerHeight * 0.76, 640);
+            if (natW >= maxDisplayW || natH >= maxDisplayH) {
+                const fit = Math.min(maxDisplayW / natW, maxDisplayH / natH);
+                imgEl.style.width = Math.round(natW * fit) + 'px';
+                imgEl.style.height = Math.round(natH * fit) + 'px';
+            } else {
+                // Keep native size to avoid blurry upscaling (user can still pinch-zoom manually)
+                imgEl.style.width = natW + 'px';
+                imgEl.style.height = natH + 'px';
+            }
+        };
+        if (imgEl.complete && imgEl.naturalWidth) {
+            applySmartBaseSize();
+        } else {
+            imgEl.addEventListener('load', applySmartBaseSize, { once: true });
+        }
+    }
 
     let scale = 1;
     let tx = 0;
@@ -379,7 +407,7 @@ function openImageCropperModal(file, onCropped, onNotify) {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-        const OUTPUT_SIZE = 192;
+        const OUTPUT_SIZE = 384;
         const maxW = Math.min(window.innerWidth - 36, 360);
         const maxH = Math.min(window.innerHeight * 0.56, 380);
         const fitScale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
