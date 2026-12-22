@@ -19,7 +19,11 @@ const TERMS_HE = `
         </div>
         <div class="terms-section">
             <h4>4. פרטיות ואבטחת מידע</h4>
-            <p>האפליקציה שומרת אך ורק את המידע שהמשתמש בוחר להזין (נתוני משמרות וכתובת אימייל לצורך זיהוי). מנגנון ההתחברות והגיבוי לענן מנוהלים ומאובטחים באמצעות Google Firebase: סיסמאות המשתמשים מוצפנות בשרתי Google ואינן גלויות או נגישות ליוצר האפליקציה. במצב "אורח", הנתונים נשמרים מקומית במכשיר בלבד ואינם מגובים בענן. המידע אינו נמכר ואינו מועבר לצדדים שלישיים.</p>
+            <p>האפליקציה שומרת אך ורק את המידע שהמשתמש בוחר להזין: נתוני משמרות, כתובת אימייל, פרטי פרופיל (שם מלא, תפקיד, תחנת אם ותמונת פרופיל או אווטאר) ומועד כניסה אחרונה לצורך תחזוקה וניהול הרשאות. מנגנון ההתחברות והגיבוי לענן מנוהלים ומאובטחים באמצעות Google Firebase: סיסמאות המשתמשים מוצפנות בשרתי Google ואינן גלויות או נגישות ליוצר האפליקציה. במצב "אורח", הנתונים נשמרים מקומית במכשיר בלבד ואינם מגובים בענן. המידע אינו נמכר ואינו מועבר לצדדים שלישיים.</p>
+        </div>
+        <div class="terms-section">
+            <h4>5. חשבון משתמש, הרשאות ועדכונים</h4>
+            <p>המשתמש אחראי לשמירה על סודיות פרטי הכניסה שלו ולאימות כתובת האימייל לצורך שחזור סיסמה בעתיד. הרשאות ייעודיות באפליקציה (כגון הרשאת מדריך) ניתנות ומנוהלות לפי שיקול דעת מנהל המערכת. יוצר האפליקציה רשאי לעדכן את תכונות האפליקציה או את תנאי תקנון זה מעת לעת, והמשך השימוש באפליקציה מהווה הסכמה לתנאים המעודכנים.</p>
         </div>
         <div class="terms-copyright">${APP_COPYRIGHT} • ${APP_VERSION_LABEL}</div>
     </div>
@@ -41,7 +45,11 @@ const TERMS_EN = `
         </div>
         <div class="terms-section">
             <h4>4. Privacy & Data Security</h4>
-            <p>The app stores only the data entered by the user (shift logs and account email). Authentication and cloud backup are managed and secured by Google Firebase: user passwords are encrypted on Google's servers and are never visible or accessible to the creator. In Guest mode, data is stored locally on the device only without cloud backup. User data is never sold or shared with third parties.</p>
+            <p>The app stores only the data entered by the user: shift logs, account email, profile details (full name, role, home station, and profile photo or avatar), and last sign-in timestamp for maintenance and permission management. Authentication and cloud backup are managed and secured by Google Firebase: user passwords are encrypted on Google's servers and are never visible or accessible to the creator. In Guest mode, data is stored locally on the device only without cloud backup. User data is never sold or shared with third parties.</p>
+        </div>
+        <div class="terms-section">
+            <h4>5. User Accounts, Permissions & Updates</h4>
+            <p>Users are responsible for safeguarding their login credentials and verifying their email address for future password recovery. Special in-app permissions (such as instructor access) are granted and managed at the system administrator's discretion. The creator may update app features or these terms from time to time, and continued use constitutes acceptance of the updated terms.</p>
         </div>
         <div class="terms-copyright">© 2026 RailShift. All Rights Reserved • ${APP_VERSION_LABEL}</div>
     </div>
