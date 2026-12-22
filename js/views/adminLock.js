@@ -334,20 +334,24 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
 }
 
 /**
- * Unlock gate modal: automatically prompts Face ID if enrolled, with instant 4-digit PIN fallback.
+ * Unlock gate: attempts Face ID first with NO background PIN modal; only opens the 4-digit PIN modal on cancel/failure.
  * Resolves to true if unlocked, false if cancelled.
  */
-export function requestAdminUnlock({ title = 'נעילת ניהול הרשאות', subtitle = 'הזן קוד PIN להמשך' } = {}) {
-    return new Promise((resolve) => {
-        if (!isAdminLockEnabled()) {
-            resolve(true);
-            return;
-        }
+export async function requestAdminUnlock({ title = 'נעילת ניהול הרשאות', subtitle = 'הזן קוד PIN להמשך' } = {}) {
+    if (!isAdminLockEnabled()) {
+        return true;
+    }
 
+    const bioEnrolled = hasBiometricEnrolled();
+    if (bioEnrolled) {
+        const bioOk = await verifyBiometricCredential();
+        if (bioOk) return true;
+    }
+
+    return new Promise((resolve) => {
         const existing = document.getElementById('adminLockModal');
         if (existing) existing.remove();
 
-        const bioEnrolled = hasBiometricEnrolled();
         const overlay = document.createElement('div');
         overlay.id = 'adminLockModal';
         overlay.className = 'modal-backdrop center-modal';
@@ -371,7 +375,7 @@ export function requestAdminUnlock({ title = 'נעילת ניהול הרשאות
                     </button>
                 </div>
                 <div class="pin-modal-body">
-                    <div class="pin-subtitle" id="pinSubtitle">${bioEnrolled ? 'אמת באמצעות Face ID או הזן קוד PIN' : subtitle}</div>
+                    <div class="pin-subtitle" id="pinSubtitle">${subtitle}</div>
                     ${buildPinDotsHtml()}
                     <div class="pin-error-msg" id="pinErrorMsg"></div>
                     ${buildKeypadHtml(bioEnrolled)}
@@ -448,11 +452,6 @@ export function requestAdminUnlock({ title = 'נעילת ניהול הרשאות
             });
         }
 
-        requestAnimationFrame(() => {
-            overlay.classList.add('open');
-            if (bioEnrolled) {
-                setTimeout(runBiometric, 160);
-            }
-        });
+        requestAnimationFrame(() => overlay.classList.add('open'));
     });
 }

@@ -9,6 +9,11 @@ import {
     setUserInstructorPermission,
     setUserHiddenFromAdmin
 } from '../firebase.js';
+import {
+    isAdminLockEnabled,
+    disableAdminLockStorage,
+    openAdminLockSetupModal
+} from './adminLock.js';
 
 function formatShortLoginDate(iso) {
     if (!iso) return 'לא ידוע';
@@ -29,7 +34,7 @@ function buildAvatarHtml(u) {
         : `<span>${escapeReportHtml(initial)}</span>`;
 }
 
-export async function renderAdminView(root, { onBack, onNotify }) {
+export async function renderAdminView(root, { userId = 'owner', onBack, onNotify }) {
     root.innerHTML = `
         <section class="view-section">
             <div class="subpage-header">
@@ -72,10 +77,12 @@ export async function renderAdminView(root, { onBack, onNotify }) {
         const archiveBtn = root.querySelector('#btnOpenAdminArchive');
         if (archiveBtn) {
             const hiddenCount = getHiddenUsers().length;
-            archiveBtn.innerHTML = hiddenCount > 0
-                ? `<span>ארכיון</span><span class="admin-archive-count num">${hiddenCount}</span>`
-                : `<span>ארכיון</span>`;
+            archiveBtn.innerHTML = `
+                <span class="icon icon-md">${ICONS.archive}</span>
+                ${hiddenCount > 0 ? `<span class="admin-archive-badge num">${hiddenCount}</span>` : ''}
+            `;
             archiveBtn.classList.toggle('has-items', hiddenCount > 0);
+            archiveBtn.setAttribute('aria-label', hiddenCount > 0 ? `ארכיון (${hiddenCount})` : 'ארכיון');
         }
     };
 
@@ -309,6 +316,71 @@ export async function renderAdminView(root, { onBack, onNotify }) {
         requestAnimationFrame(() => overlay.classList.add('open'));
     };
 
+    const openAdminLockSettingsModal = () => {
+        const existing = document.getElementById('adminLockSettingsModal');
+        if (existing) existing.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'adminLockSettingsModal';
+        overlay.className = 'modal-backdrop center-modal';
+
+        const close = () => {
+            overlay.classList.remove('open');
+            document.body.classList.remove('no-scroll');
+            setTimeout(() => overlay.remove(), 200);
+        };
+
+        overlay.innerHTML = `
+            <div class="dialog-card admin-archive-dialog" role="dialog" aria-modal="true" aria-labelledby="adminLockSettingsTitle">
+                <div class="modal-head">
+                    <h3 class="modal-head-title" id="adminLockSettingsTitle">הגדרות הרשאות</h3>
+                    <button type="button" class="icon-btn" id="btnCloseAdminLockSettings" aria-label="סגירה">
+                        <span class="icon icon-md">${ICONS.x}</span>
+                    </button>
+                </div>
+                <div class="admin-lock-settings-body">
+                    <div class="toggle-row" style="padding: 4px 0;">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.lock}</span></span>
+                            <div>
+                                <div class="list-row-title">נעילת כניסה</div>
+                                <div class="list-row-sub">זיהוי פנים (Face ID) או קוד PIN</div>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleAdminLockInModal" ${isAdminLockEnabled() ? 'checked' : ''}>
+                            <span class="toggle-track"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+        document.body.classList.add('no-scroll');
+
+        overlay.querySelector('#btnCloseAdminLockSettings').addEventListener('click', close);
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) close();
+        });
+
+        const lockToggle = overlay.querySelector('#toggleAdminLockInModal');
+        if (lockToggle) {
+            lockToggle.addEventListener('change', async (e) => {
+                const wantEnable = e.target.checked;
+                if (wantEnable) {
+                    close();
+                    await openAdminLockSetupModal({ userId, onNotify });
+                } else {
+                    disableAdminLockStorage();
+                    onNotify('נעילת ניהול הרשאות כובתה');
+                }
+            });
+        }
+
+        requestAnimationFrame(() => overlay.classList.add('open'));
+    };
+
     root.innerHTML = `
         <section class="view-section">
             <div class="subpage-header admin-header-split">
@@ -318,9 +390,14 @@ export async function renderAdminView(root, { onBack, onNotify }) {
                     </button>
                     <h1 class="subpage-title">ניהול מערכת הרשאות</h1>
                 </div>
-                <button type="button" class="admin-archive-head-btn" id="btnOpenAdminArchive">
-                    <span>ארכיון</span>
-                </button>
+                <div class="admin-header-actions">
+                    <button type="button" class="icon-btn admin-archive-icon-btn" id="btnOpenAdminArchive" aria-label="ארכיון" title="ארכיון">
+                        <span class="icon icon-md">${ICONS.archive}</span>
+                    </button>
+                    <button type="button" class="icon-btn" id="btnOpenAdminLockSettings" aria-label="הגדרות הרשאות" title="הגדרות הרשאות">
+                        <span class="icon icon-md">${ICONS.settings}</span>
+                    </button>
+                </div>
             </div>
 
             <div class="admin-search-wrap">
@@ -335,6 +412,7 @@ export async function renderAdminView(root, { onBack, onNotify }) {
 
     root.querySelector('#btnAdminBack').addEventListener('click', onBack);
     root.querySelector('#btnOpenAdminArchive').addEventListener('click', openArchiveModal);
+    root.querySelector('#btnOpenAdminLockSettings').addEventListener('click', openAdminLockSettingsModal);
     root.querySelector('#adminSearchInput').addEventListener('input', (e) => {
         query = e.target.value;
         drawList();
