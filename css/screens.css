@@ -2567,17 +2567,17 @@
 }
 
 .avatar-lightbox-bottom {
-    padding: 12px 18px calc(18px + var(--safe-bottom));
+    padding: 12px 18px calc(22px + var(--safe-bottom));
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     flex-shrink: 0;
     z-index: 2;
 }
 
-.avatar-lb-change-icon-btn {
-    width: 46px;
-    height: 46px;
+.avatar-lb-change-pill {
+    height: 44px;
+    padding: 0 20px;
     border-radius: var(--radius-full);
     background: rgba(255, 255, 255, 0.16);
     color: #FFFFFF;
@@ -2585,13 +2585,16 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    gap: 8px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
-.avatar-lb-change-icon-btn:active {
-    transform: scale(0.92);
+.avatar-lb-change-pill:active {
+    transform: scale(0.95);
     background: rgba(255, 255, 255, 0.28);
 }
 

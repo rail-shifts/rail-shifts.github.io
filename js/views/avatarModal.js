@@ -379,8 +379,9 @@ export function openAvatarLightbox({ src = '', fallbackInitial = '', onChangePho
         </div>
 
         <div class="avatar-lightbox-bottom">
-            <button type="button" class="avatar-lb-change-icon-btn" id="btnLightboxChange" aria-label="עריכת תמונת פרופיל" title="עריכת תמונה">
-                <span class="icon icon-md">${PENCIL_ICON}</span>
+            <button type="button" class="avatar-lb-change-pill" id="btnLightboxChange" aria-label="שינוי תמונת פרופיל">
+                <span class="icon icon-sm">${PENCIL_ICON}</span>
+                <span>שינוי תמונה</span>
             </button>
         </div>
     `;
