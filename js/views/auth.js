@@ -33,7 +33,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                         <form id="authEmailForm" class="auth-form" novalidate>
                             <div class="field">
                                 <label class="field-label" for="authEmailInput">אימייל</label>
-                                <input type="email" id="authEmailInput" class="input input-ltr" placeholder="name@example.com" autocomplete="email" required>
+                                <input type="email" id="authEmailInput" class="input input-ltr" autocomplete="email" required>
                             </div>
 
                             <div class="field">
@@ -42,7 +42,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                                     <button type="button" class="auth-link-btn auth-forgot-inline" id="btnForgotPass">שכחתי סיסמה</button>
                                 </div>
                                 <div class="auth-pass-wrap">
-                                    <input type="password" id="authPassInput" class="input auth-pass-input" placeholder="הזן סיסמה" autocomplete="current-password" required>
+                                    <input type="password" id="authPassInput" class="input auth-pass-input" autocomplete="current-password" required>
                                     <button type="button" class="auth-pass-toggle" id="btnTogglePass" aria-label="הצגת סיסמה" aria-pressed="false">
                                         <span class="icon icon-md">${ICONS.eye}</span>
                                     </button>
@@ -70,11 +70,11 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                             <span class="icon icon-sm">${ICONS.lock}</span>
                             <span>הכניסה והסיסמאות מאובטחות ומוצפנות ע״י Google Firebase</span>
                         </div>
-                    </div>
 
-                    <div class="auth-switch-row">
-                        <span>חדש ב-RailShift?</span>
-                        <button type="button" class="auth-link-btn" id="btnSwitchToSignUp">יצירת חשבון</button>
+                        <div class="auth-switch-row">
+                            <span>חדש ב-RailShift?</span>
+                            <button type="button" class="auth-link-btn" id="btnSwitchToSignUp">יצירת חשבון</button>
+                        </div>
                     </div>
 
                     <footer class="auth-footer">
@@ -120,23 +120,23 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                             <div class="auth-name-row">
                                 <div class="field">
                                     <label class="field-label" for="authFirstNameInput">שם פרטי</label>
-                                    <input type="text" id="authFirstNameInput" class="input" placeholder="לדוגמה: ישראל" autocomplete="given-name" required>
+                                    <input type="text" id="authFirstNameInput" class="input" autocomplete="given-name" required>
                                 </div>
                                 <div class="field">
                                     <label class="field-label" for="authLastNameInput">שם משפחה</label>
-                                    <input type="text" id="authLastNameInput" class="input" placeholder="ישראלי" autocomplete="family-name" required>
+                                    <input type="text" id="authLastNameInput" class="input" autocomplete="family-name" required>
                                 </div>
                             </div>
 
                             <div class="field">
                                 <label class="field-label" for="authEmailInput">אימייל</label>
-                                <input type="email" id="authEmailInput" class="input input-ltr" placeholder="name@example.com" autocomplete="email" required>
+                                <input type="email" id="authEmailInput" class="input input-ltr" autocomplete="email" required>
                             </div>
 
                             <div class="field">
                                 <label class="field-label" for="authPassInput">סיסמה</label>
                                 <div class="auth-pass-wrap">
-                                    <input type="password" id="authPassInput" class="input auth-pass-input" placeholder="בחר סיסמה" autocomplete="new-password" required>
+                                    <input type="password" id="authPassInput" class="input auth-pass-input" autocomplete="new-password" required>
                                     <button type="button" class="auth-pass-toggle" id="btnTogglePass" aria-label="הצגת סיסמה" aria-pressed="false">
                                         <span class="icon icon-md">${ICONS.eye}</span>
                                     </button>
@@ -157,11 +157,11 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                             <span class="icon icon-sm">${ICONS.lock}</span>
                             <span>הכניסה והסיסמאות מאובטחות ומוצפנות ע״י Google Firebase</span>
                         </div>
-                    </div>
 
-                    <div class="auth-switch-row">
-                        <span>כבר יש לך חשבון?</span>
-                        <button type="button" class="auth-link-btn" id="btnSwitchToSignIn">התחברות</button>
+                        <div class="auth-switch-row">
+                            <span>כבר יש לך חשבון?</span>
+                            <button type="button" class="auth-link-btn" id="btnSwitchToSignIn">התחברות</button>
+                        </div>
                     </div>
 
                     <footer class="auth-footer">
