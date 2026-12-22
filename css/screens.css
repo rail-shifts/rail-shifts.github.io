@@ -2089,7 +2089,7 @@
 }
 
 .avatar-fs-body.has-float-save .avatar-grid-scroll {
-    padding-bottom: calc(68px + var(--safe-bottom));
+    padding-bottom: calc(82px + var(--safe-bottom));
 }
 
 .avatar-fs-float-save {
@@ -2097,7 +2097,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 10px 0 max(12px, var(--safe-bottom));
+    padding: 10px 0 calc(22px + var(--safe-bottom));
     pointer-events: none;
     opacity: 0;
     transform: scale(0.96);
