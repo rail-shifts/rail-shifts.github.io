@@ -279,7 +279,7 @@ export function openAvatarPickerModal({
                 if (!shuffledQueue.length) refillQueue(currentGuestPresetId);
                 const nextId = shuffledQueue.shift();
                 if (nextId) setGuestSpotlight(nextId);
-                scheduleNextShowcase(3000);
+                scheduleNextShowcase(3500);
             }, delayMs);
         };
 
