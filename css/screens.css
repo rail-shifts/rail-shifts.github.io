@@ -312,6 +312,11 @@
     font-weight: 800;
 }
 
+.subpage-header-action {
+    margin-inline-start: auto;
+    color: var(--brand);
+}
+
 /* ---------- 4. Bottom Tab Bar (Symmetric: Home | + | Shifts) ---------- */
 .tab-bar {
     position: fixed;
@@ -442,9 +447,36 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 8px 0 4px;
+    padding: 12px 0 4px;
     color: var(--text-muted);
     font-size: 0.8rem;
+}
+
+.settings-footer-links {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.settings-footer-link {
+    background: none;
+    border: none;
+    padding: 4px 2px;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    color: var(--brand);
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.settings-footer-link:active {
+    opacity: 0.65;
+}
+
+.settings-footer-dot {
+    opacity: 0.55;
 }
 
 /* ---------- 6. Stage-1 Preview Placeholders (Replaced in Stages 2–3) ---------- */

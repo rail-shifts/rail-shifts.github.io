@@ -607,42 +607,12 @@ function renderProfileSettingsView(root) {
                 </div>
             </div>
 
-            <div>
-                <div class="section-label">מידע ומשפטי</div>
-                <div class="card">
-                    <button type="button" class="list-row" id="btnSettingsTerms">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.fileText}</span></span>
-                            <div>
-                                <div class="list-row-title">תקנון ופרטיות</div>
-                                <div class="list-row-sub">זכויות יוצרים, אחריות ואבטחת מידע (עברית / EN)</div>
-                            </div>
-                        </div>
-                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
-                    </button>
-                </div>
-            </div>
-
-            ${isOwner ? `
-            <div>
-                <div class="section-label">מנהל מערכת</div>
-                <div class="card">
-                    <button type="button" class="list-row" id="btnOpenAdminSettings">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
-                            <div>
-                                <div class="list-row-title">הגדרות מנהל</div>
-                                <div class="list-row-sub">ניהול הרשאות, תצוגות מנהל וכלי מערכת</div>
-                            </div>
-                        </div>
-                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
-                    </button>
-                </div>
-            </div>
-            ` : ''}
-
             <div class="settings-footer-meta">
-                <span class="num">RailShift ${APP_VERSION_LABEL}</span>
+                <div class="settings-footer-links">
+                    <button type="button" class="settings-footer-link" id="btnSettingsTerms">תקנון ופרטיות</button>
+                    <span class="settings-footer-dot" aria-hidden="true">•</span>
+                    <span class="num">RailShift ${APP_VERSION_LABEL}</span>
+                </div>
                 <span>${APP_COPYRIGHT}</span>
             </div>
         `;
@@ -657,6 +627,11 @@ function renderProfileSettingsView(root) {
                     <span class="icon icon-md">${ICONS.arrowRight}</span>
                 </button>
                 <h1 class="subpage-title">${headerTitles[activeTab] || 'פרופיל'}</h1>
+                ${isOwner && activeTab === 'settings' ? `
+                <button type="button" class="icon-btn subpage-header-action" id="btnOpenAdminSettings" aria-label="הגדרות מנהל" title="הגדרות מנהל">
+                    <span class="icon icon-md">${ICONS.userCog}</span>
+                </button>
+                ` : ''}
             </div>
 
             <div class="segmented" id="accountTopTabs" role="tablist" aria-label="אזור אישי">
