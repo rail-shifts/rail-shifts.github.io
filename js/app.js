@@ -408,20 +408,20 @@ function renderProfileSettingsView(root) {
             ...HOME_STATIONS.map(st => `<option value="${st}" ${displayStation === st ? 'selected' : ''}>${st}</option>`)
         ].join('');
 
-        tabBodyHtml = `
-            <div class="card profile-unified-card">
-                <button type="button" class="profile-edit-icon-btn profile-card-corner-edit ${isEditing ? 'is-cancel' : ''}" id="btnEditProfile" aria-label="${isEditing ? 'ביטול עריכה' : 'עריכת פרופיל'}">
-                    <span class="icon icon-md">${isEditing ? ICONS.x : ICONS.edit}</span>
-                </button>
-
-                <div class="profile-center-hero">
-                    <button type="button" class="profile-avatar-btn" id="btnProfileAvatar" aria-label="${isEditing ? 'שינוי תמונת פרופיל' : 'צפייה בתמונת פרופיל'}">
-                        <span class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</span>
-                        ${isEditing ? `<span class="profile-avatar-badge" aria-hidden="true"><span class="icon icon-sm">${ICONS.camera}</span></span>` : ''}
-                    </button>
-                    <div class="profile-badges-center">${statusBadge}${roleBadge}</div>
+        const verifyBannerHtml = (isLoggedIn && !state.user.emailVerified) ? `
+            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
+                <div class="profile-verify-main">
+                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                    <div style="min-width:0;">
+                        <div class="profile-verify-title">המייל טרם אומת</div>
+                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
+                    </div>
                 </div>
+                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח קישור</button>
+            </div>
+        ` : '';
 
+        const profileDetailsHtml = isLoggedIn ? `
                 <div class="profile-details-section">
                     <div class="profile-card-head">
                         <div class="profile-card-title">פרטים אישיים</div>
@@ -438,7 +438,6 @@ function renderProfileSettingsView(root) {
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">אימייל</span>
                             <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'} ${isEditing ? 'is-locked' : ''}">
-                                ${isEditing ? `<span class="icon icon-xs profile-lock-inline">${ICONS.lock}</span>` : ''}
                                 <span>${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
                             </span>
                         </div>
@@ -458,20 +457,57 @@ function renderProfileSettingsView(root) {
                         </div>
                     </form>
                 </div>
-            </div>
-
-            ${isLoggedIn && !state.user.emailVerified && !isEditing ? `
-            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
-                <div class="profile-verify-main">
-                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
-                    <div style="min-width:0;">
-                        <div class="profile-verify-title">המייל טרם אומת</div>
-                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
+        ` : `
+                <div class="profile-details-section">
+                    <div class="profile-card-head">
+                        <div class="profile-card-title">יתרונות התחברות לחשבון</div>
+                    </div>
+                    <div class="guest-benefits-list">
+                        <div class="guest-benefit-item">
+                            <span class="guest-benefit-ico"><span class="icon icon-sm">${ICONS.shield}</span></span>
+                            <div class="guest-benefit-text">
+                                <div class="guest-benefit-title">גיבוי וסנכרון ענן</div>
+                                <div class="guest-benefit-sub">המשמרות שלך נשמרות אוטומטית ומגובות בבטחה</div>
+                            </div>
+                        </div>
+                        <div class="guest-benefit-item">
+                            <span class="guest-benefit-ico"><span class="icon icon-sm">${ICONS.user}</span></span>
+                            <div class="guest-benefit-text">
+                                <div class="guest-benefit-title">פרופיל אישי ואווטארים</div>
+                                <div class="guest-benefit-sub">בחירת תמונת פרופיל, תפקיד ותחנת אם</div>
+                            </div>
+                        </div>
+                        <div class="guest-benefit-item">
+                            <span class="guest-benefit-ico"><span class="icon icon-sm">${ICONS.monitor}</span></span>
+                            <div class="guest-benefit-text">
+                                <div class="guest-benefit-title">גישה מכל מכשיר</div>
+                                <div class="guest-benefit-sub">המשמרות זמינות ומעודכנות בטלפון ובמחשב</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח אימות</button>
+        `;
+
+        tabBodyHtml = `
+            ${verifyBannerHtml}
+
+            <div class="card profile-unified-card">
+                ${isLoggedIn ? `
+                <button type="button" class="profile-edit-icon-btn profile-card-corner-edit ${isEditing ? 'is-cancel' : ''}" id="btnEditProfile" aria-label="${isEditing ? 'ביטול עריכה' : 'עריכת פרופיל'}">
+                    <span class="icon icon-md">${isEditing ? ICONS.x : ICONS.edit}</span>
+                </button>
+                ` : ''}
+
+                <div class="profile-center-hero">
+                    <button type="button" class="profile-avatar-btn" id="btnProfileAvatar" aria-label="${isEditing ? 'שינוי תמונת פרופיל' : 'צפייה בתמונת פרופיל'}">
+                        <span class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</span>
+                        ${isEditing ? `<span class="profile-avatar-badge" aria-hidden="true"><span class="icon icon-sm">${ICONS.camera}</span></span>` : ''}
+                    </button>
+                    <div class="profile-badges-center">${statusBadge}${roleBadge}</div>
+                </div>
+
+                ${profileDetailsHtml}
             </div>
-            ` : ''}
 
             <div>
                 ${isEditing
@@ -506,19 +542,6 @@ function renderProfileSettingsView(root) {
                     </div>
                 </div>
             </div>
-
-            ${isLoggedIn && !state.user.emailVerified && !isEditing ? `
-            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
-                <div class="profile-verify-main">
-                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
-                    <div style="min-width:0;">
-                        <div class="profile-verify-title">המייל טרם אומת</div>
-                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
-                    </div>
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח אימות</button>
-            </div>
-            ` : ''}
 
             <div>
                 <div class="section-label-row">
@@ -570,19 +593,6 @@ function renderProfileSettingsView(root) {
                     </div>
                 </div>
             </div>
-
-            ${isLoggedIn && !state.user.emailVerified && !isEditing ? `
-            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
-                <div class="profile-verify-main">
-                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
-                    <div style="min-width:0;">
-                        <div class="profile-verify-title">המייל טרם אומת</div>
-                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
-                    </div>
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח אימות</button>
-            </div>
-            ` : ''}
 
             <div>
                 <div class="section-label">מידע ומשפטי</div>
@@ -697,7 +707,7 @@ function renderProfileSettingsView(root) {
                 verifyBtn.textContent = formatCountdown(left);
             } else {
                 verifyBtn.disabled = false;
-                verifyBtn.textContent = verifyCooldownUntil > 0 ? 'שלח שוב' : 'שלח אימות';
+                verifyBtn.textContent = verifyCooldownUntil > 0 ? 'שלח שוב' : 'שלח קישור';
                 clearVerifyCountdown();
             }
         };
@@ -1007,6 +1017,18 @@ function bootstrap() {
     // Enable iOS Safari / PWA :active tap feedback across all buttons
     document.addEventListener('touchstart', () => {}, { passive: true });
 
+    // Auto-check email verification status when user returns to the app from Gmail/mail
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.user && !state.user.emailVerified) {
+            reloadAuthUser(state.user).then(() => {
+                if (state.user && state.user.emailVerified && state.currentView === 'profile' && state.accountTab === 'profile') {
+                    const main = document.getElementById('appMain');
+                    if (main) renderProfileSettingsView(main);
+                }
+            });
+        }
+    });
+
     initThemeListener();
     initDynamicFavicon();
     initTabBar();
@@ -1050,7 +1072,8 @@ function bootstrap() {
                     checkInstructorPermission(user.uid),
                     fetchUserProfile(user.uid),
                     syncUserData(user),
-                    waitForInitialReady(resolveAvatarSrc(user, state.profile))
+                    waitForInitialReady(resolveAvatarSrc(user, state.profile)),
+                    !user.emailVerified ? reloadAuthUser(user) : Promise.resolve()
                 ]);
                 if (cloudProfile) {
                     state.profile = isTestEnvironment

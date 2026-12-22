@@ -23,7 +23,6 @@ export const PRESET_AVATARS = [
 export const GUEST_AVATAR_SRC = 'assets/avatars/guest.jpg?v=1';
 
 const PENCIL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`;
-const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
 
 export function resolveAvatarSrc(user, profile) {
     if (!user) return GUEST_AVATAR_SRC;
@@ -79,9 +78,7 @@ export function openAvatarPickerModal({
         if (isGuest) {
             return `
                 <span class="avatar-upload-plus-ico" aria-hidden="true">${ICONS.plus}</span>
-                <span class="avatar-tile-disabled-veil" aria-hidden="true">
-                    <span class="avatar-tile-state-badge"><span class="icon icon-xs">${ICONS.lock}</span></span>
-                </span>
+                <span class="avatar-tile-disabled-veil" aria-hidden="true"></span>
             `;
         }
         if (draftType === 'custom' && draftValue && draftValue.startsWith('data:image/')) {
@@ -97,15 +94,17 @@ export function openAvatarPickerModal({
 
     const presetsHtml = PRESET_AVATARS.map(av => {
         const savedCurrent = isSavedPreset(av.id);
-        const stateCls = isGuest
-            ? 'is-locked-guest'
-            : (savedCurrent ? 'is-current-saved' : (draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''));
-        const veilHtml = isGuest
-            ? `<span class="avatar-tile-disabled-veil" aria-hidden="true"><span class="avatar-tile-state-badge"><span class="icon icon-xs">${ICONS.lock}</span></span></span>`
-            : (savedCurrent ? `<span class="avatar-tile-disabled-veil" aria-hidden="true"><span class="avatar-tile-state-badge is-check"><span class="icon icon-xs">${CHECK_ICON}</span></span></span>` : '');
+        const isSelected = !isGuest && draftType === 'preset' && draftValue === av.id;
+        const classes = ['avatar-mosaic-cell'];
+        if (isGuest) classes.push('is-locked-guest');
+        if (savedCurrent) classes.push('is-current-saved');
+        if (isSelected) classes.push('is-selected');
+        const veilHtml = (isGuest || savedCurrent)
+            ? `<span class="avatar-tile-disabled-veil" aria-hidden="true"></span>`
+            : '';
 
         return `
-            <button type="button" class="avatar-mosaic-cell ${stateCls}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}" ${savedCurrent ? 'disabled aria-disabled="true"' : ''}>
+            <button type="button" class="${classes.join(' ')}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
                 <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
                 ${veilHtml}
             </button>
@@ -135,11 +134,19 @@ export function openAvatarPickerModal({
 
                     <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
 
-                    <div class="avatar-mosaic-grid" id="avatarPresetGrid">
-                        <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${isGuest ? 'is-locked-guest' : (draftType === 'custom' && !(initialType === 'custom' && draftValue === initialValue) ? 'is-selected' : '')}" id="btnUploadAvatar" aria-label="העלאה או צילום תמונה">
-                            ${buildUploadTileInner()}
-                        </button>
-                        ${presetsHtml}
+                    <div class="avatar-mosaic-wrap ${isGuest ? 'is-guest-locked' : ''}">
+                        ${isGuest ? `
+                        <div class="avatar-guest-lock-pill" aria-hidden="true">
+                            <span class="icon icon-xs">${ICONS.lock}</span>
+                            <span>נפתח לאחר התחברות</span>
+                        </div>
+                        ` : ''}
+                        <div class="avatar-mosaic-grid" id="avatarPresetGrid">
+                            <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${isGuest ? 'is-locked-guest' : (draftType === 'custom' ? 'is-selected' : '')}" id="btnUploadAvatar" aria-label="העלאה או צילום תמונה">
+                                ${buildUploadTileInner()}
+                            </button>
+                            ${presetsHtml}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -147,7 +154,7 @@ export function openAvatarPickerModal({
             <div class="avatar-fs-foot">
                 <div class="shell-inner">
                     ${isGuest
-                        ? `<button type="button" class="btn btn-primary" id="btnGuestLoginFromAvatar"><span class="icon icon-md">${ICONS.login}</span><span>התחברות לבחירת אווטאר</span></button>`
+                        ? `<button type="button" class="btn btn-primary" id="btnGuestLoginFromAvatar"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
                         : `<button type="button" class="btn btn-primary" id="btnSaveAvatar" disabled>שמור תמונה</button>`
                     }
                 </div>
@@ -178,7 +185,7 @@ export function openAvatarPickerModal({
         const uploadTile = overlay.querySelector('#btnUploadAvatar');
         if (uploadTile) {
             uploadTile.innerHTML = buildUploadTileInner();
-            uploadTile.classList.toggle('is-selected', !isGuest && draftType === 'custom' && !(initialType === 'custom' && draftValue === initialValue));
+            uploadTile.classList.toggle('is-selected', !isGuest && draftType === 'custom');
         }
 
         const resetBtn = overlay.querySelector('#btnUseGoogleAvatar');
@@ -188,8 +195,7 @@ export function openAvatarPickerModal({
 
         overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
             const id = btn.dataset.presetId;
-            const savedCurrent = isSavedPreset(id);
-            btn.classList.toggle('is-selected', !savedCurrent && draftType === 'preset' && draftValue === id);
+            btn.classList.toggle('is-selected', draftType === 'preset' && draftValue === id);
         });
 
         if (saveBtn) {
@@ -218,7 +224,7 @@ export function openAvatarPickerModal({
         overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.presetId;
-                if (isSavedPreset(id)) return;
+                if (draftType === 'preset' && draftValue === id) return;
                 draftType = 'preset';
                 draftValue = id;
                 refreshSelectionUI();
