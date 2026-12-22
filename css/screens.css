@@ -1906,7 +1906,7 @@
     font-weight: 600;
     color: var(--text-secondary);
     direction: ltr;
-    text-align: left;
+    text-align: right;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

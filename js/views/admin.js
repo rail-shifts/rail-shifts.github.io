@@ -233,7 +233,7 @@ export async function renderAdminView(root, { onBack, onNotify }) {
 
         const overlay = document.createElement('div');
         overlay.id = 'adminArchiveModal';
-        overlay.className = 'modal-backdrop is-dialog';
+        overlay.className = 'modal-backdrop center-modal';
 
         const close = () => {
             overlay.classList.remove('open');
@@ -287,8 +287,8 @@ export async function renderAdminView(root, { onBack, onNotify }) {
 
         overlay.innerHTML = `
             <div class="dialog-card admin-archive-dialog" role="dialog" aria-modal="true" aria-labelledby="adminArchiveTitle">
-                <div class="modal-header">
-                    <h3 class="modal-title" id="adminArchiveTitle">ארכיון משתמשים</h3>
+                <div class="modal-head">
+                    <h3 class="modal-head-title" id="adminArchiveTitle">ארכיון משתמשים</h3>
                     <button type="button" class="icon-btn" id="btnCloseAdminArchive" aria-label="סגירה">
                         <span class="icon icon-md">${ICONS.x}</span>
                     </button>
