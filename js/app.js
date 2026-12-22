@@ -33,6 +33,12 @@ import { renderHomeView as mountHomeDashboard, stopHomeClock } from './views/hom
 import { renderCalendarView as mountCalendarView } from './views/calendar.js';
 import { openShiftModal } from './views/shiftModal.js';
 import { renderAdminView } from './views/admin.js';
+import {
+    isAdminLockEnabled,
+    disableAdminLockStorage,
+    openAdminLockSetupModal,
+    requestAdminUnlock
+} from './views/adminLock.js';
 import { openAvatarPickerModal, openAvatarLightbox, resolveAvatarSrc } from './views/avatarModal.js';
 
 const GUEST_MODE_KEY = 'railshift_guest_mode';
@@ -929,6 +935,8 @@ function renderAdminSettingsView(root) {
         return;
     }
 
+    const lockEnabled = isAdminLockEnabled();
+
     root.innerHTML = `
         <section class="view-section">
             <div class="subpage-header">
@@ -951,6 +959,19 @@ function renderAdminSettingsView(root) {
                         </div>
                         <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
                     </button>
+                    <div class="toggle-row admin-divider-row">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.lock}</span></span>
+                            <div>
+                                <div class="list-row-title">נעילת ניהול הרשאות</div>
+                                <div class="list-row-sub">זיהוי פנים (Face ID) או קוד PIN בכניסה</div>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleAdminLock" ${lockEnabled ? 'checked' : ''}>
+                            <span class="toggle-track"></span>
+                        </label>
+                    </div>
                     <div class="toggle-row admin-divider-row">
                         <div class="list-row-main">
                             <span class="list-row-icon"><span class="icon icon-md">${ICONS.graduationCap}</span></span>
@@ -987,7 +1008,43 @@ function renderAdminSettingsView(root) {
 
     const adminBtn = root.querySelector('#btnOpenAdminPanel');
     if (adminBtn) {
-        adminBtn.addEventListener('click', () => navigateTo('admin'));
+        adminBtn.addEventListener('click', async () => {
+            if (isAdminLockEnabled()) {
+                const ok = await requestAdminUnlock({
+                    title: 'ניהול מערכת הרשאות',
+                    subtitle: 'הזן קוד PIN לכניסה'
+                });
+                if (!ok) return;
+            }
+            navigateTo('admin');
+        });
+    }
+
+    const adminLockToggle = root.querySelector('#toggleAdminLock');
+    if (adminLockToggle) {
+        adminLockToggle.addEventListener('change', async (e) => {
+            const wantEnable = e.target.checked;
+            if (wantEnable) {
+                const ok = await openAdminLockSetupModal({
+                    userId: state.user ? state.user.uid : 'owner',
+                    onNotify: showToast
+                });
+                if (!ok) {
+                    e.target.checked = false;
+                }
+            } else {
+                const ok = await requestAdminUnlock({
+                    title: 'ביטול נעילת הרשאות',
+                    subtitle: 'אמת זהות כדי לכבות את הנעילה'
+                });
+                if (ok) {
+                    disableAdminLockStorage();
+                    showToast('נעילת ניהול הרשאות כובתה');
+                } else {
+                    e.target.checked = true;
+                }
+            }
+        });
     }
 
     const ownerToggle = root.querySelector('#toggleOwnerInstructor');

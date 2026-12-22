@@ -1964,6 +1964,166 @@
     font-size: 0.8rem;
 }
 
+/* Admin Lock Modal (Face ID + 4-Digit PIN) */
+.pin-dialog-card {
+    max-width: 340px;
+    width: calc(100% - 32px);
+}
+
+.pin-modal-body {
+    padding: 18px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.pin-subtitle {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.pin-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 6px 0 2px;
+}
+
+.pin-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-full);
+    border: 2px solid var(--border-strong);
+    background: transparent;
+    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+
+.pin-dot.is-filled {
+    background: var(--brand);
+    border-color: var(--brand);
+    transform: scale(1.1);
+}
+
+@keyframes pinShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+}
+
+.pin-dots.is-shake {
+    animation: pinShake 0.32s ease;
+}
+
+.pin-dots.is-shake .pin-dot {
+    border-color: var(--danger);
+    background: var(--danger);
+}
+
+.pin-error-msg {
+    min-height: 18px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--danger);
+    text-align: center;
+}
+
+.pin-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 66px);
+    gap: 12px 18px;
+    justify-content: center;
+}
+
+.pin-key {
+    width: 66px;
+    height: 66px;
+    border-radius: var(--radius-full);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-size: 1.45rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.pin-key:active {
+    background: var(--brand-soft);
+    color: var(--brand);
+    transform: scale(0.93);
+}
+
+.pin-key-action {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-secondary);
+}
+
+.pin-key-action.is-bio {
+    color: var(--brand);
+}
+
+.pin-key-spacer {
+    width: 66px;
+    height: 66px;
+}
+
+.pin-bio-step-body {
+    padding: 22px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+}
+
+.pin-bio-hero-ico {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius-lg);
+    background: var(--brand-soft);
+    color: var(--brand);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+}
+
+.pin-bio-hero-ico svg {
+    width: 34px;
+    height: 34px;
+}
+
+.pin-bio-step-title {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.pin-bio-step-sub {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+    margin-bottom: 8px;
+}
+
+.pin-bio-step-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 /* ---------- 13. Profile Details Card & Notifications Settings ---------- */
 .profile-unified-card {
     position: relative;
