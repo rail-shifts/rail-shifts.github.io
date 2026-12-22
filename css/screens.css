@@ -1778,24 +1778,34 @@
 }
 
 .admin-user-card {
-    padding: 0;
-    overflow: hidden;
-}
-
-.admin-user-head {
-    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 11px 14px;
-    text-align: right;
-    color: var(--text-primary);
+    gap: 10px;
+    cursor: pointer;
     transition: background-color 0.14s ease;
 }
 
-.admin-user-head:active {
+.admin-user-card:active {
     background: var(--surface-subtle);
+}
+
+.admin-user-extra {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 2px;
+}
+
+.admin-user-card.is-open .admin-user-extra {
+    display: flex;
+}
+
+.admin-user-right-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .admin-user-chevron {
@@ -1808,61 +1818,36 @@
     transform: rotate(180deg);
 }
 
-.admin-user-body {
+.admin-user-card.is-open .admin-user-chevron.hide-when-open {
     display: none;
-    padding: 10px 14px 12px;
-    border-top: 1px solid var(--border);
-    background: var(--surface-subtle);
-    flex-direction: column;
+}
+
+.admin-user-controls {
+    display: none;
+    align-items: center;
     gap: 8px;
 }
 
-.admin-user-card.is-open .admin-user-body {
-    display: flex;
+.admin-user-card.is-open .admin-user-controls {
+    display: inline-flex;
 }
 
-.admin-user-detail-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 26px;
-}
-
-.admin-user-detail-label {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-
-.admin-user-perm-row {
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-}
-
-.admin-user-hide-row {
-    display: flex;
-    justify-content: flex-end;
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-}
-
-.admin-hide-user-btn {
+.admin-trash-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: var(--radius-sm);
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--danger);
-    background: var(--danger-soft);
-    transition: opacity 0.14s ease;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.12s ease, opacity 0.14s ease;
 }
 
-.admin-hide-user-btn:active {
-    opacity: 0.72;
+.admin-trash-icon-btn:active {
+    transform: scale(0.92);
+    opacity: 0.75;
 }
 
 .admin-user-left {

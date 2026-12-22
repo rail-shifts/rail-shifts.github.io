@@ -1,4 +1,4 @@
-// RailShift v2 — Owner Admin Permissions Screen (Collapsible Cards + Archive/Restore)
+// RailShift v2 — Owner Admin Permissions Screen (Compact Single-Open Cards + Archive/Restore)
 import { ICONS } from '../icons.js';
 import { escapeReportHtml } from '../logic.js';
 import { showDialog } from '../dialog.js';
@@ -60,7 +60,7 @@ export async function renderAdminView(root, { onBack, onNotify }) {
     }
 
     let query = '';
-    const expandedUids = new Set();
+    let expandedUid = null;
 
     const getVisibleUsers = () => allUsers.filter(u => !u.hiddenFromAdmin);
     const getHiddenUsers = () => allUsers.filter(u => Boolean(u.hiddenFromAdmin));
@@ -97,43 +97,35 @@ export async function renderAdminView(root, { onBack, onNotify }) {
 
         listContainer.innerHTML = filtered.map(u => {
             const isOwnerRow = u.uid === OWNER_UID;
-            const isOpen = expandedUids.has(u.uid);
+            const isOpen = expandedUid === u.uid;
 
             return `
-                <div class="card admin-user-card ${isOpen ? 'is-open' : ''}" data-user-card="${escapeReportHtml(u.uid)}">
-                    <button type="button" class="admin-user-head" data-toggle-expand="${escapeReportHtml(u.uid)}" aria-expanded="${isOpen}">
-                        <div class="admin-user-left">
-                            <div class="admin-user-avatar">${buildAvatarHtml(u)}</div>
+                <div class="card card-tight admin-user-card ${isOpen ? 'is-open' : ''}" data-user-card="${escapeReportHtml(u.uid)}" role="button" tabindex="0" aria-expanded="${isOpen}">
+                    <div class="admin-user-left">
+                        <div class="admin-user-avatar">${buildAvatarHtml(u)}</div>
+                        <div class="admin-user-info">
                             <div class="admin-user-name-row">
                                 <span class="admin-user-name">${escapeReportHtml(u.name)}</span>
                                 ${isOwnerRow ? '<span class="badge badge-brand">בעלים</span>' : ''}
                                 ${!isOwnerRow && u.isInstructor ? '<span class="badge badge-brand">מדריך</span>' : ''}
                             </div>
+                            <div class="admin-user-extra">
+                                <div class="admin-user-email">${escapeReportHtml(u.email || u.uid)}</div>
+                                <div class="admin-user-date">כניסה אחרונה: <span class="num">${formatShortLoginDate(u.lastLogin)}</span></div>
+                            </div>
                         </div>
-                        <span class="icon icon-sm admin-user-chevron">${ICONS.chevronDown}</span>
-                    </button>
+                    </div>
 
-                    <div class="admin-user-body">
-                        <div class="admin-user-detail-row">
-                            <span class="admin-user-detail-label">אימייל</span>
-                            <span class="admin-user-email">${escapeReportHtml(u.email || u.uid)}</span>
-                        </div>
-                        <div class="admin-user-detail-row">
-                            <span class="admin-user-detail-label">כניסה אחרונה</span>
-                            <span class="admin-user-date num">${formatShortLoginDate(u.lastLogin)}</span>
-                        </div>
+                    <div class="admin-user-right-slot">
+                        <span class="icon icon-sm admin-user-chevron ${!isOwnerRow ? 'hide-when-open' : ''}">${ICONS.chevronDown}</span>
                         ${!isOwnerRow ? `
-                        <div class="admin-user-detail-row admin-user-perm-row">
-                            <span class="admin-user-detail-label">הרשאת מדריך</span>
+                        <div class="admin-user-controls">
                             <label class="toggle-switch" title="הרשאת מדריך">
                                 <input type="checkbox" data-admin-uid="${escapeReportHtml(u.uid)}" ${u.isInstructor ? 'checked' : ''}>
                                 <span class="toggle-track"></span>
                             </label>
-                        </div>
-                        <div class="admin-user-hide-row">
-                            <button type="button" class="admin-hide-user-btn" data-hide-uid="${escapeReportHtml(u.uid)}">
+                            <button type="button" class="admin-trash-icon-btn" data-hide-uid="${escapeReportHtml(u.uid)}" aria-label="הסתרה מהרשימה" title="הסתרה מהרשימה">
                                 <span class="icon icon-xs">${ICONS.trash}</span>
-                                <span>הסתרה מהרשימה</span>
                             </button>
                         </div>
                         ` : ''}
@@ -142,20 +134,19 @@ export async function renderAdminView(root, { onBack, onNotify }) {
             `;
         }).join('');
 
-        listContainer.querySelectorAll('button[data-toggle-expand]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const uid = btn.dataset.toggleExpand;
-                const card = btn.closest('.admin-user-card');
-                if (!uid || !card) return;
-                if (expandedUids.has(uid)) {
-                    expandedUids.delete(uid);
-                    card.classList.remove('is-open');
-                    btn.setAttribute('aria-expanded', 'false');
-                } else {
-                    expandedUids.add(uid);
-                    card.classList.add('is-open');
-                    btn.setAttribute('aria-expanded', 'true');
-                }
+        listContainer.querySelectorAll('.admin-user-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('.toggle-switch, .admin-trash-icon-btn')) return;
+                const uid = card.dataset.userCard;
+                if (!uid) return;
+                const nextOpenUid = expandedUid === uid ? null : uid;
+                expandedUid = nextOpenUid;
+
+                listContainer.querySelectorAll('.admin-user-card').forEach(c => {
+                    const open = c.dataset.userCard === nextOpenUid;
+                    c.classList.toggle('is-open', open);
+                    c.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
             });
         });
 
@@ -224,7 +215,7 @@ export async function renderAdminView(root, { onBack, onNotify }) {
                 try {
                     await setUserHiddenFromAdmin(uid, true);
                     target.hiddenFromAdmin = true;
-                    expandedUids.delete(uid);
+                    if (expandedUid === uid) expandedUid = null;
                     onNotify('המשתמש הועבר לארכיון');
                     drawList();
                 } catch (err) {
@@ -242,7 +233,7 @@ export async function renderAdminView(root, { onBack, onNotify }) {
 
         const overlay = document.createElement('div');
         overlay.id = 'adminArchiveModal';
-        overlay.className = 'dialog-overlay';
+        overlay.className = 'modal-backdrop is-dialog';
 
         const close = () => {
             overlay.classList.remove('open');
@@ -296,8 +287,8 @@ export async function renderAdminView(root, { onBack, onNotify }) {
 
         overlay.innerHTML = `
             <div class="dialog-card admin-archive-dialog" role="dialog" aria-modal="true" aria-labelledby="adminArchiveTitle">
-                <div class="sheet-header" style="padding: 16px 18px 12px; border-bottom: 1px solid var(--border);">
-                    <h3 class="sheet-title" id="adminArchiveTitle">ארכיון משתמשים</h3>
+                <div class="modal-header">
+                    <h3 class="modal-title" id="adminArchiveTitle">ארכיון משתמשים</h3>
                     <button type="button" class="icon-btn" id="btnCloseAdminArchive" aria-label="סגירה">
                         <span class="icon icon-md">${ICONS.x}</span>
                     </button>
