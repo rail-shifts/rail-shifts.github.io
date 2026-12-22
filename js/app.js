@@ -404,7 +404,7 @@ function renderProfileSettingsView(root) {
         const defaultName = getDefaultAccountName(state.user);
 
         const stationOptions = [
-            `<option value="" ${!displayStation ? 'selected' : ''}>לא נבחרה</option>`,
+            `<option value="" ${!displayStation ? 'selected' : ''}></option>`,
             ...HOME_STATIONS.map(st => `<option value="${st}" ${displayStation === st ? 'selected' : ''}>${st}</option>`)
         ].join('');
 
@@ -444,15 +444,15 @@ function renderProfileSettingsView(root) {
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">תפקיד</span>
                             ${isEditing
-                                ? `<input type="text" id="epRole" class="profile-inline-input" placeholder="לדוגמה: נהג קטר" value="${escapeReportHtml(displayRole)}">`
-                                : `<span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || 'לא הוזן')}</span>`
+                                ? `<input type="text" id="epRole" class="profile-inline-input" value="${escapeReportHtml(displayRole)}">`
+                                : `<span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || '—')}</span>`
                             }
                         </div>
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">תחנת אם</span>
                             ${isEditing
                                 ? `<select id="epStation" class="profile-inline-select">${stationOptions}</select>`
-                                : `<span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || 'לא נבחרה')}</span>`
+                                : `<span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || '—')}</span>`
                             }
                         </div>
                     </form>
@@ -467,21 +467,21 @@ function renderProfileSettingsView(root) {
                             <span class="guest-benefit-ico"><span class="icon icon-sm">${ICONS.shield}</span></span>
                             <div class="guest-benefit-text">
                                 <div class="guest-benefit-title">גיבוי וסנכרון ענן</div>
-                                <div class="guest-benefit-sub">המשמרות שלך נשמרות אוטומטית ומגובות בבטחה</div>
+                                <div class="guest-benefit-sub">כל הנתונים שלך נשמרים אוטומטית ומגובים בבטחה</div>
                             </div>
                         </div>
                         <div class="guest-benefit-item">
                             <span class="guest-benefit-ico"><span class="icon icon-sm">${ICONS.user}</span></span>
                             <div class="guest-benefit-text">
-                                <div class="guest-benefit-title">פרופיל אישי ואווטארים</div>
-                                <div class="guest-benefit-sub">בחירת תמונת פרופיל, תפקיד ותחנת אם</div>
+                                <div class="guest-benefit-title">פרופיל אישי</div>
+                                <div class="guest-benefit-sub">התאמה אישית של פרטי החשבון וההגדרות שלך</div>
                             </div>
                         </div>
                         <div class="guest-benefit-item">
                             <span class="guest-benefit-ico"><span class="icon icon-sm">${ICONS.monitor}</span></span>
                             <div class="guest-benefit-text">
                                 <div class="guest-benefit-title">גישה מכל מכשיר</div>
-                                <div class="guest-benefit-sub">המשמרות זמינות ומעודכנות בטלפון ובמחשב</div>
+                                <div class="guest-benefit-sub">המידע שלך זמין ומעודכן בכל זמן, בטלפון ובמחשב</div>
                             </div>
                         </div>
                     </div>

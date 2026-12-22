@@ -23,6 +23,7 @@ export const PRESET_AVATARS = [
 export const GUEST_AVATAR_SRC = 'assets/avatars/guest.jpg?v=1';
 
 const PENCIL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`;
+const CORNER_CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
 
 export function resolveAvatarSrc(user, profile) {
     if (!user) return GUEST_AVATAR_SRC;
@@ -102,11 +103,15 @@ export function openAvatarPickerModal({
         const veilHtml = (isGuest || savedCurrent)
             ? `<span class="avatar-tile-disabled-veil" aria-hidden="true"></span>`
             : '';
+        const cornerCheckHtml = savedCurrent
+            ? `<span class="avatar-saved-corner-check" aria-hidden="true">${CORNER_CHECK_ICON}</span>`
+            : '';
 
         return `
             <button type="button" class="${classes.join(' ')}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
                 <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
                 ${veilHtml}
+                ${cornerCheckHtml}
             </button>
         `;
     }).join('');
@@ -134,11 +139,11 @@ export function openAvatarPickerModal({
 
                     <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
 
-                    <div class="avatar-mosaic-wrap ${isGuest ? 'is-guest-locked' : ''}">
+                    <div class="avatar-mosaic-frame ${isGuest ? 'is-guest-locked' : ''}">
                         ${isGuest ? `
-                        <div class="avatar-guest-lock-pill" aria-hidden="true">
+                        <div class="avatar-guest-header-bar" aria-hidden="true">
                             <span class="icon icon-xs">${ICONS.lock}</span>
-                            <span>נפתח לאחר התחברות</span>
+                            <span>בחירת אווטאר והעלאת תמונה נפתחים לאחר התחברות</span>
                         </div>
                         ` : ''}
                         <div class="avatar-mosaic-grid" id="avatarPresetGrid">
