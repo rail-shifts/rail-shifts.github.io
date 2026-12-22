@@ -81,7 +81,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                         <div class="auth-footer-links">
                             <button type="button" class="auth-link-btn" id="btnAuthTerms">תקנון ופרטיות</button>
                             <span>•</span>
-                            <span class="num">${APP_VERSION_LABEL}</span>
+                            <span class="num">RailShift ${APP_VERSION_LABEL}</span>
                         </div>
                         <div>${APP_COPYRIGHT}</div>
                     </footer>
