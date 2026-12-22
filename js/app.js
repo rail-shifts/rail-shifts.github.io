@@ -94,6 +94,7 @@ const state = {
     user: null,
     isGuest: localStorage.getItem(GUEST_MODE_KEY) === 'true',
     isInstructor: false,
+    ownerVerifyPreview: localStorage.getItem('owner_verify_preview') === 'true',
     profile: { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' },
     shifts: [],
     currentView: 'home', // 'home' | 'calendar' | 'profile'
@@ -397,6 +398,8 @@ function renderProfileSettingsView(root) {
     let tabBodyHtml = '';
     let buildProfileFormRowsHtml = null;
     let buildProfileActionBtnHtml = null;
+    const isVerifyDemo = Boolean(isOwner && state.ownerVerifyPreview && isLoggedIn && state.user.emailVerified);
+    const showVerifyBanner = Boolean(isLoggedIn && (!state.user.emailVerified || isVerifyDemo));
 
     if (activeTab === 'profile') {
         const displayFullName = getFullDisplayName();
@@ -410,7 +413,7 @@ function renderProfileSettingsView(root) {
             ...HOME_STATIONS.map(st => `<option value="${st}" ${displayStation === st ? 'selected' : ''}>${st}</option>`)
         ].join('');
 
-        const verifyBannerHtml = (isLoggedIn && !state.user.emailVerified) ? `
+        const verifyBannerHtml = showVerifyBanner ? `
             <div class="card card-tight profile-verify-card" id="profileVerifyCard">
                 <div class="profile-verify-main">
                     <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
@@ -652,6 +655,19 @@ function renderProfileSettingsView(root) {
                             <span class="toggle-track"></span>
                         </label>
                     </div>
+                    <div class="toggle-row admin-divider-row">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                            <div>
+                                <div class="list-row-title">כרטיס אימות מייל</div>
+                                <div class="list-row-sub">תצוגה והדמיית אימות מייל בפרופיל</div>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleOwnerVerifyPreview" ${state.ownerVerifyPreview ? 'checked' : ''}>
+                            <span class="toggle-track"></span>
+                        </label>
+                    </div>
                     <div id="testSyncMount"></div>
                 </div>
             </div>
@@ -707,7 +723,7 @@ function renderProfileSettingsView(root) {
 
     clearVerifyCountdown();
     const verifyBtn = root.querySelector('#btnSendVerifyEmail');
-    if (verifyBtn && isLoggedIn && !state.user.emailVerified) {
+    if (verifyBtn && showVerifyBanner) {
         const formatCountdown = (sec) => `0:${String(sec).padStart(2, '0')}`;
         const syncVerifyBtn = () => {
             const left = Math.ceil((verifyCooldownUntil - Date.now()) / 1000);
@@ -729,6 +745,14 @@ function renderProfileSettingsView(root) {
         verifyBtn.addEventListener('click', async () => {
             if (verifyCooldownUntil > Date.now()) return;
             verifyBtn.disabled = true;
+            if (isVerifyDemo) {
+                verifyCooldownUntil = Date.now() + 30000;
+                syncVerifyBtn();
+                clearVerifyCountdown();
+                verifyCountdownInterval = setInterval(syncVerifyBtn, 500);
+                showToast('קישור אימות נשלח (מצב תצוגה)');
+                return;
+            }
             try {
                 await sendVerificationEmail(state.user);
                 verifyCooldownUntil = Date.now() + 30000;
@@ -753,11 +777,13 @@ function renderProfileSettingsView(root) {
         });
 
         // Silently check if user already clicked the verification link
-        reloadAuthUser(state.user).then(() => {
-            if (state.user && state.user.emailVerified && state.currentView === 'profile' && state.accountTab === 'profile') {
-                renderProfileSettingsView(root);
-            }
-        });
+        if (!isVerifyDemo) {
+            reloadAuthUser(state.user).then(() => {
+                if (state.user && state.user.emailVerified && state.currentView === 'profile' && state.accountTab === 'profile') {
+                    renderProfileSettingsView(root);
+                }
+            });
+        }
     }
 
     const bindAccountActionBtn = () => {
@@ -923,6 +949,15 @@ function renderProfileSettingsView(root) {
             window.isUserInstructor = state.isInstructor;
             localStorage.setItem('owner_instructor_override', state.isInstructor ? 'true' : 'false');
             showToast(state.isInstructor ? 'מצב פרמיית הדרכה הופעל' : 'מצב פרמיית הדרכה כובה');
+        });
+    }
+
+    const ownerVerifyToggle = root.querySelector('#toggleOwnerVerifyPreview');
+    if (ownerVerifyToggle) {
+        ownerVerifyToggle.addEventListener('change', (e) => {
+            state.ownerVerifyPreview = e.target.checked;
+            localStorage.setItem('owner_verify_preview', state.ownerVerifyPreview ? 'true' : 'false');
+            showToast(state.ownerVerifyPreview ? 'תצוגת כרטיס אימות הופעלה' : 'תצוגת כרטיס אימות כובתה');
         });
     }
 
