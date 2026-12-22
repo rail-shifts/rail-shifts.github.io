@@ -3231,21 +3231,6 @@
     background-size: 14px 14px;
 }
 
-.profile-inline-name-pair {
-    width: min(62%, 230px);
-    height: 34px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-}
-
-.profile-inline-name-pair .profile-inline-input {
-    width: 100%;
-    min-width: 0;
-    padding: 0 8px;
-    font-size: 0.86rem;
-}
-
 /* Guest Profile Benefits Block */
 .guest-benefits-list {
     display: flex;
