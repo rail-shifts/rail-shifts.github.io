@@ -377,10 +377,10 @@ function renderProfileSettingsView(root) {
     const isOwner = Boolean(state.user && state.user.uid === OWNER_UID);
     const isLoggedIn = Boolean(state.user);
 
-    if (state.accountTab === 'admin' && !isOwner) {
+    if (state.accountTab !== 'settings') {
         state.accountTab = 'profile';
     }
-    const activeTab = state.accountTab || 'profile';
+    const activeTab = state.accountTab;
     if (activeTab !== 'profile' || !isLoggedIn) {
         state.profileEditMode = false;
     }
@@ -419,7 +419,7 @@ function renderProfileSettingsView(root) {
                     <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
                     <div style="min-width:0;">
                         <div class="profile-verify-title">המייל טרם אומת</div>
-                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
+                        <div class="profile-verify-sub">נדרש לצורך שחזור סיסמה בעתיד</div>
                     </div>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח קישור</button>
@@ -622,59 +622,32 @@ function renderProfileSettingsView(root) {
                 </div>
             </div>
 
+            ${isOwner ? `
+            <div>
+                <div class="section-label">מנהל מערכת</div>
+                <div class="card">
+                    <button type="button" class="list-row" id="btnOpenAdminSettings">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                            <div>
+                                <div class="list-row-title">הגדרות מנהל</div>
+                                <div class="list-row-sub">ניהול הרשאות, תצוגות מנהל וכלי מערכת</div>
+                            </div>
+                        </div>
+                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
+                    </button>
+                </div>
+            </div>
+            ` : ''}
+
             <div class="settings-footer-meta">
                 <span class="num">RailShift ${APP_VERSION_LABEL}</span>
                 <span>${APP_COPYRIGHT}</span>
             </div>
         `;
-    } else if (activeTab === 'admin' && isOwner) {
-        tabBodyHtml = `
-            <div>
-                <div class="section-label">ניהול והרשאות</div>
-                <div class="card admin-unified-card">
-                    <button type="button" class="list-row" id="btnOpenAdminPanel" style="padding-top: 2px;">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.users}</span></span>
-                            <div>
-                                <div class="list-row-title">ניהול מערכת הרשאות</div>
-                                <div class="list-row-sub">צפייה במשתמשים ושליטה בהרשאות מדריכים</div>
-                            </div>
-                        </div>
-                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
-                    </button>
-                    <div class="toggle-row admin-divider-row">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.graduationCap}</span></span>
-                            <div>
-                                <div class="list-row-title">פרמיית הדרכה</div>
-                                <div class="list-row-sub">הצגת שדות הדרכה בטופס המשמרת</div>
-                            </div>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="toggleOwnerInstructor" ${state.isInstructor ? 'checked' : ''}>
-                            <span class="toggle-track"></span>
-                        </label>
-                    </div>
-                    <div class="toggle-row admin-divider-row">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
-                            <div>
-                                <div class="list-row-title">כרטיס אימות מייל</div>
-                                <div class="list-row-sub">תצוגה והדמיית אימות מייל בפרופיל</div>
-                            </div>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="toggleOwnerVerifyPreview" ${state.ownerVerifyPreview ? 'checked' : ''}>
-                            <span class="toggle-track"></span>
-                        </label>
-                    </div>
-                    <div id="testSyncMount"></div>
-                </div>
-            </div>
-        `;
     }
 
-    const headerTitles = { profile: 'פרופיל', settings: 'הגדרות', admin: 'הגדרות מנהל' };
+    const headerTitles = { profile: 'פרופיל', settings: 'הגדרות' };
 
     root.innerHTML = `
         <section class="view-section">
@@ -688,7 +661,6 @@ function renderProfileSettingsView(root) {
             <div class="segmented" id="accountTopTabs" role="tablist" aria-label="אזור אישי">
                 <button type="button" class="segmented-btn ${activeTab === 'profile' ? 'active' : ''}" data-acc-tab="profile" role="tab" aria-selected="${activeTab === 'profile'}">פרופיל</button>
                 <button type="button" class="segmented-btn ${activeTab === 'settings' ? 'active' : ''}" data-acc-tab="settings" role="tab" aria-selected="${activeTab === 'settings'}">הגדרות</button>
-                ${isOwner ? `<button type="button" class="segmented-btn ${activeTab === 'admin' ? 'active' : ''}" data-acc-tab="admin" role="tab" aria-selected="${activeTab === 'admin'}">מנהל</button>` : ''}
             </div>
 
             ${tabBodyHtml}
@@ -942,6 +914,82 @@ function renderProfileSettingsView(root) {
         });
     });
 
+    const openAdminSettingsBtn = root.querySelector('#btnOpenAdminSettings');
+    if (openAdminSettingsBtn) {
+        openAdminSettingsBtn.addEventListener('click', () => navigateTo('adminSettings'));
+    }
+
+    bindAccountActionBtn();
+}
+
+function renderAdminSettingsView(root) {
+    const isOwner = Boolean(state.user && state.user.uid === OWNER_UID);
+    if (!isOwner) {
+        navigateTo('profile', 'settings');
+        return;
+    }
+
+    root.innerHTML = `
+        <section class="view-section">
+            <div class="subpage-header">
+                <button type="button" class="icon-btn" id="btnAdminSettingsBack" aria-label="חזרה">
+                    <span class="icon icon-md">${ICONS.arrowRight}</span>
+                </button>
+                <h1 class="subpage-title">הגדרות מנהל</h1>
+            </div>
+
+            <div>
+                <div class="section-label">ניהול והרשאות</div>
+                <div class="card admin-unified-card">
+                    <button type="button" class="list-row" id="btnOpenAdminPanel" style="padding-top: 2px;">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.users}</span></span>
+                            <div>
+                                <div class="list-row-title">ניהול מערכת הרשאות</div>
+                                <div class="list-row-sub">צפייה במשתמשים ושליטה בהרשאות מדריכים</div>
+                            </div>
+                        </div>
+                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
+                    </button>
+                    <div class="toggle-row admin-divider-row">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.graduationCap}</span></span>
+                            <div>
+                                <div class="list-row-title">פרמיית הדרכה</div>
+                                <div class="list-row-sub">הצגת שדות הדרכה בטופס המשמרת</div>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleOwnerInstructor" ${state.isInstructor ? 'checked' : ''}>
+                            <span class="toggle-track"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row admin-divider-row">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                            <div>
+                                <div class="list-row-title">כרטיס אימות מייל</div>
+                                <div class="list-row-sub">תצוגה והדמיית אימות מייל בפרופיל</div>
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleOwnerVerifyPreview" ${state.ownerVerifyPreview ? 'checked' : ''}>
+                            <span class="toggle-track"></span>
+                        </label>
+                    </div>
+                    <div id="testSyncMount"></div>
+                </div>
+            </div>
+        </section>
+    `;
+
+    root.querySelector('#btnAdminSettingsBack').addEventListener('click', () => navigateTo('profile', 'settings'));
+
+    const adminBtn = root.querySelector('#btnOpenAdminPanel');
+    if (adminBtn) {
+        adminBtn.addEventListener('click', () => navigateTo('admin'));
+    }
+
     const ownerToggle = root.querySelector('#toggleOwnerInstructor');
     if (ownerToggle) {
         ownerToggle.addEventListener('change', (e) => {
@@ -961,14 +1009,7 @@ function renderProfileSettingsView(root) {
         });
     }
 
-    const adminBtn = root.querySelector('#btnOpenAdminPanel');
-    if (adminBtn) {
-        adminBtn.addEventListener('click', () => navigateTo('admin'));
-    }
-
-    bindAccountActionBtn();
-
-    if (activeTab === 'admin' && isOwner && typeof window.mountTestSyncCard === 'function') {
+    if (typeof window.mountTestSyncCard === 'function') {
         window.mountTestSyncCard();
     }
 }
@@ -984,7 +1025,7 @@ function renderAppShell() {
     authContainer.innerHTML = '';
     shell.classList.remove('hidden');
 
-    const isSubpage = state.currentView === 'profile' || state.currentView === 'admin';
+    const isSubpage = state.currentView === 'profile' || state.currentView === 'admin' || state.currentView === 'adminSettings';
     shell.classList.toggle('subpage-mode', isSubpage);
     shell.classList.toggle('calendar-mode', state.currentView === 'calendar');
     tabBar.classList.toggle('hidden', isSubpage);
@@ -992,9 +1033,10 @@ function renderAppShell() {
     if (state.currentView === 'home') renderHomeView(main);
     else if (state.currentView === 'calendar') renderCalendarView(main);
     else if (state.currentView === 'profile') renderProfileSettingsView(main);
+    else if (state.currentView === 'adminSettings') renderAdminSettingsView(main);
     else if (state.currentView === 'admin') {
         renderAdminView(main, {
-            onBack: () => navigateTo('profile', 'admin'),
+            onBack: () => navigateTo('adminSettings'),
             onNotify: showToast
         });
     }
@@ -1180,7 +1222,7 @@ function bootstrap() {
                 window.isUserInstructor = isInst;
                 recordAppUser(user);
                 state.initialized = true;
-                if (state.currentView !== 'profile' && state.currentView !== 'admin') state.currentView = 'home';
+                if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings') state.currentView = 'home';
                 renderAppShell();
                 hideSplashAfterPaint();
             } else {

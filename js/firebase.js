@@ -232,6 +232,16 @@ export async function saveUserProfile(uid, profile) {
     await setDoc(doc(db, 'app_users', uid), payload, { merge: true });
 }
 
+const TEST_HIDDEN_USERS_KEY = 'railshift_test_hidden_admin_uids';
+
+function loadTestHiddenOverrides() {
+    try {
+        return JSON.parse(localStorage.getItem(TEST_HIDDEN_USERS_KEY) || '{}');
+    } catch {
+        return {};
+    }
+}
+
 export async function fetchAdminUsersData() {
     const [usersSnap, instructorsSnap] = await Promise.all([
         getDocs(collection(db, 'app_users')),
@@ -241,22 +251,42 @@ export async function fetchAdminUsersData() {
     instructorsSnap.forEach(d => {
         if (d.data() && d.data().active === true) instructorSet.add(d.id);
     });
+    const testHiddenOverrides = isTestEnvironment ? loadTestHiddenOverrides() : {};
     const users = [];
     usersSnap.forEach(d => {
         const data = d.data() || {};
+        const email = data.email || '';
+        const customName = (data.customName || '').trim();
+        const baseName = (data.name || '').trim();
+        const fallbackName = email ? email.split('@')[0] : 'משתמש';
+        const hiddenVal = Object.prototype.hasOwnProperty.call(testHiddenOverrides, d.id)
+            ? Boolean(testHiddenOverrides[d.id])
+            : Boolean(data.hiddenFromAdmin);
         users.push({
             uid: d.id,
-            name: data.customName || data.name || 'משתמש',
-            email: data.email || '',
+            name: customName || baseName || fallbackName,
+            email,
             photoURL: data.photoURL || '',
             avatarType: data.avatarType || 'google',
             avatarValue: data.avatarValue || '',
             lastLogin: data.lastLogin || '',
-            isInstructor: instructorSet.has(d.id)
+            isInstructor: instructorSet.has(d.id),
+            hiddenFromAdmin: hiddenVal
         });
     });
     users.sort((a, b) => (b.lastLogin || '').localeCompare(a.lastLogin || ''));
     return users;
+}
+
+export async function setUserHiddenFromAdmin(uid, hidden) {
+    if (!uid) return;
+    if (isTestEnvironment) {
+        const overrides = loadTestHiddenOverrides();
+        overrides[uid] = Boolean(hidden);
+        localStorage.setItem(TEST_HIDDEN_USERS_KEY, JSON.stringify(overrides));
+        return;
+    }
+    await setDoc(doc(db, 'app_users', uid), { hiddenFromAdmin: Boolean(hidden) }, { merge: true });
 }
 
 export async function setUserInstructorPermission(uid, active) {
