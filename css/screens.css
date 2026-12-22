@@ -2066,17 +2066,53 @@
 }
 
 .avatar-fs-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.avatar-fs-preview-zone {
+    flex-shrink: 0;
+    padding-bottom: 14px;
+}
+
+.avatar-grid-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 20px;
+    padding-top: 2px;
+    padding-bottom: calc(20px + var(--safe-bottom));
 }
 
-.avatar-fs-inner {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
+.avatar-fs-body.has-float-save .avatar-grid-scroll {
+    padding-bottom: calc(84px + var(--safe-bottom));
+}
+
+.avatar-fs-float-save {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 12px 0 calc(16px + var(--safe-bottom));
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 6;
+}
+
+.avatar-fs-float-save.is-visible {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+}
+
+.avatar-fs-float-save .btn {
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
 }
 
 .avatar-fs-foot {
@@ -2089,7 +2125,7 @@
 .avatar-picker-preview-wrap {
     display: flex;
     justify-content: center;
-    padding: 6px 0 4px;
+    padding: 4px 0 2px;
 }
 
 .avatar-preview-stage {
@@ -2101,8 +2137,8 @@
 
 .avatar-picker-preview-square {
     position: relative;
-    width: min(86vw, 356px);
-    height: min(86vw, 356px);
+    width: min(72vw, 300px, 34vh);
+    height: min(72vw, 300px, 34vh);
     border-radius: var(--radius-lg);
     background: var(--brand-soft);
     color: var(--brand);
@@ -2110,7 +2146,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 5rem;
+    font-size: 4.5rem;
     font-weight: 800;
     overflow: hidden;
     box-shadow: var(--shadow-md);

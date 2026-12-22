@@ -128,8 +128,8 @@ export function openAvatarPickerModal({
                 ${!isGuest ? `<button type="button" class="avatar-fs-reset-btn ${draftType === 'google' ? 'hidden' : ''}" id="btnUseGoogleAvatar">איפוס</button>` : ''}
             </div>
 
-            <div class="avatar-fs-body">
-                <div class="shell-inner avatar-fs-inner">
+            <div class="avatar-fs-body ${isGuest ? 'is-guest' : 'has-float-save'}">
+                <div class="shell-inner avatar-fs-preview-zone">
                     <div class="avatar-picker-preview-wrap">
                         <div class="avatar-picker-preview-square" id="avatarPickerPreview">
                             ${isGuest
@@ -141,7 +141,10 @@ export function openAvatarPickerModal({
                     </div>
 
                     <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
+                </div>
 
+                <div class="avatar-grid-scroll">
+                <div class="shell-inner">
                     <div class="avatar-mosaic-frame ${isGuest ? 'is-guest-locked' : ''}">
                         ${isGuest ? `
                         <div class="avatar-guest-header-bar" aria-hidden="true">
@@ -157,16 +160,24 @@ export function openAvatarPickerModal({
                         </div>
                     </div>
                 </div>
+                </div>
+
+                ${!isGuest ? `
+                <div class="avatar-fs-float-save" id="avatarFloatSave">
+                    <div class="shell-inner">
+                        <button type="button" class="btn btn-primary" id="btnSaveAvatar" disabled>שמור תמונה</button>
+                    </div>
+                </div>
+                ` : ''}
             </div>
 
+            ${isGuest ? `
             <div class="avatar-fs-foot">
                 <div class="shell-inner">
-                    ${isGuest
-                        ? `<button type="button" class="btn btn-primary" id="btnGuestLoginFromAvatar"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
-                        : `<button type="button" class="btn btn-primary" id="btnSaveAvatar" disabled>שמור תמונה</button>`
-                    }
+                    <button type="button" class="btn btn-primary" id="btnGuestLoginFromAvatar"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>
                 </div>
             </div>
+            ` : ''}
         </div>
     `;
 
@@ -191,6 +202,7 @@ export function openAvatarPickerModal({
     };
 
     const saveBtn = overlay.querySelector('#btnSaveAvatar');
+    const floatSaveWrap = overlay.querySelector('#avatarFloatSave');
 
     const refreshSelectionUI = () => {
         const previewEl = overlay.querySelector('#avatarPickerPreview');
@@ -214,8 +226,12 @@ export function openAvatarPickerModal({
             btn.classList.toggle('is-selected', draftType === 'preset' && draftValue === id);
         });
 
+        const dirty = hasChanges();
         if (saveBtn) {
-            saveBtn.disabled = !hasChanges();
+            saveBtn.disabled = !dirty;
+        }
+        if (floatSaveWrap) {
+            floatSaveWrap.classList.toggle('is-visible', dirty);
         }
     };
 
