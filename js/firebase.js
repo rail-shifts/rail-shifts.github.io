@@ -8,6 +8,8 @@ import {
     createUserWithEmailAndPassword,
     updateProfile,
     sendPasswordResetEmail,
+    sendEmailVerification,
+    reload,
     browserLocalPersistence,
     indexedDBLocalPersistence,
     browserPopupRedirectResolver,
@@ -42,6 +44,7 @@ export const auth = initializeAuth(app, {
     persistence: [browserLocalPersistence, indexedDBLocalPersistence],
     popupRedirectResolver: browserPopupRedirectResolver
 });
+auth.useDeviceLanguage();
 export const db = getFirestore(app);
 
 // Keep globals exposed for test-sync.js compatibility in Test environment
@@ -80,7 +83,24 @@ export async function signUpWithEmail(name, email, password) {
     if (cleanName && cred.user) {
         await updateProfile(cred.user, { displayName: cleanName });
     }
+    if (cred.user && !cred.user.emailVerified) {
+        sendEmailVerification(cred.user).catch(e => console.warn('[Auth] Verification email notice:', e));
+    }
     return cred;
+}
+
+export async function sendVerificationEmail(user) {
+    if (!user) return;
+    return sendEmailVerification(user);
+}
+
+export async function reloadAuthUser(user) {
+    if (!user) return;
+    try {
+        await reload(user);
+    } catch (e) {
+        console.warn('[Auth] User reload notice:', e);
+    }
 }
 
 export async function sendResetEmail(email) {

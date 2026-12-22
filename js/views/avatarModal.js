@@ -20,10 +20,13 @@ export const PRESET_AVATARS = [
     { id: 'train_steam', label: 'קטר קיטור', src: 'assets/avatars/train_steam.jpg?v=1' }
 ];
 
+export const GUEST_AVATAR_SRC = 'assets/avatars/guest.jpg?v=1';
+
 const PENCIL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`;
+const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
 
 export function resolveAvatarSrc(user, profile) {
-    if (!user) return '';
+    if (!user) return GUEST_AVATAR_SRC;
     const type = (profile && profile.avatarType) || 'google';
     const val = (profile && profile.avatarValue) || '';
     if (type === 'custom' && val && val.startsWith('data:image/')) {
@@ -52,29 +55,35 @@ export function openAvatarPickerModal({
     profile = {},
     displayName = '',
     onSave,
+    onRequestLogin,
     onNotify
 } = {}) {
-    if (!user) {
-        if (typeof onNotify === 'function') onNotify('יש להתחבר לחשבון כדי לשנות תמונת פרופיל');
-        return;
-    }
-
     const existing = document.getElementById('avatarPickerModal');
     if (existing) existing.remove();
 
-    const initialType = profile.avatarType || 'google';
-    const initialValue = profile.avatarValue || '';
+    const isGuest = !user;
+    const initialType = isGuest ? 'guest' : (profile.avatarType || 'google');
+    const initialValue = isGuest ? '' : (profile.avatarValue || '');
     let draftType = initialType;
     let draftValue = initialValue;
 
-    const getDraftSrc = () => resolveAvatarSrc(user, { avatarType: draftType, avatarValue: draftValue });
-    const hasChanges = () => draftType !== initialType || draftValue !== initialValue;
+    const getDraftSrc = () => isGuest ? GUEST_AVATAR_SRC : resolveAvatarSrc(user, { avatarType: draftType, avatarValue: draftValue });
+    const hasChanges = () => !isGuest && (draftType !== initialType || draftValue !== initialValue);
+    const isSavedPreset = (id) => !isGuest && initialType === 'preset' && initialValue === id;
 
     const overlay = document.createElement('div');
     overlay.id = 'avatarPickerModal';
     overlay.className = 'avatar-fullscreen-overlay';
 
     const buildUploadTileInner = () => {
+        if (isGuest) {
+            return `
+                <span class="avatar-upload-plus-ico" aria-hidden="true">${ICONS.plus}</span>
+                <span class="avatar-tile-disabled-veil" aria-hidden="true">
+                    <span class="avatar-tile-state-badge"><span class="icon icon-xs">${ICONS.lock}</span></span>
+                </span>
+            `;
+        }
         if (draftType === 'custom' && draftValue && draftValue.startsWith('data:image/')) {
             return `
                 <img src="${escapeReportHtml(draftValue)}" alt="תמונה אישית">
@@ -86,11 +95,22 @@ export function openAvatarPickerModal({
         return `<span class="avatar-upload-plus-ico" aria-hidden="true">${ICONS.plus}</span>`;
     };
 
-    const presetsHtml = PRESET_AVATARS.map(av => `
-        <button type="button" class="avatar-mosaic-cell ${draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}">
-            <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
-        </button>
-    `).join('');
+    const presetsHtml = PRESET_AVATARS.map(av => {
+        const savedCurrent = isSavedPreset(av.id);
+        const stateCls = isGuest
+            ? 'is-locked-guest'
+            : (savedCurrent ? 'is-current-saved' : (draftType === 'preset' && draftValue === av.id ? 'is-selected' : ''));
+        const veilHtml = isGuest
+            ? `<span class="avatar-tile-disabled-veil" aria-hidden="true"><span class="avatar-tile-state-badge"><span class="icon icon-xs">${ICONS.lock}</span></span></span>`
+            : (savedCurrent ? `<span class="avatar-tile-disabled-veil" aria-hidden="true"><span class="avatar-tile-state-badge is-check"><span class="icon icon-xs">${CHECK_ICON}</span></span></span>` : '');
+
+        return `
+            <button type="button" class="avatar-mosaic-cell ${stateCls}" data-preset-id="${escapeReportHtml(av.id)}" aria-label="${escapeReportHtml(av.label)}" ${savedCurrent ? 'disabled aria-disabled="true"' : ''}>
+                <img src="${escapeReportHtml(av.src)}" alt="${escapeReportHtml(av.label)}" loading="eager">
+                ${veilHtml}
+            </button>
+        `;
+    }).join('');
 
     overlay.innerHTML = `
         <div class="avatar-fullscreen-panel" role="dialog" aria-modal="true" aria-labelledby="avatarPickerTitle">
@@ -101,7 +121,7 @@ export function openAvatarPickerModal({
                     </button>
                     <h2 class="subpage-title" id="avatarPickerTitle">בחירת תמונת פרופיל</h2>
                 </div>
-                <button type="button" class="avatar-fs-reset-btn ${draftType === 'google' ? 'hidden' : ''}" id="btnUseGoogleAvatar">איפוס</button>
+                ${!isGuest ? `<button type="button" class="avatar-fs-reset-btn ${draftType === 'google' ? 'hidden' : ''}" id="btnUseGoogleAvatar">איפוס</button>` : ''}
             </div>
 
             <div class="avatar-fs-body">
@@ -116,7 +136,7 @@ export function openAvatarPickerModal({
                     <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
 
                     <div class="avatar-mosaic-grid" id="avatarPresetGrid">
-                        <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${draftType === 'custom' ? 'is-selected' : ''}" id="btnUploadAvatar" aria-label="העלאה או צילום תמונה">
+                        <button type="button" class="avatar-mosaic-cell avatar-upload-tile ${isGuest ? 'is-locked-guest' : (draftType === 'custom' && !(initialType === 'custom' && draftValue === initialValue) ? 'is-selected' : '')}" id="btnUploadAvatar" aria-label="העלאה או צילום תמונה">
                             ${buildUploadTileInner()}
                         </button>
                         ${presetsHtml}
@@ -126,7 +146,10 @@ export function openAvatarPickerModal({
 
             <div class="avatar-fs-foot">
                 <div class="shell-inner">
-                    <button type="button" class="btn btn-primary" id="btnSaveAvatar" disabled>שמור תמונה</button>
+                    ${isGuest
+                        ? `<button type="button" class="btn btn-primary" id="btnGuestLoginFromAvatar"><span class="icon icon-md">${ICONS.login}</span><span>התחברות לבחירת אווטאר</span></button>`
+                        : `<button type="button" class="btn btn-primary" id="btnSaveAvatar" disabled>שמור תמונה</button>`
+                    }
                 </div>
             </div>
         </div>
@@ -155,7 +178,7 @@ export function openAvatarPickerModal({
         const uploadTile = overlay.querySelector('#btnUploadAvatar');
         if (uploadTile) {
             uploadTile.innerHTML = buildUploadTileInner();
-            uploadTile.classList.toggle('is-selected', draftType === 'custom');
+            uploadTile.classList.toggle('is-selected', !isGuest && draftType === 'custom' && !(initialType === 'custom' && draftValue === initialValue));
         }
 
         const resetBtn = overlay.querySelector('#btnUseGoogleAvatar');
@@ -164,7 +187,9 @@ export function openAvatarPickerModal({
         }
 
         overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
-            btn.classList.toggle('is-selected', draftType === 'preset' && draftValue === btn.dataset.presetId);
+            const id = btn.dataset.presetId;
+            const savedCurrent = isSavedPreset(id);
+            btn.classList.toggle('is-selected', !savedCurrent && draftType === 'preset' && draftValue === id);
         });
 
         if (saveBtn) {
@@ -174,42 +199,67 @@ export function openAvatarPickerModal({
 
     overlay.querySelector('#btnCloseAvatarPicker').addEventListener('click', close);
 
-    overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            draftType = 'preset';
-            draftValue = btn.dataset.presetId;
-            refreshSelectionUI();
+    if (isGuest) {
+        const guestNotify = () => {
+            if (typeof onNotify === 'function') onNotify('יש להתחבר לחשבון כדי לבחור תמונת פרופיל');
+        };
+        overlay.querySelector('#btnUploadAvatar').addEventListener('click', guestNotify);
+        overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
+            btn.addEventListener('click', guestNotify);
         });
-    });
-
-    overlay.querySelector('#btnUseGoogleAvatar').addEventListener('click', () => {
-        draftType = 'google';
-        draftValue = '';
-        refreshSelectionUI();
-    });
-
-    const fileInput = overlay.querySelector('#avatarFileInput');
-    overlay.querySelector('#btnUploadAvatar').addEventListener('click', () => {
-        fileInput.value = '';
-        fileInput.click();
-    });
-
-    fileInput.addEventListener('change', () => {
-        const file = fileInput.files && fileInput.files[0];
-        if (!file) return;
-        openImageCropperModal(file, (croppedDataUrl) => {
-            draftType = 'custom';
-            draftValue = croppedDataUrl;
-            refreshSelectionUI();
-        }, onNotify);
-    });
-
-    overlay.querySelector('#btnSaveAvatar').addEventListener('click', async () => {
-        close();
-        if (typeof onSave === 'function') {
-            await onSave({ avatarType: draftType, avatarValue: draftValue });
+        const guestLoginBtn = overlay.querySelector('#btnGuestLoginFromAvatar');
+        if (guestLoginBtn) {
+            guestLoginBtn.addEventListener('click', () => {
+                close();
+                if (typeof onRequestLogin === 'function') onRequestLogin();
+            });
         }
-    });
+    } else {
+        overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.presetId;
+                if (isSavedPreset(id)) return;
+                draftType = 'preset';
+                draftValue = id;
+                refreshSelectionUI();
+            });
+        });
+
+        const resetBtn = overlay.querySelector('#btnUseGoogleAvatar');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                draftType = 'google';
+                draftValue = '';
+                refreshSelectionUI();
+            });
+        }
+
+        const fileInput = overlay.querySelector('#avatarFileInput');
+        overlay.querySelector('#btnUploadAvatar').addEventListener('click', () => {
+            fileInput.value = '';
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            openImageCropperModal(file, (croppedDataUrl) => {
+                draftType = 'custom';
+                draftValue = croppedDataUrl;
+                refreshSelectionUI();
+            }, onNotify);
+        });
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+                if (!hasChanges()) return;
+                close();
+                if (typeof onSave === 'function') {
+                    await onSave({ avatarType: draftType, avatarValue: draftValue });
+                }
+            });
+        }
+    }
 
     requestAnimationFrame(() => overlay.classList.add('open'));
 }

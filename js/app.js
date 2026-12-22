@@ -16,6 +16,8 @@ import {
     waitForAuthReady,
     observeAuth,
     signOutUser,
+    sendVerificationEmail,
+    reloadAuthUser,
     checkInstructorPermission,
     recordAppUser,
     fetchUserProfile,
@@ -328,17 +330,29 @@ function renderCalendarView(root) {
     });
 }
 
-function openAvatarPickerForCurrentUser(root) {
-    if (!state.user) {
-        showToast('יש להתחבר לחשבון כדי לשנות תמונת פרופיל');
-        return;
+let verifyCooldownUntil = 0;
+let verifyCountdownInterval = null;
+
+function clearVerifyCountdown() {
+    if (verifyCountdownInterval) {
+        clearInterval(verifyCountdownInterval);
+        verifyCountdownInterval = null;
     }
+}
+
+function openAvatarPickerForCurrentUser(root) {
     openAvatarPickerModal({
         user: state.user,
         profile: state.profile,
         displayName: getFullDisplayName(),
         onNotify: showToast,
+        onRequestLogin: () => {
+            localStorage.removeItem(GUEST_MODE_KEY);
+            state.isGuest = false;
+            showAuthOnly();
+        },
         onSave: async ({ avatarType, avatarValue }) => {
+            if (!state.user) return;
             const nextProfile = {
                 ...state.profile,
                 avatarType,
@@ -373,7 +387,7 @@ function renderProfileSettingsView(root) {
 
     const statusBadge = isLoggedIn
         ? `<span class="badge badge-success"><span class="badge-dot"></span>${isTestEnvironment ? 'מחובר (סביבת טסט)' : 'מסונכרן לענן'}</span>`
-        : `<span class="badge badge-muted"><span class="badge-dot"></span>מצב אורח — מקומי בלבד</span>`;
+        : `<span class="badge badge-muted"><span class="badge-dot"></span>מצב אורח — ללא גיבוי ענן</span>`;
 
     const accountTypeLabel = getAccountTypeLabel();
     const roleBadge = isLoggedIn
@@ -446,6 +460,19 @@ function renderProfileSettingsView(root) {
                 </div>
             </div>
 
+            ${isLoggedIn && !state.user.emailVerified && !isEditing ? `
+            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
+                <div class="profile-verify-main">
+                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                    <div style="min-width:0;">
+                        <div class="profile-verify-title">המייל טרם אומת</div>
+                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח אימות</button>
+            </div>
+            ` : ''}
+
             <div>
                 ${isEditing
                     ? `<button type="submit" form="inlineProfileForm" class="btn btn-primary" id="btnSaveInlineProfile" disabled>שמור פרטים</button>`
@@ -479,6 +506,19 @@ function renderProfileSettingsView(root) {
                     </div>
                 </div>
             </div>
+
+            ${isLoggedIn && !state.user.emailVerified && !isEditing ? `
+            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
+                <div class="profile-verify-main">
+                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                    <div style="min-width:0;">
+                        <div class="profile-verify-title">המייל טרם אומת</div>
+                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח אימות</button>
+            </div>
+            ` : ''}
 
             <div>
                 <div class="section-label-row">
@@ -530,6 +570,19 @@ function renderProfileSettingsView(root) {
                     </div>
                 </div>
             </div>
+
+            ${isLoggedIn && !state.user.emailVerified && !isEditing ? `
+            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
+                <div class="profile-verify-main">
+                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                    <div style="min-width:0;">
+                        <div class="profile-verify-title">המייל טרם אומת</div>
+                        <div class="profile-verify-sub">אמת כדי שתוכל לשחזר סיסמה בעתיד</div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח אימות</button>
+            </div>
+            ` : ''}
 
             <div>
                 <div class="section-label">מידע ומשפטי</div>
@@ -623,13 +676,68 @@ function renderProfileSettingsView(root) {
                 openAvatarPickerForCurrentUser(root);
                 return;
             }
-            const currentSrc = isLoggedIn ? resolveAvatarSrc(state.user, state.profile) : '';
+            const currentSrc = resolveAvatarSrc(state.user, state.profile);
             const initial = isLoggedIn ? (getDisplayName().charAt(0).toUpperCase() || '') : '';
             openAvatarLightbox({
                 src: currentSrc,
                 fallbackInitial: initial,
                 onChangePhoto: () => openAvatarPickerForCurrentUser(root)
             });
+        });
+    }
+
+    clearVerifyCountdown();
+    const verifyBtn = root.querySelector('#btnSendVerifyEmail');
+    if (verifyBtn && isLoggedIn && !state.user.emailVerified) {
+        const formatCountdown = (sec) => `0:${String(sec).padStart(2, '0')}`;
+        const syncVerifyBtn = () => {
+            const left = Math.ceil((verifyCooldownUntil - Date.now()) / 1000);
+            if (left > 0) {
+                verifyBtn.disabled = true;
+                verifyBtn.textContent = formatCountdown(left);
+            } else {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = verifyCooldownUntil > 0 ? 'שלח שוב' : 'שלח אימות';
+                clearVerifyCountdown();
+            }
+        };
+
+        if (verifyCooldownUntil > Date.now()) {
+            syncVerifyBtn();
+            verifyCountdownInterval = setInterval(syncVerifyBtn, 500);
+        }
+
+        verifyBtn.addEventListener('click', async () => {
+            if (verifyCooldownUntil > Date.now()) return;
+            verifyBtn.disabled = true;
+            try {
+                await sendVerificationEmail(state.user);
+                verifyCooldownUntil = Date.now() + 30000;
+                syncVerifyBtn();
+                clearVerifyCountdown();
+                verifyCountdownInterval = setInterval(syncVerifyBtn, 500);
+                showToast('קישור אימות נשלח למייל שלך');
+            } catch (err) {
+                console.warn('[Auth] Send verification error:', err);
+                const code = (err && err.code) || '';
+                if (code === 'auth/too-many-requests') {
+                    verifyCooldownUntil = Date.now() + 30000;
+                    syncVerifyBtn();
+                    clearVerifyCountdown();
+                    verifyCountdownInterval = setInterval(syncVerifyBtn, 500);
+                    showToast('נשלח כבר מייל לאחרונה — המתן רגע ונסה שוב');
+                } else {
+                    verifyBtn.disabled = false;
+                    showToast('שגיאה בשליחת מייל האימות');
+                }
+            }
+        });
+
+        // Silently check if user already clicked the verification link
+        reloadAuthUser(state.user).then(() => {
+            if (state.user && state.user.emailVerified && state.currentView === 'profile' && state.accountTab === 'profile') {
+                renderProfileSettingsView(root);
+            }
         });
     }
 
