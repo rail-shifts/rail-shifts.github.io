@@ -2326,6 +2326,7 @@
     border: 1.5px dashed rgba(255, 255, 255, 0.85);
     box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.34);
     pointer-events: none;
+    z-index: 3;
 }
 
 .avatar-square-circle-guide.is-large {
