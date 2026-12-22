@@ -144,6 +144,146 @@
     margin-top: -4px;
 }
 
+.auth-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.auth-forgot-inline {
+    font-size: 0.8rem;
+    padding: 0 2px;
+}
+
+.auth-pass-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.auth-pass-input {
+    width: 100%;
+    padding-left: 44px;
+}
+
+.auth-pass-toggle {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.auth-pass-toggle:active {
+    color: var(--text-primary);
+    background: var(--surface-subtle);
+}
+
+.auth-name-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.auth-name-row .field {
+    min-width: 0;
+}
+
+.auth-field-hint {
+    font-size: 0.77rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.auth-terms-consent {
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+    text-align: center;
+    margin: 0;
+}
+
+.auth-inline-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 700;
+    color: var(--brand);
+    cursor: pointer;
+}
+
+.auth-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    padding: 4px 0;
+}
+
+.auth-signup-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.auth-signup-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.auth-logo-sm {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    box-shadow: var(--shadow-sm);
+    flex-shrink: 0;
+}
+
+.auth-signup-brand-name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+}
+
+.auth-topbar-spacer {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+}
+
+.auth-signup-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    margin-top: -2px;
+}
+
+.auth-signup-title {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
 .auth-link-btn {
     font-size: 0.85rem;
     font-weight: 700;
@@ -3087,6 +3227,21 @@
     background-repeat: no-repeat;
     background-position: right 8px center;
     background-size: 14px 14px;
+}
+
+.profile-inline-name-pair {
+    width: min(62%, 230px);
+    height: 34px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.profile-inline-name-pair .profile-inline-input {
+    width: 100%;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 0.86rem;
 }
 
 /* Guest Profile Benefits Block */

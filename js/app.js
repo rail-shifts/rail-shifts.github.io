@@ -427,11 +427,23 @@ function renderProfileSettingsView(root) {
             </div>
         ` : '';
 
+        const splitFullName = (str) => {
+            const clean = String(str || '').trim().replace(/\s+/g, ' ');
+            if (!clean) return { firstName: '', lastName: '' };
+            const idx = clean.indexOf(' ');
+            if (idx === -1) return { firstName: clean, lastName: '' };
+            return { firstName: clean.slice(0, idx), lastName: clean.slice(idx + 1) };
+        };
+        const { firstName: initFirstName, lastName: initLastName } = splitFullName(displayFullName);
+
         buildProfileFormRowsHtml = (editing) => `
                         <div class="profile-detail-row">
                             <span class="profile-detail-label">שם מלא</span>
                             ${editing
-                                ? `<input type="text" id="epFullName" class="profile-inline-input" placeholder="${escapeReportHtml(defaultName)}" value="${escapeReportHtml(displayFullName)}">`
+                                ? `<div class="profile-inline-name-pair">
+                                       <input type="text" id="epFirstName" class="profile-inline-input" placeholder="שם פרטי" value="${escapeReportHtml(initFirstName)}" autocomplete="given-name">
+                                       <input type="text" id="epLastName" class="profile-inline-input" placeholder="שם משפחה" value="${escapeReportHtml(initLastName)}" autocomplete="family-name">
+                                   </div>`
                                 : `<span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>`
                             }
                         </div>
@@ -761,23 +773,26 @@ function renderProfileSettingsView(root) {
         const saveInlineBtn = root.querySelector('#btnSaveInlineProfile');
         if (!inlineProfileForm || !(isLoggedIn && state.profileEditMode)) return;
 
-        const epName = root.querySelector('#epFullName');
+        const epFirst = root.querySelector('#epFirstName');
+        const epLast = root.querySelector('#epLastName');
         const epRole = root.querySelector('#epRole');
         const epStation = root.querySelector('#epStation');
-        const initName = epName ? epName.value.trim() : '';
+        const initFirst = epFirst ? epFirst.value.trim() : '';
+        const initLast = epLast ? epLast.value.trim() : '';
         const initRole = epRole ? epRole.value.trim() : '';
         const initStation = epStation ? epStation.value.trim() : '';
 
         const syncSaveDirty = () => {
             if (!saveInlineBtn) return;
             const changed =
-                (epName ? epName.value.trim() : '') !== initName ||
+                (epFirst ? epFirst.value.trim() : '') !== initFirst ||
+                (epLast ? epLast.value.trim() : '') !== initLast ||
                 (epRole ? epRole.value.trim() : '') !== initRole ||
                 (epStation ? epStation.value.trim() : '') !== initStation;
             saveInlineBtn.disabled = !changed;
         };
 
-        [epName, epRole].forEach(el => { if (el) el.addEventListener('input', syncSaveDirty); });
+        [epFirst, epLast, epRole].forEach(el => { if (el) el.addEventListener('input', syncSaveDirty); });
         if (epStation) epStation.addEventListener('change', syncSaveDirty);
     };
 
@@ -786,10 +801,13 @@ function renderProfileSettingsView(root) {
         inlineProfileFormEl.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!state.profileEditMode) return;
-            const epName = root.querySelector('#epFullName');
+            const epFirst = root.querySelector('#epFirstName');
+            const epLast = root.querySelector('#epLastName');
             const epRole = root.querySelector('#epRole');
             const epStation = root.querySelector('#epStation');
-            const nextName = epName ? epName.value.trim() : '';
+            const nextFirst = epFirst ? epFirst.value.trim() : '';
+            const nextLast = epLast ? epLast.value.trim() : '';
+            const nextName = [nextFirst, nextLast].filter(Boolean).join(' ');
             const nextRole = epRole ? epRole.value.trim() : '';
             const nextStation = epStation ? epStation.value.trim() : '';
 
