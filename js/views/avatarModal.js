@@ -132,7 +132,10 @@ export function openAvatarPickerModal({
                 <div class="shell-inner avatar-fs-inner">
                     <div class="avatar-picker-preview-wrap">
                         <div class="avatar-picker-preview-square" id="avatarPickerPreview">
-                            ${buildPreviewInnerHtml(getDraftSrc(), displayName)}
+                            ${isGuest
+                                ? `<img src="${escapeReportHtml(GUEST_AVATAR_SRC)}" alt="" class="avatar-preview-xfade is-visible" id="guestXfadeA" referrerpolicy="no-referrer"><img src="" alt="" class="avatar-preview-xfade" id="guestXfadeB" referrerpolicy="no-referrer">`
+                                : buildPreviewInnerHtml(getDraftSrc(), displayName)
+                            }
                             <span class="avatar-square-circle-guide is-large" aria-hidden="true"></span>
                         </div>
                     </div>
@@ -171,9 +174,17 @@ export function openAvatarPickerModal({
     document.body.classList.add('no-scroll');
 
     let closed = false;
+    let guestShowcaseTimer = null;
+    const clearGuestTimer = () => {
+        if (guestShowcaseTimer) {
+            clearTimeout(guestShowcaseTimer);
+            guestShowcaseTimer = null;
+        }
+    };
     const close = () => {
         if (closed) return;
         closed = true;
+        clearGuestTimer();
         overlay.classList.remove('open');
         document.body.classList.remove('no-scroll');
         setTimeout(() => overlay.remove(), 220);
@@ -211,12 +222,80 @@ export function openAvatarPickerModal({
     overlay.querySelector('#btnCloseAvatarPicker').addEventListener('click', close);
 
     if (isGuest) {
-        const guestNotify = () => {
-            if (typeof onNotify === 'function') onNotify('יש להתחבר לחשבון כדי לבחור תמונת פרופיל');
+        const layerA = overlay.querySelector('#guestXfadeA');
+        const layerB = overlay.querySelector('#guestXfadeB');
+        let showingA = true;
+        let currentGuestPresetId = '';
+        let shuffledQueue = [];
+
+        const refillQueue = (excludeId) => {
+            const ids = PRESET_AVATARS.map(a => a.id).filter(id => id !== excludeId);
+            for (let i = ids.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [ids[i], ids[j]] = [ids[j], ids[i]];
+            }
+            shuffledQueue = ids;
         };
-        overlay.querySelector('#btnUploadAvatar').addEventListener('click', guestNotify);
+
+        const setGuestSpotlight = (presetId) => {
+            if (closed) return;
+            const av = PRESET_AVATARS.find(a => a.id === presetId);
+            if (!av) return;
+            currentGuestPresetId = presetId;
+
+            const incoming = showingA ? layerB : layerA;
+            const outgoing = showingA ? layerA : layerB;
+            if (incoming && outgoing) {
+                const doSwap = () => {
+                    if (closed) return;
+                    incoming.classList.add('is-visible');
+                    outgoing.classList.remove('is-visible');
+                    showingA = !showingA;
+                };
+                if (incoming.getAttribute('src') === av.src && incoming.complete) {
+                    doSwap();
+                } else {
+                    incoming.onload = () => {
+                        incoming.onload = null;
+                        requestAnimationFrame(doSwap);
+                    };
+                    incoming.src = av.src;
+                    if (incoming.complete) {
+                        incoming.onload = null;
+                        requestAnimationFrame(doSwap);
+                    }
+                }
+            }
+
+            overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
+                btn.classList.toggle('is-guest-spotlight', btn.dataset.presetId === presetId);
+            });
+        };
+
+        const scheduleNextShowcase = (delayMs) => {
+            clearGuestTimer();
+            guestShowcaseTimer = setTimeout(() => {
+                if (closed) return;
+                if (!shuffledQueue.length) refillQueue(currentGuestPresetId);
+                const nextId = shuffledQueue.shift();
+                if (nextId) setGuestSpotlight(nextId);
+                scheduleNextShowcase(3000);
+            }, delayMs);
+        };
+
+        scheduleNextShowcase(1600);
+
+        overlay.querySelector('#btnUploadAvatar').addEventListener('click', () => {
+            if (typeof onNotify === 'function') onNotify('יש להתחבר לחשבון כדי להעלות תמונה');
+        });
         overlay.querySelectorAll('.avatar-mosaic-cell[data-preset-id]').forEach(btn => {
-            btn.addEventListener('click', guestNotify);
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.presetId;
+                if (id && id !== currentGuestPresetId) {
+                    setGuestSpotlight(id);
+                }
+                scheduleNextShowcase(6000);
+            });
         });
         const guestLoginBtn = overlay.querySelector('#btnGuestLoginFromAvatar');
         if (guestLoginBtn) {

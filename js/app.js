@@ -395,6 +395,8 @@ function renderProfileSettingsView(root) {
         : '';
 
     let tabBodyHtml = '';
+    let buildProfileFormRowsHtml = null;
+    let buildProfileActionBtnHtml = null;
 
     if (activeTab === 'profile') {
         const displayFullName = getFullDisplayName();
@@ -421,6 +423,45 @@ function renderProfileSettingsView(root) {
             </div>
         ` : '';
 
+        buildProfileFormRowsHtml = (editing) => `
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">שם מלא</span>
+                            ${editing
+                                ? `<input type="text" id="epFullName" class="profile-inline-input" placeholder="${escapeReportHtml(defaultName)}" value="${escapeReportHtml(displayFullName)}">`
+                                : `<span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>`
+                            }
+                        </div>
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">אימייל</span>
+                            <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'} ${editing ? 'is-locked' : ''}">
+                                <span>${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
+                            </span>
+                        </div>
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">תפקיד</span>
+                            ${editing
+                                ? `<input type="text" id="epRole" class="profile-inline-input" value="${escapeReportHtml(displayRole)}">`
+                                : `<span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || '—')}</span>`
+                            }
+                        </div>
+                        <div class="profile-detail-row">
+                            <span class="profile-detail-label">תחנת אם</span>
+                            ${editing
+                                ? `<select id="epStation" class="profile-inline-select">${stationOptions}</select>`
+                                : `<span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || '—')}</span>`
+                            }
+                        </div>
+        `;
+
+        buildProfileActionBtnHtml = (editing) => (
+            editing
+                ? `<button type="submit" form="inlineProfileForm" class="btn btn-primary" id="btnSaveInlineProfile" disabled>שמור פרטים</button>`
+                : (isLoggedIn
+                    ? `<button type="button" class="btn btn-danger-soft" id="btnAccountAction"><span class="icon icon-md">${ICONS.logout}</span><span>התנתקות</span></button>`
+                    : `<button type="button" class="btn btn-primary" id="btnAccountAction"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
+                )
+        );
+
         const profileDetailsHtml = isLoggedIn ? `
                 <div class="profile-details-section">
                     <div class="profile-card-head">
@@ -428,33 +469,7 @@ function renderProfileSettingsView(root) {
                     </div>
 
                     <form id="inlineProfileForm" class="profile-detail-list" novalidate>
-                        <div class="profile-detail-row">
-                            <span class="profile-detail-label">שם מלא</span>
-                            ${isEditing
-                                ? `<input type="text" id="epFullName" class="profile-inline-input" placeholder="${escapeReportHtml(defaultName)}" value="${escapeReportHtml(displayFullName)}">`
-                                : `<span class="profile-detail-value">${escapeReportHtml(displayFullName)}</span>`
-                            }
-                        </div>
-                        <div class="profile-detail-row">
-                            <span class="profile-detail-label">אימייל</span>
-                            <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'} ${isEditing ? 'is-locked' : ''}">
-                                <span>${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
-                            </span>
-                        </div>
-                        <div class="profile-detail-row">
-                            <span class="profile-detail-label">תפקיד</span>
-                            ${isEditing
-                                ? `<input type="text" id="epRole" class="profile-inline-input" value="${escapeReportHtml(displayRole)}">`
-                                : `<span class="profile-detail-value ${displayRole ? '' : 'is-muted'}">${escapeReportHtml(displayRole || '—')}</span>`
-                            }
-                        </div>
-                        <div class="profile-detail-row">
-                            <span class="profile-detail-label">תחנת אם</span>
-                            ${isEditing
-                                ? `<select id="epStation" class="profile-inline-select">${stationOptions}</select>`
-                                : `<span class="profile-detail-value ${displayStation ? '' : 'is-muted'}">${escapeReportHtml(displayStation || '—')}</span>`
-                            }
-                        </div>
+                        ${buildProfileFormRowsHtml(isEditing)}
                     </form>
                 </div>
         ` : `
@@ -501,7 +516,7 @@ function renderProfileSettingsView(root) {
                 <div class="profile-center-hero">
                     <button type="button" class="profile-avatar-btn" id="btnProfileAvatar" aria-label="${isEditing ? 'שינוי תמונת פרופיל' : 'צפייה בתמונת פרופיל'}">
                         <span class="profile-avatar-xl">${getAvatarHtml('icon-lg')}</span>
-                        ${isEditing ? `<span class="profile-avatar-badge" aria-hidden="true"><span class="icon icon-sm">${ICONS.camera}</span></span>` : ''}
+                        ${isLoggedIn ? `<span class="profile-avatar-badge ${isEditing ? '' : 'is-hidden'}" id="profileAvatarCamBadge" aria-hidden="true"><span class="icon icon-sm">${ICONS.camera}</span></span>` : ''}
                     </button>
                     <div class="profile-badges-center">${statusBadge}${roleBadge}</div>
                 </div>
@@ -509,14 +524,8 @@ function renderProfileSettingsView(root) {
                 ${profileDetailsHtml}
             </div>
 
-            <div>
-                ${isEditing
-                    ? `<button type="submit" form="inlineProfileForm" class="btn btn-primary" id="btnSaveInlineProfile" disabled>שמור פרטים</button>`
-                    : (isLoggedIn
-                        ? `<button type="button" class="btn btn-danger-soft" id="btnAccountAction"><span class="icon icon-md">${ICONS.logout}</span><span>התנתקות</span></button>`
-                        : `<button type="button" class="btn btn-primary" id="btnAccountAction"><span class="icon icon-md">${ICONS.login}</span><span>התחברות</span></button>`
-                    )
-                }
+            <div id="profileActionWrap">
+                ${buildProfileActionBtnHtml(isEditing)}
             </div>
         `;
     } else if (activeTab === 'settings') {
@@ -682,7 +691,7 @@ function renderProfileSettingsView(root) {
     const profileAvatarBtn = root.querySelector('#btnProfileAvatar');
     if (profileAvatarBtn) {
         profileAvatarBtn.addEventListener('click', () => {
-            if (isEditing) {
+            if (isLoggedIn && state.profileEditMode) {
                 openAvatarPickerForCurrentUser(root);
                 return;
             }
@@ -751,21 +760,33 @@ function renderProfileSettingsView(root) {
         });
     }
 
-    const editProfileBtn = root.querySelector('#btnEditProfile');
-    if (editProfileBtn) {
-        editProfileBtn.addEventListener('click', () => {
-            if (!isLoggedIn) {
-                showToast('יש להתחבר לחשבון כדי לערוך פרטים');
-                return;
+    const bindAccountActionBtn = () => {
+        const accActionBtn = root.querySelector('#btnAccountAction');
+        if (!accActionBtn) return;
+        accActionBtn.addEventListener('click', async () => {
+            if (isLoggedIn) {
+                try {
+                    localStorage.removeItem(GUEST_MODE_KEY);
+                    state.isGuest = false;
+                    await signOutUser();
+                    showToast('התנתקת מהחשבון');
+                } catch (e) {
+                    console.error(e);
+                    showToast('שגיאה בהתנתקות');
+                }
+            } else {
+                localStorage.removeItem(GUEST_MODE_KEY);
+                state.isGuest = false;
+                showAuthOnly();
             }
-            state.profileEditMode = !state.profileEditMode;
-            renderProfileSettingsView(root);
         });
-    }
+    };
 
-    const inlineProfileForm = root.querySelector('#inlineProfileForm');
-    const saveInlineBtn = root.querySelector('#btnSaveInlineProfile');
-    if (inlineProfileForm && isEditing) {
+    const bindInlineFormControls = () => {
+        const inlineProfileForm = root.querySelector('#inlineProfileForm');
+        const saveInlineBtn = root.querySelector('#btnSaveInlineProfile');
+        if (!inlineProfileForm || !(isLoggedIn && state.profileEditMode)) return;
+
         const epName = root.querySelector('#epFullName');
         const epRole = root.querySelector('#epRole');
         const epStation = root.querySelector('#epStation');
@@ -784,9 +805,16 @@ function renderProfileSettingsView(root) {
 
         [epName, epRole].forEach(el => { if (el) el.addEventListener('input', syncSaveDirty); });
         if (epStation) epStation.addEventListener('change', syncSaveDirty);
+    };
 
-        inlineProfileForm.addEventListener('submit', async (e) => {
+    const inlineProfileFormEl = root.querySelector('#inlineProfileForm');
+    if (inlineProfileFormEl && isLoggedIn) {
+        inlineProfileFormEl.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!state.profileEditMode) return;
+            const epName = root.querySelector('#epFullName');
+            const epRole = root.querySelector('#epRole');
+            const epStation = root.querySelector('#epStation');
             const nextName = epName ? epName.value.trim() : '';
             const nextRole = epRole ? epRole.value.trim() : '';
             const nextStation = epStation ? epStation.value.trim() : '';
@@ -811,6 +839,45 @@ function renderProfileSettingsView(root) {
             }
         });
     }
+
+    const editProfileBtn = root.querySelector('#btnEditProfile');
+    if (editProfileBtn) {
+        editProfileBtn.addEventListener('click', () => {
+            if (!isLoggedIn) {
+                showToast('יש להתחבר לחשבון כדי לערוך פרטים');
+                return;
+            }
+            state.profileEditMode = !state.profileEditMode;
+            const editingNow = state.profileEditMode;
+
+            // Update only the editable parts in-place so the avatar <img> never flickers on iOS PWA
+            editProfileBtn.classList.toggle('is-cancel', editingNow);
+            editProfileBtn.setAttribute('aria-label', editingNow ? 'ביטול עריכה' : 'עריכת פרופיל');
+            editProfileBtn.innerHTML = `<span class="icon icon-md">${editingNow ? ICONS.x : ICONS.edit}</span>`;
+
+            if (profileAvatarBtn) {
+                profileAvatarBtn.setAttribute('aria-label', editingNow ? 'שינוי תמונת פרופיל' : 'צפייה בתמונת פרופיל');
+            }
+            const camBadge = root.querySelector('#profileAvatarCamBadge');
+            if (camBadge) camBadge.classList.toggle('is-hidden', !editingNow);
+
+            if (inlineProfileFormEl && typeof buildProfileFormRowsHtml === 'function') {
+                inlineProfileFormEl.innerHTML = buildProfileFormRowsHtml(editingNow);
+            }
+            const actionWrap = root.querySelector('#profileActionWrap');
+            if (actionWrap && typeof buildProfileActionBtnHtml === 'function') {
+                actionWrap.innerHTML = buildProfileActionBtnHtml(editingNow);
+            }
+
+            if (editingNow) {
+                bindInlineFormControls();
+            } else {
+                bindAccountActionBtn();
+            }
+        });
+    }
+
+    bindInlineFormControls();
 
     const termsBtn = root.querySelector('#btnSettingsTerms');
     if (termsBtn) termsBtn.addEventListener('click', () => openTermsModal());
@@ -864,26 +931,7 @@ function renderProfileSettingsView(root) {
         adminBtn.addEventListener('click', () => navigateTo('admin'));
     }
 
-    const accActionBtn = root.querySelector('#btnAccountAction');
-    if (accActionBtn) {
-        accActionBtn.addEventListener('click', async () => {
-            if (isLoggedIn) {
-                try {
-                    localStorage.removeItem(GUEST_MODE_KEY);
-                    state.isGuest = false;
-                    await signOutUser();
-                    showToast('התנתקת מהחשבון');
-                } catch (e) {
-                    console.error(e);
-                    showToast('שגיאה בהתנתקות');
-                }
-            } else {
-                localStorage.removeItem(GUEST_MODE_KEY);
-                state.isGuest = false;
-                showAuthOnly();
-            }
-        });
-    }
+    bindAccountActionBtn();
 
     if (activeTab === 'admin' && isOwner && typeof window.mountTestSyncCard === 'function') {
         window.mountTestSyncCard();
