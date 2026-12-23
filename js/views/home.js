@@ -8,7 +8,6 @@ import {
     calculateFullPremTimes,
     calculateOverlapsForShifts,
     formatMinutesToDisplay,
-    formatMonthName,
     formatDateDMY,
     getShiftTypeByStart,
     escapeReportHtml
@@ -56,19 +55,19 @@ function computeElapsedHMS(active) {
     return `${h}:${m}:${s}`;
 }
 
-function computeJournalHealth(shifts, monthKey, activeShift) {
-    const mShifts = (shifts || []).filter(s => s.date && s.date.startsWith(monthKey));
+function computeJournalHealth(shifts, activeShift) {
+    const allShifts = (shifts || []).filter(s => s && s.date);
     const activeId = activeShift ? String(activeShift.id) : null;
 
-    const missingEnd = mShifts.filter(s => {
+    const missingEnd = allShifts.filter(s => {
         if (activeId && String(s.id) === activeId) return false;
         return !s.startTime || !s.endTime;
     });
 
-    const overlapIds = calculateOverlapsForShifts(mShifts);
-    const overlapping = mShifts.filter(s => overlapIds.has(s.id));
+    const overlapIds = calculateOverlapsForShifts(allShifts);
+    const overlapping = allShifts.filter(s => overlapIds.has(String(s.id)));
 
-    const unusual = mShifts.filter(s => {
+    const unusual = allShifts.filter(s => {
         if (!s.startTime || !s.endTime) return false;
         const mins = calculateDurationMinutes(s.startTime, s.endTime);
         return mins === 0 || mins > 750;
@@ -109,7 +108,7 @@ function computeJournalHealth(shifts, monthKey, activeShift) {
     ];
 
     const issuesCount = items.filter(i => !i.ok).length;
-    return { items, issuesCount, isHealthy: issuesCount === 0 };
+    return { items, issuesCount, isHealthy: issuesCount === 0, scannedCount: allShifts.length };
 }
 
 function clampManualStartTime(val) {
@@ -154,11 +153,12 @@ export function renderHomeView(root, ctx) {
 
     const now = new Date();
     const todayStr = now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-    const currentMonthKey = getTodayYMD(now).substring(0, 7);
-    const monthTitle = formatMonthName(currentMonthKey);
     const activeShift = getActiveShift(shifts);
     const activeId = activeShift ? String(activeShift.id) : null;
-    const health = computeJournalHealth(shifts, currentMonthKey, activeShift);
+    const health = computeJournalHealth(shifts, activeShift);
+    const healthSubTitle = health.scannedCount === 0
+        ? 'אין משמרות עדיין'
+        : (health.scannedCount === 1 ? 'משמרת אחת נסרקה' : `${health.scannedCount} משמרות נסרקו`);
     const latestShift = (shifts || []).find(s => !activeId || String(s.id) !== activeId) || null;
 
     // 1. Check-in / Active Shift Card + Attached Pre-Shift Sub-Drawer
@@ -228,7 +228,7 @@ export function renderHomeView(root, ctx) {
             <div class="home-card-row-head">
                 <div>
                     <div class="home-card-title">בקרת יומן</div>
-                    <div class="home-card-sub">${escapeReportHtml(monthTitle)}</div>
+                    <div class="home-card-sub">${escapeReportHtml(healthSubTitle)}</div>
                 </div>
                 <span class="badge ${health.isHealthy ? 'badge-success' : 'badge-danger'}">
                     ${health.isHealthy ? 'יומן תקין' : `${health.issuesCount} לבדיקה`}
