@@ -153,6 +153,7 @@ function saveNotifPrefs(prefs) {
 
 const state = {
     initialized: false,
+    connectionStatus: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'connecting',
     user: null,
     isGuest: localStorage.getItem(GUEST_MODE_KEY) === 'true',
     isInstructor: false,
@@ -357,6 +358,41 @@ function navigateTo(view, accountTab = null) {
     if (scroller) scroller.scrollTop = 0;
 }
 
+function getConnectionBadgeMeta(status) {
+    if (status === 'offline') {
+        return { cls: 'badge-muted', pulsing: false, text: 'אופליין' };
+    }
+    if (status === 'connecting') {
+        return { cls: 'badge-warning', pulsing: true, text: 'מתחבר...' };
+    }
+    return {
+        cls: 'badge-success',
+        pulsing: false,
+        text: isTestEnvironment ? 'מחובר (סביבת טסט)' : 'מחובר'
+    };
+}
+
+function updateConnectionIndicators() {
+    const status = state.connectionStatus;
+    const homeDot = document.getElementById('homeConnDot');
+    if (homeDot) {
+        homeDot.className = `avatar-status-dot is-${status}`;
+    }
+    const profileBadge = document.getElementById('profileConnBadge');
+    if (profileBadge && state.user) {
+        const meta = getConnectionBadgeMeta(status);
+        profileBadge.className = `badge ${meta.cls}`;
+        profileBadge.innerHTML = `<span class="badge-dot ${meta.pulsing ? 'is-pulsing' : ''}"></span>${meta.text}`;
+    }
+}
+
+function setConnectionStatus(nextStatus) {
+    const resolved = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : nextStatus;
+    if (state.connectionStatus === resolved) return;
+    state.connectionStatus = resolved;
+    updateConnectionIndicators();
+}
+
 function renderHomeView(root) {
     mountHomeDashboard(root, {
         shifts: state.shifts,
@@ -364,6 +400,8 @@ function renderHomeView(root) {
         greeting: getTimeGreeting(),
         displayName: getDisplayName(),
         avatarHtml: getAvatarHtml(),
+        isLoggedIn: Boolean(state.user),
+        connectionStatus: state.connectionStatus,
         onOpenProfile: () => navigateTo('profile', 'profile'),
         onOpenCalendar: () => navigateTo('calendar'),
         onOpenDate: (ymd) => {
@@ -454,8 +492,9 @@ function renderProfileSettingsView(root) {
     }
     const isEditing = Boolean(state.profileEditMode && isLoggedIn && activeTab === 'profile');
 
+    const connMeta = getConnectionBadgeMeta(state.connectionStatus);
     const statusBadge = isLoggedIn
-        ? `<span class="badge badge-success"><span class="badge-dot"></span>${isTestEnvironment ? 'מחובר (סביבת טסט)' : 'מסונכרן לענן'}</span>`
+        ? `<span class="badge ${connMeta.cls}" id="profileConnBadge"><span class="badge-dot ${connMeta.pulsing ? 'is-pulsing' : ''}"></span>${connMeta.text}</span>`
         : `<span class="badge badge-muted"><span class="badge-dot"></span>אורח — ללא גיבוי ענן</span>`;
 
     const accountTypeLabel = getAccountTypeLabel();
@@ -1348,6 +1387,27 @@ function bootstrap() {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
+    // Live network status listeners (online / offline) without touching auth or guest state
+    window.addEventListener('offline', () => {
+        setConnectionStatus('offline');
+    });
+    window.addEventListener('online', () => {
+        if (!state.user) return;
+        setConnectionStatus('connecting');
+        if (!state.user.isCachedSession) {
+            const activeUid = state.user.uid;
+            syncUserData(state.user).then((didChange) => {
+                if (!state.user || state.user.uid !== activeUid) return;
+                setConnectionStatus('online');
+                if (didChange && !state.profileEditMode) {
+                    renderAppShell();
+                }
+            }).catch(() => {
+                if (navigator.onLine) setConnectionStatus('online');
+            });
+        }
+    });
+
     // True Offline-First boot: if user already has a cached local session (did not sign out),
     // open the app immediately from local storage without ever blocking on network or falling back to login.
     const cachedUser = loadCachedUser();
@@ -1358,6 +1418,7 @@ function bootstrap() {
         state.profile = loadLocalProfile(cachedUser.uid);
         state.shifts = loadLocalShifts();
         state.initialized = true;
+        setConnectionStatus(navigator.onLine ? 'connecting' : 'offline');
         waitForInitialReady(resolveAvatarSrc(cachedUser, state.profile)).then(() => {
             if (state.user && state.user.uid === cachedUser.uid) {
                 renderAppShell();
@@ -1413,6 +1474,7 @@ function bootstrap() {
                 }
 
                 // Background cloud sync (merges safely via updatedAt/endTime + conflict resolver; zero visual flicker if unchanged)
+                setConnectionStatus(navigator.onLine ? 'connecting' : 'offline');
                 const activeUid = user.uid;
                 Promise.allSettled([
                     checkInstructorPermission(activeUid),
@@ -1455,6 +1517,7 @@ function bootstrap() {
 
                     saveCachedUser(state.user);
                     recordAppUser(user);
+                    setConnectionStatus(navigator.onLine ? 'online' : 'offline');
 
                     if (needsRerender && !state.profileEditMode) {
                         renderAppShell();

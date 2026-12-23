@@ -85,6 +85,8 @@ export function renderHomeView(root, ctx) {
         greeting,
         displayName,
         avatarHtml,
+        isLoggedIn = false,
+        connectionStatus = 'online',
         onOpenProfile,
         onOpenCalendar,
         onSaveShift,
@@ -236,6 +238,7 @@ export function renderHomeView(root, ctx) {
                 </div>
                 <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
                     ${avatarHtml}
+                    ${isLoggedIn ? `<span class="avatar-status-dot is-${connectionStatus}" id="homeConnDot" aria-hidden="true"></span>` : ''}
                 </button>
             </div>
 

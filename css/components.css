@@ -258,6 +258,11 @@ select.input {
     color: var(--success);
 }
 
+.badge-warning {
+    background: var(--warning-soft);
+    color: var(--warning);
+}
+
 .badge-muted {
     background: var(--surface-subtle);
     color: var(--text-secondary);
@@ -274,6 +279,15 @@ select.input {
     height: 7px;
     border-radius: 50%;
     background: currentColor;
+}
+
+@keyframes statusPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.badge-dot.is-pulsing {
+    animation: statusPulse 1.4s ease-in-out infinite;
 }
 
 /* Toggle Switch */
