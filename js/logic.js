@@ -186,6 +186,117 @@ export function calculateFullPremTimes(startStr, endStr) {
     return { start: pStart, end: pEnd };
 }
 
+function isSaturdayOrMonthEnd(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return { isSat: false, isMonthEnd: false, shouldSplit: false };
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const isSat = dt.getDay() === 6;
+    const isMonthEnd = d === new Date(y, m, 0).getDate();
+    return { isSat, isMonthEnd, shouldSplit: isSat || isMonthEnd };
+}
+
+function getNextYMD(ymd) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + 1);
+    const yy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+}
+
+export function getShiftPremSegments(shift) {
+    if (!shift || !shift.date || !shift.premStartTime || !shift.premEndTime) {
+        return { current: null, next: null, isSplit: false, isSat: false, isMonthEnd: false };
+    }
+    const totalMins = calculateDurationMinutes(shift.premStartTime, shift.premEndTime);
+    if (totalMins <= 0) {
+        return { current: null, next: null, isSplit: false, isSat: false, isMonthEnd: false };
+    }
+
+    const { isSat, isMonthEnd, shouldSplit } = isSaturdayOrMonthEnd(shift.date);
+    if (!shouldSplit) {
+        return {
+            current: { start: shift.premStartTime, end: shift.premEndTime, mins: totalMins },
+            next: null,
+            isSplit: false,
+            isSat,
+            isMonthEnd
+        };
+    }
+
+    const pStart = timeToMinutes(shift.premStartTime);
+    const pEnd = timeToMinutes(shift.premEndTime);
+
+    // Case 1: Premium crosses 00:00 (e.g. 18:00 -> 06:00)
+    if (pEnd < pStart && shift.premEndTime !== '00:00') {
+        const beforeMins = 1440 - pStart;
+        const afterMins = pEnd;
+        const nextDate = getNextYMD(shift.date);
+        return {
+            current: beforeMins > 0 ? { start: shift.premStartTime, end: '00:00', mins: beforeMins } : null,
+            next: afterMins > 0 ? {
+                date: nextDate,
+                fromDate: shift.date,
+                start: '00:00',
+                end: shift.premEndTime,
+                mins: afterMins,
+                isSat,
+                isMonthEnd
+            } : null,
+            isSplit: true,
+            isSat,
+            isMonthEnd
+        };
+    }
+
+    // Case 2: Night shift crosses 00:00 and manual premium is entirely after midnight (e.g. shift 18:00-06:00, prem 01:00-05:00)
+    if (shift.startTime && shift.endTime) {
+        const sStart = timeToMinutes(shift.startTime);
+        const sEnd = timeToMinutes(shift.endTime);
+        if (sEnd <= sStart && pStart < sStart && pEnd > pStart && pEnd <= sEnd) {
+            return {
+                current: null,
+                next: {
+                    date: getNextYMD(shift.date),
+                    fromDate: shift.date,
+                    start: shift.premStartTime,
+                    end: shift.premEndTime,
+                    mins: totalMins,
+                    isSat,
+                    isMonthEnd
+                },
+                isSplit: true,
+                isSat,
+                isMonthEnd
+            };
+        }
+    }
+
+    return {
+        current: { start: shift.premStartTime, end: shift.premEndTime, mins: totalMins },
+        next: null,
+        isSplit: false,
+        isSat,
+        isMonthEnd
+    };
+}
+
+export function getCarryOverPremMap(shifts) {
+    const map = new Map();
+    (shifts || []).forEach(s => {
+        const seg = getShiftPremSegments(s);
+        if (seg.next && seg.next.date) {
+            if (!map.has(seg.next.date)) map.set(seg.next.date, []);
+            map.get(seg.next.date).push({
+                ...seg.next,
+                shiftId: s.id,
+                siddur: s.siddur || ''
+            });
+        }
+    });
+    return map;
+}
+
 export function checkIsShiftActive(shift, currentTimeMs = Date.now()) {
     if (!shift || !shift.startTime || shift.endTime || !shift.date) return false;
     const MAX_SHIFT_MS = 12.5 * 60 * 60 * 1000;
@@ -486,29 +597,61 @@ export function buildMonthReportData(shifts, mk) {
         .slice()
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
-    if (mShifts.length === 0) return null;
+    const carryMap = getCarryOverPremMap(shifts);
+    const monthCarryOvers = [];
+    carryMap.forEach((list, date) => {
+        if (date.startsWith(mk)) list.forEach(c => monthCarryOvers.push(c));
+    });
+
+    if (mShifts.length === 0 && monthCarryOvers.length === 0) return null;
 
     let totWorkMins = 0;
     let totPremMins = 0;
     let totNaltMins = 0;
 
-    const rows = mShifts.map(s => {
+    const rawRows = [];
+
+    monthCarryOvers.forEach(c => {
+        totPremMins += c.mins;
+        rawRows.push({
+            _sortDate: c.date,
+            _sortOrder: 0,
+            row: {
+                date: formatDateDMY(c.date),
+                siddur: 'המשך פרמיה מ-' + formatDateDMY(c.fromDate),
+                hours: c.start + ' - ' + c.end,
+                work: '-',
+                prem: formatMinutesToDisplay(c.mins),
+                nalt: '-'
+            }
+        });
+    });
+
+    mShifts.forEach(s => {
         const wMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
-        const pMins = (s.premStartTime && s.premEndTime) ? calculateDurationMinutes(s.premStartTime, s.premEndTime) : 0;
+        const premSeg = getShiftPremSegments(s);
+        const pMins = premSeg.current ? premSeg.current.mins : 0;
         const naltMins = (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
         totWorkMins += wMins;
         totPremMins += pMins;
         totNaltMins += naltMins;
 
-        return {
-            date: formatDateDMY(s.date),
-            siddur: s.siddur || '-',
-            hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
-            work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
-            prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
-            nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
-        };
+        rawRows.push({
+            _sortDate: s.date || '',
+            _sortOrder: 1,
+            row: {
+                date: formatDateDMY(s.date),
+                siddur: s.siddur || '-',
+                hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
+                work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
+                prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
+                nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
+            }
+        });
     });
+
+    rawRows.sort((a, b) => a._sortDate.localeCompare(b._sortDate) || a._sortOrder - b._sortOrder);
+    const rows = rawRows.map(x => x.row);
 
     return {
         monthName: formatMonthName(mk),

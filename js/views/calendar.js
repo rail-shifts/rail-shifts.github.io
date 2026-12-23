@@ -10,7 +10,10 @@ import {
     formatMinutesClock,
     formatMinutesToDisplay,
     formatMonthName,
+    formatDateDMY,
+    getCarryOverPremMap,
     getNaltRanges,
+    getShiftPremSegments,
     getShiftTypeByStart,
     matchesCalendarFilter,
     escapeReportHtml
@@ -101,9 +104,16 @@ function computeMonthTotals(shifts, monthKey) {
     let workMins = 0, premMins = 0, naltMins = 0, instMins = 0;
     list.forEach(s => {
         if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
-        if (s.premStartTime && s.premEndTime) premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
+        const premSeg = getShiftPremSegments(s);
+        if (premSeg.current) premMins += premSeg.current.mins;
         if (s.instructorStartTime && s.instructorEndTime) instMins += calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime);
         naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+    });
+    const carryMap = getCarryOverPremMap(shifts);
+    carryMap.forEach((carryList, date) => {
+        if (date.startsWith(monthKey)) {
+            carryList.forEach(c => { premMins += c.mins; });
+        }
     });
     return { count: list.length, workMins, premMins, naltMins, instMins };
 }
@@ -123,6 +133,7 @@ export function renderCalendarView(root, ctx) {
     const shifts = getShifts();
     const overlappingIds = calculateOverlapsForShifts(shifts);
     const byDate = groupShiftsByDate(shifts, calState.monthKey);
+    const carryPremMap = getCarryOverPremMap(shifts);
     const { cells } = buildCalendarCells(calState.monthKey);
     const filterActive = calState.filterKey !== 'all';
     const activeFilterObj = FILTER_OPTIONS.find(o => o.key === calState.filterKey) || { key: 'all', label: 'הכל', icon: null };
@@ -133,15 +144,20 @@ export function renderCalendarView(root, ctx) {
         }
 
         const dayShifts = byDate.get(cell.ymd) || [];
+        const dayCarryPrems = carryPremMap.get(cell.ymd) || [];
+        const carryPremMins = dayCarryPrems.reduce((sum, c) => sum + c.mins, 0);
         const hasShifts = dayShifts.length > 0;
         const isToday = cell.ymd === todayYmd;
 
         let isMatch = true;
         if (filterActive) {
             isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, '', overlappingIds));
+            if (calState.filterKey === 'prem' && carryPremMins > 0) {
+                isMatch = true;
+            }
         }
 
-        let workMins = 0, premMins = 0, naltMins = 0, instMins = 0;
+        let workMins = 0, premMins = carryPremMins, naltMins = 0, instMins = 0;
         let hasActive = false, hasIssue = dayShifts.length > 1;
 
         dayShifts.forEach(s => {
@@ -152,17 +168,18 @@ export function renderCalendarView(root, ctx) {
             if (incomplete || overlap) hasIssue = true;
 
             if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
-            if (s.premStartTime && s.premEndTime) premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
+            const premSeg = getShiftPremSegments(s);
+            if (premSeg.current) premMins += premSeg.current.mins;
             if (s.instructorStartTime && s.instructorEndTime) instMins += calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime);
             naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
         });
 
         // Cell middle metric (clean total hours, never clipped)
         let metricHtml = '';
-        if (hasShifts) {
+        if (hasShifts || carryPremMins > 0) {
             if (calState.filterKey === 'prem' && premMins > 0) {
                 metricHtml = `<span class="cal-metric is-prem num">${formatMinutesClock(premMins)}</span>`;
-            } else if (calState.filterKey === 'nalt' && naltMins > 0) {
+            } else if (hasShifts && calState.filterKey === 'nalt' && naltMins > 0) {
                 metricHtml = `<span class="cal-metric is-nalt num">${formatMinutesClock(naltMins)}</span>`;
             } else if (hasIssue) {
                 metricHtml = `<span class="cal-metric is-issue"><span class="icon icon-md">${ICONS.alertTriangle}</span></span>`;
@@ -490,12 +507,13 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
     const renderContent = () => {
         const allShifts = ctx.getShifts();
         const overlappingIds = calculateOverlapsForShifts(allShifts);
+        const carryPrems = getCarryOverPremMap(allShifts).get(ymd) || [];
         const dayShifts = allShifts
             .filter(s => s.date === ymd)
             .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
 
         let bodyHtml = '';
-        if (dayShifts.length === 0) {
+        if (dayShifts.length === 0 && carryPrems.length === 0) {
             bodyHtml = `
                 <div class="day-empty-box">
                     <div class="day-empty-icon"><span class="icon icon-lg">${ICONS.calendar}</span></div>
@@ -507,13 +525,25 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                 </div>
             `;
         } else {
-            bodyHtml = `<div class="day-shifts-stack">${dayShifts.map(s => {
+            const carryHtml = carryPrems.map(c => `
+                <div class="day-carry-card">
+                    <span class="detail-icon is-prem"><span class="icon icon-md">${ICONS.star}</span></span>
+                    <div class="detail-text" style="flex:1; min-width:0;">
+                        <span class="detail-label">פרמיה המשכית (מ-${escapeReportHtml(formatDateDMY(c.fromDate))})</span>
+                        <span class="detail-val num">${escapeReportHtml(`${c.start} – ${c.end} (${formatMinutesToDisplay(c.mins)})`)}</span>
+                    </div>
+                    <span class="mini-chip chip-prem">פוצל ב-00:00</span>
+                </div>
+            `).join('');
+
+            const shiftsHtml = dayShifts.map(s => {
                 const isActive = checkIsShiftActive(s);
                 const isIncomplete = !isActive && (!s.startTime || !s.endTime);
                 const isOverlap = overlappingIds.has(String(s.id));
                 const period = getPeriodMeta(s.startTime);
 
                 const workMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
+                const premSeg = getShiftPremSegments(s);
                 const premMins = (s.premStartTime && s.premEndTime) ? calculateDurationMinutes(s.premStartTime, s.premEndTime) : 0;
                 const instMins = (s.instructorStartTime && s.instructorEndTime) ? calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime) : 0;
                 const naltStart = Number(s.naltStartMinutes) || 0;
@@ -526,7 +556,22 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                 if (isOverlap) statusChips.push('<span class="mini-chip chip-danger">חפיפת שעות</span>');
 
                 const detailRows = [];
-                if (premMins > 0 || s.premStartTime || s.premEndTime) {
+                if (premSeg.isSplit) {
+                    const fullTag = s.fullPrem ? ' • מלאה' : '';
+                    const nextLabel = premSeg.next ? `המשך ב-${formatDateDMY(premSeg.next.date)}` : '';
+                    const rangeText = premSeg.current
+                        ? `${premSeg.current.start} – ${premSeg.current.end} (${formatMinutesToDisplay(premSeg.current.mins)})`
+                        : `המשך מלא ב-${formatDateDMY(premSeg.next.date)} (${premSeg.next.start}–${premSeg.next.end})`;
+                    detailRows.push(`
+                        <div class="detail-row">
+                            <span class="detail-icon is-prem"><span class="icon icon-md">${ICONS.star}</span></span>
+                            <div class="detail-text">
+                                <span class="detail-label">פרמיה${fullTag} · פוצל ב-00:00 (${escapeReportHtml(nextLabel)})</span>
+                                <span class="detail-val num">${escapeReportHtml(rangeText)}</span>
+                            </div>
+                        </div>
+                    `);
+                } else if (premMins > 0 || s.premStartTime || s.premEndTime) {
                     const pRange = `${s.premStartTime || '--:--'} – ${s.premEndTime || '--:--'}`;
                     const pDur = premMins > 0 ? ` (${formatMinutesToDisplay(premMins)})` : '';
                     const fullTag = s.fullPrem ? ' • מלאה' : '';
@@ -625,7 +670,8 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                         </div>
                     </div>
                 `;
-            }).join('')}</div>`;
+            }).join('');
+            bodyHtml = `<div class="day-shifts-stack">${carryHtml}${shiftsHtml}</div>`;
         }
 
         overlay.innerHTML = `

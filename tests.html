@@ -577,36 +577,182 @@ function formatMonthName(mk) {
     return months[parseInt(m, 10) - 1] + ' ' + y;
 }
 
+function formatDateDMY(dateStr) {
+    if (!dateStr) return '-';
+    const parts = dateStr.split('-');
+    return parts.length === 3 ? (parts[2] + '/' + parts[1] + '/' + parts[0]) : dateStr;
+}
+
+function isSaturdayOrMonthEnd(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return { isSat: false, isMonthEnd: false, shouldSplit: false };
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const isSat = dt.getDay() === 6;
+    const isMonthEnd = d === new Date(y, m, 0).getDate();
+    return { isSat, isMonthEnd, shouldSplit: isSat || isMonthEnd };
+}
+
+function getNextYMD(ymd) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + 1);
+    const yy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+}
+
+function getShiftPremSegments(shift) {
+    if (!shift || !shift.date || !shift.premStartTime || !shift.premEndTime) {
+        return { current: null, next: null, isSplit: false, isSat: false, isMonthEnd: false };
+    }
+    const totalMins = calculateDurationMinutes(shift.premStartTime, shift.premEndTime);
+    if (totalMins <= 0) {
+        return { current: null, next: null, isSplit: false, isSat: false, isMonthEnd: false };
+    }
+
+    const { isSat, isMonthEnd, shouldSplit } = isSaturdayOrMonthEnd(shift.date);
+    if (!shouldSplit) {
+        return {
+            current: { start: shift.premStartTime, end: shift.premEndTime, mins: totalMins },
+            next: null,
+            isSplit: false,
+            isSat,
+            isMonthEnd
+        };
+    }
+
+    const pStart = timeToMinutes(shift.premStartTime);
+    const pEnd = timeToMinutes(shift.premEndTime);
+
+    if (pEnd < pStart && shift.premEndTime !== '00:00') {
+        const beforeMins = 1440 - pStart;
+        const afterMins = pEnd;
+        const nextDate = getNextYMD(shift.date);
+        return {
+            current: beforeMins > 0 ? { start: shift.premStartTime, end: '00:00', mins: beforeMins } : null,
+            next: afterMins > 0 ? {
+                date: nextDate,
+                fromDate: shift.date,
+                start: '00:00',
+                end: shift.premEndTime,
+                mins: afterMins,
+                isSat,
+                isMonthEnd
+            } : null,
+            isSplit: true,
+            isSat,
+            isMonthEnd
+        };
+    }
+
+    if (shift.startTime && shift.endTime) {
+        const sStart = timeToMinutes(shift.startTime);
+        const sEnd = timeToMinutes(shift.endTime);
+        if (sEnd <= sStart && pStart < sStart && pEnd > pStart && pEnd <= sEnd) {
+            return {
+                current: null,
+                next: {
+                    date: getNextYMD(shift.date),
+                    fromDate: shift.date,
+                    start: shift.premStartTime,
+                    end: shift.premEndTime,
+                    mins: totalMins,
+                    isSat,
+                    isMonthEnd
+                },
+                isSplit: true,
+                isSat,
+                isMonthEnd
+            };
+        }
+    }
+
+    return {
+        current: { start: shift.premStartTime, end: shift.premEndTime, mins: totalMins },
+        next: null,
+        isSplit: false,
+        isSat,
+        isMonthEnd
+    };
+}
+
+function getCarryOverPremMap(shifts) {
+    const map = new Map();
+    (shifts || []).forEach(s => {
+        const seg = getShiftPremSegments(s);
+        if (seg.next && seg.next.date) {
+            if (!map.has(seg.next.date)) map.set(seg.next.date, []);
+            map.get(seg.next.date).push({
+                ...seg.next,
+                shiftId: s.id,
+                siddur: s.siddur || ''
+            });
+        }
+    });
+    return map;
+}
+
 function buildMonthReportData(shifts, mk) {
     const mShifts = (shifts || [])
         .filter(s => s.date && s.date.startsWith(mk))
         .slice()
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
-    if (mShifts.length === 0) return null;
+    const carryMap = getCarryOverPremMap(shifts);
+    const monthCarryOvers = [];
+    carryMap.forEach((list, date) => {
+        if (date.startsWith(mk)) list.forEach(c => monthCarryOvers.push(c));
+    });
+
+    if (mShifts.length === 0 && monthCarryOvers.length === 0) return null;
 
     let totWorkMins = 0;
     let totPremMins = 0;
     let totNaltMins = 0;
 
-    const rows = mShifts.map(s => {
+    const rawRows = [];
+
+    monthCarryOvers.forEach(c => {
+        totPremMins += c.mins;
+        rawRows.push({
+            _sortDate: c.date,
+            _sortOrder: 0,
+            row: {
+                date: formatDateDMY(c.date),
+                siddur: 'המשך פרמיה מ-' + formatDateDMY(c.fromDate),
+                hours: c.start + ' - ' + c.end,
+                work: '-',
+                prem: formatMinutesToDisplay(c.mins),
+                nalt: '-'
+            }
+        });
+    });
+
+    mShifts.forEach(s => {
         const wMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
-        const pMins = (s.premStartTime && s.premEndTime) ? calculateDurationMinutes(s.premStartTime, s.premEndTime) : 0;
+        const premSeg = getShiftPremSegments(s);
+        const pMins = premSeg.current ? premSeg.current.mins : 0;
         const naltMins = (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
         totWorkMins += wMins;
         totPremMins += pMins;
         totNaltMins += naltMins;
 
-        const dateParts = (s.date || '').split('-');
-        return {
-            date: dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : (s.date || '-'),
-            siddur: s.siddur || '-',
-            hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
-            work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
-            prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
-            nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
-        };
+        rawRows.push({
+            _sortDate: s.date || '',
+            _sortOrder: 1,
+            row: {
+                date: formatDateDMY(s.date),
+                siddur: s.siddur || '-',
+                hours: (s.startTime || '-') + ' - ' + (s.endTime || '-'),
+                work: wMins > 0 ? formatMinutesToDisplay(wMins) : '-',
+                prem: pMins > 0 ? formatMinutesToDisplay(pMins) : '-',
+                nalt: naltMins > 0 ? formatMinutesToDisplay(naltMins) : '-'
+            }
+        });
     });
+
+    rawRows.sort((a, b) => a._sortDate.localeCompare(b._sortDate) || a._sortOrder - b._sortOrder);
+    const rows = rawRows.map(x => x.row);
 
     return {
         monthName: formatMonthName(mk),
@@ -1263,6 +1409,37 @@ function runAllTests() {
                     { desc: 'קובץ PDF מתחיל בכותרת %PDF-1.4', actual: pdf1.startsWith('%PDF-1.4\n'), expected: true },
                     { desc: 'קובץ PDF מסתיים ב-%%EOF', actual: pdf1.endsWith('%%EOF\n'), expected: true },
                     { desc: 'PDF של עמוד אחד מכיל /Count 1', actual: pdf1.includes('/Count 1 '), expected: true },
+                ];
+            })()
+        },
+        {
+            title: '12. פיצול פרמיה ב-00:00 במוצ"ש ובסוף חודש (getShiftPremSegments)',
+            tests: (() => {
+                // 2026-12-26 is Saturday; 2026-12-31 is Thursday (month end); 2026-12-23 is Wednesday (regular)
+                const satNight = { id: 's1', date: '2026-12-26', startTime: '18:00', endTime: '06:00', premStartTime: '18:00', premEndTime: '06:00' };
+                const monthEnd = { id: 's2', date: '2026-12-31', startTime: '18:00', endTime: '06:00', premStartTime: '18:00', premEndTime: '06:00' };
+                const weekdayNight = { id: 's3', date: '2026-12-23', startTime: '18:00', endTime: '06:00', premStartTime: '18:00', premEndTime: '06:00' };
+                const endsAtMidnight = { id: 's4', date: '2026-12-31', startTime: '18:00', endTime: '06:00', premStartTime: '18:00', premEndTime: '00:00' };
+
+                const segSat = getShiftPremSegments(satNight);
+                const segEnd = getShiftPremSegments(monthEnd);
+                const segWeek = getShiftPremSegments(weekdayNight);
+                const segZero = getShiftPremSegments(endsAtMidnight);
+
+                const repDec = buildMonthReportData([monthEnd], '2026-12');
+                const repJan = buildMonthReportData([monthEnd], '2027-01');
+
+                return [
+                    { desc: 'מוצ"ש 18:00-06:00 מתפצל לחלק ראשון 18:00-00:00 (360 דק׳)', actual: `${segSat.isSplit}|${segSat.current.start}-${segSat.current.end}|${segSat.current.mins}`, expected: 'true|18:00-00:00|360' },
+                    { desc: 'מוצ"ש 18:00-06:00 ממשיך ביום א׳ 2026-12-27 00:00-06:00', actual: `${segSat.next.date}|${segSat.next.start}-${segSat.next.end}|${segSat.next.mins}`, expected: '2026-12-27|00:00-06:00|360' },
+                    { desc: 'סוף חודש 31/12 ממשיך ב-01/01/2027 00:00-06:00', actual: `${segEnd.next.date}|${segEnd.next.start}-${segEnd.next.end}`, expected: '2027-01-01|00:00-06:00' },
+                    { desc: 'יום חול רגיל (רביעי) לא מתפצל', actual: `${segWeek.isSplit}|${segWeek.current.start}-${segWeek.current.end}|${segWeek.next}`, expected: 'false|18:00-06:00|null' },
+                    { desc: 'פרמיה שנגמרת ב-00:00 בדיוק לא יוצרת זליגה ריקה', actual: `${segZero.isSplit}|${segZero.next}`, expected: 'false|null' },
+                    { desc: 'דוח דצמבר מקבל רק 6 שעות פרמיה מהמשמרת של 31/12', actual: repDec.totalMinutes.prem, expected: 360 },
+                    { desc: 'דוח ינואר נפתח אוטומטית ומקבל 6 שעות פרמיה שגלשו מ-31/12', actual: `${repJan.rows.length}|${repJan.totalMinutes.prem}|${repJan.rows[0].work}`, expected: '1|360|-' }
+                ];
+            })()
+        }
                     { desc: 'PDF של שני עמודים מכיל /Count 2', actual: pdf2.includes('/Count 2 '), expected: true },
                     { desc: 'גודל העמוד A4 (595.28 x 841.89)', actual: pdf1.includes('/MediaBox [0 0 595.28 841.89]'), expected: true },
                     { desc: 'אורך זרם התמונה תואם לגודל ה-JPEG', actual: pdf1.includes('/Filter /DCTDecode /Length 4 '), expected: true },
