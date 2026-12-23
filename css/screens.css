@@ -1064,9 +1064,10 @@
 }
 
 .home-pre-siddur {
+    width: 0;
     flex: 1;
     min-width: 0;
-    text-align: right;
+    text-align: center;
 }
 
 .home-time-wrap {
@@ -1085,7 +1086,6 @@
     font-size: 0.84rem;
     font-weight: 600;
     color: var(--text-muted);
-    letter-spacing: 0.04em;
     pointer-events: none;
     transition: opacity 0.15s ease;
 }
@@ -1101,6 +1101,15 @@
     padding: 0 4px;
     text-align: center;
     color: transparent;
+}
+
+.home-time-wrap:not(.has-value) .home-pre-time:not(:focus)::-webkit-datetime-edit {
+    color: transparent;
+}
+
+.home-time-wrap:not(.has-value) .home-pre-time:not(:focus)::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .home-time-wrap.has-value .home-pre-time,
