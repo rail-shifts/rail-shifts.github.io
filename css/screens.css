@@ -447,7 +447,7 @@
 .avatar-status-dot {
     position: absolute;
     bottom: -1px;
-    left: -1px;
+    right: -1px;
     width: 13px;
     height: 13px;
     border-radius: var(--radius-full);
