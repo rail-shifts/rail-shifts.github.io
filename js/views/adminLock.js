@@ -6,9 +6,6 @@ const LOCK_ENABLED_KEY = 'railshift_admin_lock_enabled';
 const PIN_HASH_KEY = 'railshift_admin_pin_hash';
 const BIOMETRIC_CRED_KEY = 'railshift_admin_bio_cred_id';
 
-let unlockInFlight = false;
-let activeBioAbort = null;
-
 const FACE_ID_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2-2v-2"/><path d="M9 10v1"/><path d="M15 10v1"/><path d="M12 10v3h-1"/><path d="M9 15.5c.8.8 1.9 1.2 3 1.2s2.2-.4 3-1.2"/></svg>`;
 const BACKSPACE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>`;
 
@@ -109,35 +106,13 @@ export async function enrollBiometricCredential(userId = 'owner') {
     }
 }
 
-async function verifyBiometricDetailed() {
+export async function verifyBiometricCredential() {
     const storedId = localStorage.getItem(BIOMETRIC_CRED_KEY);
-    if (!storedId || !window.PublicKeyCredential || !navigator.credentials) {
-        return { ok: false, abortedByBackground: false };
-    }
-
-    // Cancel any stale in-flight WebAuthn request before starting a new one
-    if (activeBioAbort) {
-        try { activeBioAbort.abort(); } catch (_) {}
-        activeBioAbort = null;
-    }
-
-    const controller = new AbortController();
-    activeBioAbort = controller;
-    let abortedByBackground = false;
-
-    const onVisibility = () => {
-        if (document.visibilityState === 'hidden') {
-            abortedByBackground = true;
-            try { controller.abort(); } catch (_) {}
-        }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
+    if (!storedId || !window.PublicKeyCredential || !navigator.credentials) return false;
     try {
         const challenge = new Uint8Array(32);
         crypto.getRandomValues(challenge);
         const assertion = await navigator.credentials.get({
-            signal: controller.signal,
             publicKey: {
                 challenge,
                 rpId: window.location.hostname,
@@ -147,24 +122,14 @@ async function verifyBiometricDetailed() {
                     transports: ['internal']
                 }],
                 userVerification: 'required',
-                timeout: 15000
+                timeout: 60000
             }
         });
-        return { ok: Boolean(assertion && assertion.id), abortedByBackground: false };
+        return Boolean(assertion && assertion.id);
     } catch (err) {
         console.warn('[AdminLock] Biometric verify cancelled/failed:', err);
-        return { ok: false, abortedByBackground };
-    } finally {
-        document.removeEventListener('visibilitychange', onVisibility);
-        if (activeBioAbort === controller) {
-            activeBioAbort = null;
-        }
+        return false;
     }
-}
-
-export async function verifyBiometricCredential() {
-    const res = await verifyBiometricDetailed();
-    return res.ok;
 }
 
 function buildPinDotsHtml() {
@@ -372,29 +337,20 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
 
 /**
  * Unlock gate: attempts Face ID first with NO background PIN modal; only opens the 4-digit PIN modal on cancel/failure.
- * Single-flight guarded and aborted immediately if app goes to background.
  * Resolves to true if unlocked, false if cancelled.
  */
 export async function requestAdminUnlock({ title = 'נעילת ניהול הרשאות', subtitle = 'הזן קוד PIN להמשך' } = {}) {
     if (!isAdminLockEnabled()) {
         return true;
     }
-    if (unlockInFlight) {
-        return false;
+
+    const bioEnrolled = hasBiometricEnrolled();
+    if (bioEnrolled) {
+        const bioOk = await verifyBiometricCredential();
+        if (bioOk) return true;
     }
 
-    unlockInFlight = true;
-    try {
-        const bioEnrolled = hasBiometricEnrolled();
-        if (bioEnrolled) {
-            const { ok, abortedByBackground } = await verifyBiometricDetailed();
-            if (ok) return true;
-            if (abortedByBackground || document.visibilityState === 'hidden') {
-                return false;
-            }
-        }
-
-        return await new Promise((resolve) => {
+    return new Promise((resolve) => {
         const existing = document.getElementById('adminLockModal');
         if (existing) existing.remove();
 
@@ -500,8 +456,5 @@ export async function requestAdminUnlock({ title = 'נעילת ניהול הרש
         }
 
         requestAnimationFrame(() => overlay.classList.add('open'));
-        });
-    } finally {
-        unlockInFlight = false;
-    }
+    });
 }
