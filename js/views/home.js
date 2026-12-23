@@ -356,7 +356,7 @@ async function handleLiveEnd(active, ctx) {
 
     // 0-minute cancel
     if (durationMins === 0 || active.startTime === timeStr) {
-        playSound('success');
+        playSound('checkOut');
         await ctx.onDeleteShift(active.id);
         ctx.onNotify('המשמרת בוטלה');
         return;
@@ -393,7 +393,7 @@ async function handleLiveEnd(active, ctx) {
         updated.premEndTime = prem.end;
     }
 
-    playSound('success');
+    playSound('checkOut');
     await ctx.onSaveShift(updated, false);
     ctx.onNotify('המשמרת הסתיימה ונשמרה');
 }

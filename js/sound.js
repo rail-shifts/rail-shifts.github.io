@@ -87,8 +87,14 @@ function getWavUri(kind) {
             { freq: 523.25, start: 0, duration: 0.11, volume: 0.16 },
             { freq: 659.25, start: 0.075, duration: 0.15, volume: 0.19 }
         ], 0.24);
+    } else if (kind === 'checkOut') {
+        // Gentle warm D5 -> G5 shift checkout confirmation
+        wavUriCache[kind] = buildWavDataUri([
+            { freq: 587.33, start: 0, duration: 0.10, volume: 0.15 },
+            { freq: 783.99, start: 0.065, duration: 0.145, volume: 0.18 }
+        ], 0.23);
     } else if (kind === 'success') {
-        // Ultra-gentle single soft chime for save / checkout / confirmation
+        // Ultra-gentle single soft chime for save / edit / confirmation
         wavUriCache[kind] = buildWavDataUri([
             { freq: 587.33, start: 0, duration: 0.13, volume: 0.095 }
         ], 0.15);
@@ -109,10 +115,11 @@ function getAudioElement(kind) {
     return audioPool[kind];
 }
 
-// Pre-build & pre-decode both tiny WAVs at module load so first playback has zero latency
+// Pre-build & pre-decode all tiny WAVs at module load so first playback has zero latency
 if (typeof Audio !== 'undefined') {
     try {
         getAudioElement('checkIn');
+        getAudioElement('checkOut');
         getAudioElement('success');
     } catch (_) {}
 }
