@@ -1313,7 +1313,7 @@ function bootstrap() {
                 renderAppShell();
             } else {
                 authAutoBlocked = true;
-                showAuthOnly({ initialAlert: 'החיבור לחשבון לא הושלם. נסה להתחבר שוב.' });
+                showAuthOnly({ initialAlert: 'החיבור לחשבון לא הושלם. אנא נסו שנית.' });
             }
             hideSplashAfterPaint();
         }
