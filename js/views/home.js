@@ -102,42 +102,36 @@ export function renderHomeView(root, ctx) {
     const stats = computeMonthStats(shifts, currentMonthKey);
     const latestShift = (shifts && shifts.length > 0) ? shifts[0] : null;
 
-    // 1. Check-in / Active Shift Card HTML
-    const shiftCardHtml = activeShift
-        ? `
-            <div class="card home-shift-card is-active">
-                <div class="home-shift-head">
-                    <span class="badge badge-success">
-                        <span class="pulse-dot"></span>
-                        <span>משמרת פעילה</span>
+    // 1. Check-in / Active Shift Card HTML (single unified DOM for smooth morph transitions)
+    const shiftCardHtml = `
+        <div class="card home-shift-card ${activeShift ? 'is-active' : ''}" id="homeShiftCard">
+            <div class="home-shift-head">
+                <span class="home-status-pill" id="homeStatusPill">
+                    <span class="home-status-dot" aria-hidden="true"></span>
+                    <span class="home-status-text-wrap">
+                        <span class="home-status-label is-off">לא במשמרת</span>
+                        <span class="home-status-label is-on">משמרת פעילה</span>
                     </span>
-                    <span class="home-shift-meta">התחלה: <strong class="num">${escapeReportHtml(activeShift.startTime)}</strong></span>
+                </span>
+                <div class="home-shift-time-wrap">
+                    <span class="home-shift-start-label">התחלה:</span>
+                    <span class="home-clock-inline num" id="homeLiveClock">${activeShift ? escapeReportHtml(activeShift.startTime) : getNowHM(now)}</span>
                 </div>
-                <div class="home-timer-block">
-                    <div class="home-timer-value num" id="homeLiveTimer">${computeElapsedHMS(activeShift)}</div>
-                    <div class="home-timer-label">זמן משמרת נוכחי</div>
-                </div>
-                <button type="button" class="btn btn-end-shift" id="btnShiftToggle">
-                    <span class="icon icon-md">${ICONS.stop}</span>
-                    <span>יציאה ממשמרת</span>
-                </button>
             </div>
-        `
-        : `
-            <div class="card home-shift-card">
-                <div class="home-shift-head">
-                    <span class="badge badge-muted">
-                        <span class="badge-dot"></span>
-                        <span>לא במשמרת</span>
-                    </span>
-                    <span class="home-clock-inline num" id="homeLiveClock">${getNowHM(now)}</span>
+            <div class="home-timer-collapse" aria-hidden="${activeShift ? 'false' : 'true'}">
+                <div class="home-timer-collapse-inner">
+                    <div class="home-timer-block">
+                        <div class="home-timer-value num" id="homeLiveTimer">${activeShift ? computeElapsedHMS(activeShift) : '00:00:00'}</div>
+                        <div class="home-timer-label">זמן משמרת נוכחי</div>
+                    </div>
                 </div>
-                <button type="button" class="btn btn-primary btn-start-shift" id="btnShiftToggle">
-                    <span class="icon icon-md">${ICONS.play}</span>
-                    <span>כניסה למשמרת</span>
-                </button>
             </div>
-        `;
+            <button type="button" class="btn btn-shift-toggle" id="btnShiftToggle">
+                <span class="icon icon-md" id="homeShiftBtnIcon">${activeShift ? ICONS.stop : ICONS.play}</span>
+                <span id="homeShiftBtnText">${activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת'}</span>
+            </button>
+        </div>
+    `;
 
     // 2. Monthly Snapshot Card HTML
     const monthSubText = stats.count === 0
@@ -226,50 +220,89 @@ export function renderHomeView(root, ctx) {
         `;
     }
 
-    root.innerHTML = `
-        <section class="view-section">
-            <div class="home-topbar">
-                <div class="home-greeting-wrap">
-                    <div class="home-mini-logo">${getRailShiftLogoSvg('top')}</div>
-                    <div>
-                        <div class="home-greeting-title">${escapeReportHtml(greeting)}, ${escapeReportHtml(displayName)}</div>
-                        <div class="home-greeting-sub">${escapeReportHtml(todayStr)}</div>
+    const existingCard = root.querySelector('#homeShiftCard');
+    if (existingCard) {
+        // In-place update preserves the shift card DOM so CSS morph transitions play smoothly
+        const clockEl = existingCard.querySelector('#homeLiveClock');
+        const timerEl = existingCard.querySelector('#homeLiveTimer');
+        const collapseEl = existingCard.querySelector('.home-timer-collapse');
+        const btnIcon = existingCard.querySelector('#homeShiftBtnIcon');
+        const btnText = existingCard.querySelector('#homeShiftBtnText');
+
+        if (clockEl) clockEl.textContent = activeShift ? activeShift.startTime : getNowHM(now);
+        if (timerEl && activeShift) timerEl.textContent = computeElapsedHMS(activeShift);
+        if (collapseEl) collapseEl.setAttribute('aria-hidden', activeShift ? 'false' : 'true');
+        if (btnIcon) btnIcon.innerHTML = activeShift ? ICONS.stop : ICONS.play;
+        if (btnText) btnText.textContent = activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת';
+
+        existingCard.classList.toggle('is-active', Boolean(activeShift));
+
+        const snapWrap = root.querySelector('#homeSnapshotWrap');
+        if (snapWrap) {
+            snapWrap.innerHTML = snapshotHtml;
+            const snapCard = snapWrap.querySelector('#homeSnapshotCard');
+            if (snapCard) snapCard.addEventListener('click', onOpenCalendar);
+        }
+        const recentWrap = root.querySelector('#homeRecentWrap');
+        if (recentWrap) {
+            recentWrap.innerHTML = recentHtml;
+            const recentCard = recentWrap.querySelector('#homeRecentCard');
+            if (recentCard) {
+                recentCard.addEventListener('click', () => {
+                    if (ctx.onOpenDate && latestShift && latestShift.date) {
+                        ctx.onOpenDate(latestShift.date);
+                    } else {
+                        onOpenCalendar();
+                    }
+                });
+            }
+        }
+    } else {
+        root.innerHTML = `
+            <section class="view-section">
+                <div class="home-topbar">
+                    <div class="home-greeting-wrap">
+                        <div class="home-mini-logo">${getRailShiftLogoSvg('top')}</div>
+                        <div>
+                            <div class="home-greeting-title">${escapeReportHtml(greeting)}, ${escapeReportHtml(displayName)}</div>
+                            <div class="home-greeting-sub">${escapeReportHtml(todayStr)}</div>
+                        </div>
                     </div>
+                    <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
+                        ${avatarHtml}
+                        <span class="avatar-status-dot is-${isLoggedIn ? connectionStatus : 'offline'}" id="homeConnDot" aria-hidden="true"></span>
+                    </button>
                 </div>
-                <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
-                    ${avatarHtml}
-                    <span class="avatar-status-dot is-${isLoggedIn ? connectionStatus : 'offline'}" id="homeConnDot" aria-hidden="true"></span>
-                </button>
-            </div>
 
-            ${shiftCardHtml}
-            ${snapshotHtml}
-            ${recentHtml}
-        </section>
-    `;
+                ${shiftCardHtml}
+                <div id="homeSnapshotWrap">${snapshotHtml}</div>
+                <div id="homeRecentWrap">${recentHtml}</div>
+            </section>
+        `;
 
-    // Wire events
-    root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);
-    root.querySelector('#homeSnapshotCard').addEventListener('click', onOpenCalendar);
-    const recentCard = root.querySelector('#homeRecentCard');
-    if (recentCard) {
-        recentCard.addEventListener('click', () => {
-            if (ctx.onOpenDate && latestShift && latestShift.date) {
-                ctx.onOpenDate(latestShift.date);
+        // Wire static events on initial mount
+        root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);
+        root.querySelector('#homeSnapshotCard').addEventListener('click', onOpenCalendar);
+        const recentCard = root.querySelector('#homeRecentCard');
+        if (recentCard) {
+            recentCard.addEventListener('click', () => {
+                if (ctx.onOpenDate && latestShift && latestShift.date) {
+                    ctx.onOpenDate(latestShift.date);
+                } else {
+                    onOpenCalendar();
+                }
+            });
+        }
+
+        root.querySelector('#btnShiftToggle').addEventListener('click', async () => {
+            const currentActive = getActiveShift(ctx.getShifts());
+            if (currentActive) {
+                await handleLiveEnd(currentActive, ctx);
             } else {
-                onOpenCalendar();
+                await handleLiveStart(ctx);
             }
         });
     }
-
-    root.querySelector('#btnShiftToggle').addEventListener('click', async () => {
-        const currentActive = getActiveShift(ctx.getShifts());
-        if (currentActive) {
-            await handleLiveEnd(currentActive, ctx);
-        } else {
-            await handleLiveStart(ctx);
-        }
-    });
 
     // Live 1-second tick for timer or inline clock
     homeTickInterval = setInterval(() => {

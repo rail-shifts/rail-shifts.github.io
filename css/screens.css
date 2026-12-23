@@ -809,9 +809,9 @@
 .home-shift-card {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 0;
     padding: 18px;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    transition: border-color 0.34s ease, background-color 0.34s ease;
 }
 
 .home-shift-card.is-active {
@@ -824,27 +824,117 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    min-height: 36px;
+    margin-bottom: 16px;
 }
 
-.home-clock-inline {
-    font-size: 1.55rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--text-primary);
-}
-
-.home-shift-meta {
-    font-size: 0.86rem;
+.home-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-full);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    background: var(--surface-subtle);
     color: var(--text-secondary);
-    font-weight: 600;
+    border: 1px solid var(--border);
+    transition: background-color 0.32s ease, color 0.32s ease, border-color 0.32s ease;
 }
 
-.pulse-dot {
+.home-shift-card.is-active .home-status-pill {
+    background: var(--success-soft);
+    color: var(--success);
+    border-color: transparent;
+}
+
+.home-status-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--text-secondary);
+    transition: background-color 0.32s ease;
+}
+
+.home-shift-card.is-active .home-status-dot {
     background: var(--success);
     animation: rs-pulse 1.6s ease-in-out infinite;
+}
+
+.home-status-text-wrap {
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+}
+
+.home-status-label {
+    white-space: nowrap;
+    overflow: hidden;
+    transition: max-width 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.home-status-label.is-off {
+    max-width: 110px;
+    opacity: 1;
+}
+
+.home-status-label.is-on {
+    max-width: 0;
+    opacity: 0;
+}
+
+.home-shift-card.is-active .home-status-label.is-off {
+    max-width: 0;
+    opacity: 0;
+}
+
+.home-shift-card.is-active .home-status-label.is-on {
+    max-width: 120px;
+    opacity: 1;
+}
+
+.home-shift-time-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 32px;
+}
+
+.home-shift-start-label {
+    font-size: 0.86rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    max-width: 0;
+    opacity: 0;
+    margin-left: 0;
+    transition: max-width 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, margin-left 0.34s ease;
+}
+
+.home-shift-card.is-active .home-shift-start-label {
+    max-width: 64px;
+    opacity: 1;
+    margin-left: 5px;
+}
+
+.home-clock-inline {
+    display: inline-block;
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--text-primary);
+    transition: font-size 0.36s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
+}
+
+.home-shift-card.is-active .home-clock-inline {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--text-secondary);
 }
 
 @keyframes rs-pulse {
@@ -852,9 +942,25 @@
     50% { opacity: 0.45; transform: scale(0.8); }
 }
 
+.home-timer-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+}
+
+.home-shift-card.is-active .home-timer-collapse {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.home-timer-collapse-inner {
+    overflow: hidden;
+}
+
 .home-timer-block {
     text-align: center;
-    padding: 6px 0 2px;
+    padding: 4px 0 18px;
 }
 
 .home-timer-value {
@@ -872,22 +978,22 @@
     margin-top: 4px;
 }
 
-.btn-start-shift {
+.btn-shift-toggle {
     height: 52px;
     font-size: 1.04rem;
     border-radius: var(--radius-md);
-    box-shadow: 0 4px 14px var(--brand-border);
-}
-
-.btn-end-shift {
-    height: 52px;
-    font-size: 1.04rem;
-    border-radius: var(--radius-md);
-    background: var(--danger);
+    background: var(--brand);
     color: #FFFFFF;
+    box-shadow: 0 4px 14px var(--brand-border);
+    transition: background-color 0.32s ease, box-shadow 0.32s ease, transform 0.12s ease, opacity 0.15s ease;
 }
 
-.btn-end-shift:active {
+.home-shift-card.is-active .btn-shift-toggle {
+    background: var(--danger);
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.22);
+}
+
+.btn-shift-toggle:active {
     transform: scale(0.98);
     opacity: 0.92;
 }
