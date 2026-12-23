@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v272';
+const CACHE_NAME = 'mishmarot-v273';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -44,6 +44,12 @@ const urlsToCache = [
   '/assets/avatars/guest.jpg'
 ];
 
+const CACHEABLE_EXTERNAL_HOSTS = new Set([
+  'www.gstatic.com',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com'
+]);
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
@@ -66,7 +72,36 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch (_) {
+    return;
+  }
+
+  const isSameOrigin = url.origin === self.location.origin;
+  const isCacheableExternal = CACHEABLE_EXTERNAL_HOSTS.has(url.hostname);
+  if (!isSameOrigin && !isCacheableExternal) return;
+
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(req)
+      .then((res) => {
+        if (res && (res.status === 200 || res.type === 'opaque')) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(async () => {
+        const cached = await caches.match(req, { ignoreSearch: isSameOrigin });
+        if (cached) return cached;
+        if (req.mode === 'navigate') {
+          return caches.match('/index.html');
+        }
+        return Response.error();
+      })
   );
 });
