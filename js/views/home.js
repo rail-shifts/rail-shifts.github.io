@@ -156,7 +156,7 @@ export function renderHomeView(root, ctx) {
             </div>
             <div class="home-stats-grid">
                 <div class="home-stat-cell">
-                    <span class="home-stat-label">עבודה</span>
+                    <span class="home-stat-label"><span class="stat-dot dot-work"></span>עבודה</span>
                     <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.workMins))}</span>
                 </div>
                 <div class="home-stat-cell">

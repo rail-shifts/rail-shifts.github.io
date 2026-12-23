@@ -217,6 +217,47 @@ export function renderCalendarView(root, ctx) {
     const isOtherMonth = calState.monthKey !== todayMonthKey;
     const todayDayNum = Number(todayYmd.split('-')[2]);
 
+    const monthTotals = computeMonthTotals(shifts, calState.monthKey);
+    const countLabel = monthTotals.count === 0
+        ? 'אין משמרות'
+        : (monthTotals.count === 1 ? 'משמרת אחת' : `${monthTotals.count} משמרות`);
+
+    const ringRadius = 30;
+    const ringCirc = Number((2 * Math.PI * ringRadius).toFixed(2));
+    const calcRingPct = (mins, maxMins) => {
+        if (!mins || mins <= 0) return 0;
+        return Math.max(0.06, Math.min(1, mins / Math.max(1, maxMins)));
+    };
+    const workPct = calcRingPct(monthTotals.workMins, 182 * 60);
+    const premBase = monthTotals.workMins > 0 ? monthTotals.workMins : 60 * 60;
+    const premPct = calcRingPct(monthTotals.premMins, premBase);
+    const naltPct = calcRingPct(monthTotals.naltMins, 20 * 60);
+
+    const buildRingItem = ({ key, label, mins, pct }) => {
+        const targetOffset = Number((ringCirc * (1 - pct)).toFixed(2));
+        return `
+            <div class="cal-ring-item is-${key} ${mins === 0 ? 'is-empty' : ''}">
+                <div class="cal-ring-wrap">
+                    <svg class="cal-ring-svg" viewBox="0 0 76 76" aria-hidden="true">
+                        <circle class="cal-ring-track" cx="38" cy="38" r="${ringRadius}" />
+                        <circle class="cal-ring-fill" cx="38" cy="38" r="${ringRadius}"
+                            stroke-dasharray="${ringCirc}"
+                            stroke-dashoffset="${ringCirc}"
+                            data-target-offset="${targetOffset}" />
+                    </svg>
+                    <span class="cal-ring-val num">${formatMinutesClock(mins)}</span>
+                </div>
+                <span class="cal-ring-label">${label}</span>
+            </div>
+        `;
+    };
+
+    const ringsHtml = [
+        buildRingItem({ key: 'work', label: 'עבודה', mins: monthTotals.workMins, pct: workPct }),
+        buildRingItem({ key: 'prem', label: 'פרמיה', mins: monthTotals.premMins, pct: premPct }),
+        buildRingItem({ key: 'nalt', label: 'נל״ת', mins: monthTotals.naltMins, pct: naltPct })
+    ].join('');
+
     root.innerHTML = `
         <section class="calendar-screen">
             <div class="cal-header">
@@ -253,10 +294,6 @@ export function renderCalendarView(root, ctx) {
                         </div>
                         ` : ''}
                     </div>
-
-                    <button type="button" class="icon-btn cal-action-btn" id="btnCalSummary" aria-label="סיכום חודשי והפקת דוח" title="סיכום חודשי">
-                        <span class="icon icon-md">${ICONS.barChart}</span>
-                    </button>
                 </div>
             </div>
 
@@ -277,6 +314,31 @@ export function renderCalendarView(root, ctx) {
                 </button>
             </div>
             ` : ''}
+
+            <div class="card cal-summary-card" id="calSummaryCard">
+                <div class="cal-summary-head">
+                    <div class="cal-summary-title-group">
+                        <span class="cal-summary-title">סיכום חודשי</span>
+                        <span class="cal-summary-count-pill">${escapeReportHtml(countLabel)}</span>
+                    </div>
+                    <button type="button" class="cal-pdf-btn" id="btnCalExportPdf" ${monthTotals.count === 0 ? 'disabled' : ''} aria-label="הפקת דוח חודשי PDF">
+                        <span class="icon icon-sm">${ICONS.share}</span>
+                        <span>דוח PDF</span>
+                    </button>
+                </div>
+                <div class="cal-rings-grid">
+                    ${ringsHtml}
+                </div>
+                ${monthTotals.instMins > 0 ? `
+                <div class="cal-summary-inst-row">
+                    <span class="cal-summary-inst-label">
+                        <span class="icon icon-sm" style="color:var(--instructor)">${ICONS.graduationCap}</span>
+                        <span>פרמיית הדרכה</span>
+                    </span>
+                    <span class="cal-summary-inst-val num">${formatMinutesClock(monthTotals.instMins)}</span>
+                </div>
+                ` : ''}
+            </div>
         </section>
     `;
 
@@ -338,14 +400,20 @@ export function renderCalendarView(root, ctx) {
         });
     }
 
-    // Wire Monthly Summary & PDF sheet
-    const summaryBtn = root.querySelector('#btnCalSummary');
-    summaryBtn.addEventListener('click', () => {
-        summaryBtn.classList.add('is-active');
-        openMonthlySummarySheet(calState.monthKey, getShifts(), onNotify, () => {
-            summaryBtn.classList.remove('is-active');
+    // Animate SVG summary rings smoothly into place
+    requestAnimationFrame(() => {
+        root.querySelectorAll('.cal-ring-fill[data-target-offset]').forEach(circle => {
+            circle.style.strokeDashoffset = circle.dataset.targetOffset;
         });
     });
+
+    // Wire inline Monthly PDF export button
+    const exportPdfBtn = root.querySelector('#btnCalExportPdf');
+    if (exportPdfBtn) {
+        exportPdfBtn.addEventListener('click', () => {
+            exportMonthReport(getShifts(), calState.monthKey, onNotify);
+        });
+    }
 
     // Wire Day clicks -> Day Detail Bottom Sheet
     root.querySelectorAll('.cal-cell[data-ymd]').forEach(cellBtn => {
@@ -714,82 +782,5 @@ function openMonthPickerSheet(calState, shifts, onSelectMonth) {
 
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     render();
-    requestAnimationFrame(() => overlay.classList.add('open'));
-}
-
-function openMonthlySummarySheet(monthKey, shifts, onNotify, onClose = null) {
-    const existing = document.getElementById('monthlySummarySheet');
-    if (existing) existing.remove();
-
-    const totals = computeMonthTotals(shifts, monthKey);
-    const title = formatMonthName(monthKey);
-    const countText = totals.count === 0 ? 'אין משמרות בחודש זה' : (totals.count === 1 ? 'משמרת אחת' : `${totals.count} משמרות`);
-
-    const overlay = document.createElement('div');
-    overlay.id = 'monthlySummarySheet';
-    overlay.className = 'modal-backdrop';
-    overlay.innerHTML = `
-        <div class="sheet-panel" role="dialog" aria-modal="true">
-            <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
-            <div class="modal-head">
-                <div>
-                    <h2 class="modal-head-title">סיכום ${escapeReportHtml(title)}</h2>
-                    <div style="font-size:0.82rem; color:var(--text-muted);">${countText}</div>
-                </div>
-                <button type="button" class="icon-btn" id="btnCloseSummary" aria-label="סגירה" style="width:36px; height:36px;">
-                    <span class="icon icon-md">${ICONS.x}</span>
-                </button>
-            </div>
-            <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
-                <div class="home-stats-grid">
-                    <div class="home-stat-cell">
-                        <span class="home-stat-label">עבודה</span>
-                        <span class="home-stat-val num">${formatMinutesClock(totals.workMins)}</span>
-                    </div>
-                    <div class="home-stat-cell">
-                        <span class="home-stat-label"><span class="stat-dot dot-prem"></span>פרמיה</span>
-                        <span class="home-stat-val num">${formatMinutesClock(totals.premMins)}</span>
-                    </div>
-                    <div class="home-stat-cell">
-                        <span class="home-stat-label"><span class="stat-dot dot-nalt"></span>נל״ת</span>
-                        <span class="home-stat-val num">${formatMinutesClock(totals.naltMins)}</span>
-                    </div>
-                </div>
-                ${totals.instMins > 0 ? `
-                <div class="card card-tight" style="display:flex; align-items:center; justify-content:space-between;">
-                    <span style="display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:0.9rem;">
-                        <span class="icon icon-sm" style="color:var(--instructor)">${ICONS.graduationCap}</span>
-                        <span>סה״כ פרמיית הדרכה</span>
-                    </span>
-                    <span class="num" style="font-weight:800;">${formatMinutesClock(totals.instMins)}</span>
-                </div>` : ''}
-                <button type="button" class="btn btn-primary" id="btnExportMonthPdf" ${totals.count === 0 ? 'disabled' : ''}>
-                    <span class="icon icon-md">${ICONS.share}</span>
-                    <span>הפק דוח חודשי (PDF)</span>
-                </button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(overlay);
-    document.body.classList.add('no-scroll');
-
-    let closed = false;
-    const close = () => {
-        if (closed) return;
-        closed = true;
-        overlay.classList.remove('open');
-        overlay.classList.add('closing');
-        document.body.classList.remove('no-scroll');
-        if (typeof onClose === 'function') onClose();
-        setTimeout(() => overlay.remove(), 230);
-    };
-
-    attachSwipeToClose(overlay.querySelector('.sheet-panel'), close);
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-    overlay.querySelector('#btnCloseSummary').addEventListener('click', close);
-    overlay.querySelector('#btnExportMonthPdf').addEventListener('click', () => {
-        exportMonthReport(shifts, monthKey, onNotify);
-    });
-
     requestAnimationFrame(() => overlay.classList.add('open'));
 }

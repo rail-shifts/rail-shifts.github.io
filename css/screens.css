@@ -937,6 +937,7 @@
     flex-shrink: 0;
 }
 
+.dot-work { background: var(--brand); }
 .dot-prem { background: var(--prem); }
 .dot-nalt { background: var(--nalt); }
 
@@ -1449,6 +1450,176 @@
 .cal-dot.dot-nalt { background: var(--nalt); }
 .cal-dot.dot-inst { background: var(--instructor); }
 .cal-dot.dot-danger { background: var(--danger); }
+
+/* Inline Monthly Summary Rings Card (Below Calendar) */
+.cal-summary-card {
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cal-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cal-summary-title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.cal-summary-title {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.cal-summary-count-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    padding: 2px 9px;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+}
+
+.cal-pdf-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-full);
+    background: var(--brand-soft);
+    color: var(--brand);
+    border: 1px solid transparent;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.cal-pdf-btn:active:not(:disabled) {
+    transform: scale(0.96);
+    opacity: 0.8;
+}
+
+.cal-pdf-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.cal-rings-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    align-items: start;
+}
+
+.cal-ring-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+}
+
+.cal-ring-wrap {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cal-ring-svg {
+    width: 76px;
+    height: 76px;
+    transform: rotate(-90deg);
+    overflow: visible;
+}
+
+.cal-ring-track {
+    fill: none;
+    stroke: var(--surface-subtle);
+    stroke-width: 6;
+}
+
+.cal-ring-fill {
+    fill: none;
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cal-ring-item.is-work .cal-ring-fill {
+    stroke: var(--brand);
+    filter: drop-shadow(0 0 4px rgba(0, 122, 255, 0.22));
+}
+
+.cal-ring-item.is-prem .cal-ring-fill {
+    stroke: var(--prem);
+    filter: drop-shadow(0 0 4px rgba(124, 58, 237, 0.22));
+}
+
+.cal-ring-item.is-nalt .cal-ring-fill {
+    stroke: var(--nalt);
+    filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.22));
+}
+
+.cal-ring-item.is-empty .cal-ring-fill {
+    opacity: 0;
+}
+
+.cal-ring-val {
+    position: absolute;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.cal-ring-item.is-empty .cal-ring-val {
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
+.cal-ring-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.cal-summary-inst-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.cal-summary-inst-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--text-secondary);
+}
+
+.cal-summary-inst-val {
+    font-weight: 800;
+    color: var(--text-primary);
+}
 
 /* Day Detail Bottom Sheet */
 .sheet-handle-zone {
