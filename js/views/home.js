@@ -314,8 +314,8 @@ async function handleLiveStart(ctx) {
         notes: ''
     };
 
-    await ctx.onSaveShift(newShift, true);
     playSound('checkIn');
+    await ctx.onSaveShift(newShift, true);
     ctx.onNotify('משמרת התחילה בהצלחה');
 
     if (unclosedPrior) {
@@ -392,7 +392,7 @@ async function handleLiveEnd(active, ctx) {
         updated.premEndTime = prem.end;
     }
 
-    await ctx.onSaveShift(updated, false);
     playSound('success');
+    await ctx.onSaveShift(updated, false);
     ctx.onNotify('המשמרת הסתיימה ונשמרה');
 }

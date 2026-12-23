@@ -434,10 +434,10 @@ export function openShiftModal({
         };
 
         close();
+        playSound('success');
         if (typeof onSave === 'function') {
             await onSave(savedObj, !isEdit);
         }
-        playSound('success');
         if (typeof onNotify === 'function') {
             onNotify(isEdit ? 'המשמרת עודכנה' : 'המשמרת נשמרה בהצלחה');
         }
