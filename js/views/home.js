@@ -163,7 +163,7 @@ export function renderHomeView(root, ctx) {
 
     // 1. Check-in / Active Shift Card + Attached Pre-Shift Sub-Drawer
     const shiftCardHtml = `
-        <div class="home-shift-group">
+        <div class="home-shift-group ${activeShift ? 'is-active' : ''}" id="homeShiftGroup">
             <div class="card home-shift-card ${activeShift ? 'is-active' : ''}" id="homeShiftCard">
                 <div class="home-shift-head">
                     <span class="home-status-pill" id="homeStatusPill">
@@ -192,13 +192,18 @@ export function renderHomeView(root, ctx) {
                 </button>
             </div>
             <div class="home-pre-drawer" id="homePreDrawer" aria-hidden="${activeShift ? 'true' : 'false'}">
-                <div class="home-pre-drawer-inner">
-                    <div class="home-pre-drawer-surface">
-                        <div class="home-pre-fields">
+                <div class="home-pre-drawer-surface">
+                    <div class="home-pre-fields">
+                        <div class="home-pre-row">
                             <label class="home-pre-label" for="homePreSiddur">סידור</label>
-                            <input type="text" class="home-pre-input" id="homePreSiddur" placeholder="אופציונלי" maxlength="24" autocomplete="off">
+                            <input type="text" class="home-pre-input home-pre-siddur" id="homePreSiddur" placeholder="אופציונלי" maxlength="24" autocomplete="off">
+                        </div>
+                        <div class="home-pre-row">
                             <label class="home-pre-label" for="homePreStartTime">שעת כניסה ידנית</label>
-                            <input type="time" class="home-pre-input home-pre-time num" id="homePreStartTime" value="" aria-label="שעת כניסה ידנית">
+                            <div class="home-time-wrap" id="homeTimeWrap">
+                                <span class="home-time-placeholder num" aria-hidden="true">--:--</span>
+                                <input type="time" class="home-pre-input home-pre-time num" id="homePreStartTime" value="" aria-label="שעת כניסה ידנית">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -302,6 +307,7 @@ export function renderHomeView(root, ctx) {
     const existingCard = root.querySelector('#homeShiftCard');
     if (existingCard) {
         // In-place update preserves the shift card DOM so CSS morph transitions play smoothly
+        const groupEl = root.querySelector('#homeShiftGroup');
         const clockEl = existingCard.querySelector('#homeLiveClock');
         const timerEl = existingCard.querySelector('#homeLiveTimer');
         const collapseEl = existingCard.querySelector('.home-timer-collapse');
@@ -316,6 +322,7 @@ export function renderHomeView(root, ctx) {
         if (btnIcon) btnIcon.innerHTML = activeShift ? ICONS.stop : ICONS.play;
         if (btnText) btnText.textContent = activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת';
 
+        if (groupEl) groupEl.classList.toggle('is-active', Boolean(activeShift));
         existingCard.classList.toggle('is-active', Boolean(activeShift));
         syncStatusPillWidth(existingCard, Boolean(activeShift));
 
@@ -323,8 +330,10 @@ export function renderHomeView(root, ctx) {
         if (!activeShift && preDrawerEl) {
             const siddurEl = preDrawerEl.querySelector('#homePreSiddur');
             const timeInput = preDrawerEl.querySelector('#homePreStartTime');
+            const timeWrap = preDrawerEl.querySelector('#homeTimeWrap');
             if (siddurEl) siddurEl.value = '';
             if (timeInput) timeInput.value = '';
+            if (timeWrap) timeWrap.classList.remove('has-value');
         }
 
         const healthWrap = root.querySelector('#homeHealthWrap');
@@ -389,12 +398,21 @@ export function renderHomeView(root, ctx) {
 
         // Silent clamp on manual start time if a future time was entered (empty stays empty)
         const timeInput = root.querySelector('#homePreStartTime');
+        const timeWrap = root.querySelector('#homeTimeWrap');
         if (timeInput) {
+            const syncHasVal = () => {
+                if (timeWrap) timeWrap.classList.toggle('has-value', Boolean(timeInput.value));
+            };
             const enforceClamp = () => {
-                if (!timeInput.value) return;
+                if (!timeInput.value) {
+                    syncHasVal();
+                    return;
+                }
                 const clamped = clampManualStartTime(timeInput.value);
                 if (timeInput.value !== clamped) timeInput.value = clamped;
+                syncHasVal();
             };
+            timeInput.addEventListener('input', syncHasVal);
             timeInput.addEventListener('change', enforceClamp);
             timeInput.addEventListener('blur', enforceClamp);
         }
