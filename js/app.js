@@ -439,12 +439,10 @@ function renderProfileSettingsView(root) {
 
         const verifyBannerHtml = showFloatingVerifyBanner ? `
             <div class="verify-floating-banner" id="profileVerifyBanner" role="button" tabindex="0" aria-label="לחץ לאימות המייל">
-                <div class="verify-floating-main">
-                    <span class="verify-floating-icon"><span class="icon icon-md">${ICONS.mail}</span></span>
-                    <div class="verify-floating-text">
-                        <div class="verify-floating-title">לחץ לאימות המייל</div>
-                        <div class="verify-floating-sub">נדרש לשחזור סיסמה בעתיד</div>
-                    </div>
+                <span class="verify-floating-icon"><span class="icon icon-sm">${ICONS.mail}</span></span>
+                <div class="verify-floating-text">
+                    <div class="verify-floating-title">לחץ לאימות המייל</div>
+                    <div class="verify-floating-sub">נדרש לשחזור סיסמה בעתיד</div>
                 </div>
                 <button type="button" class="verify-floating-close" id="btnDismissVerifyBanner" aria-label="סגירה">
                     <span class="icon icon-sm">${ICONS.x}</span>
@@ -461,10 +459,8 @@ function renderProfileSettingsView(root) {
                             }
                         </div>
                         <div class="profile-detail-row">
-                            <div class="profile-detail-label-group">
-                                <span class="profile-detail-label">אימייל</span>
-                                ${needsEmailVerify ? `<button type="button" class="verify-status-pill" id="btnVerifyEmailPill">טרם אומת</button>` : ''}
-                            </div>
+                            <span class="profile-detail-label">אימייל</span>
+                            ${needsEmailVerify ? `<button type="button" class="verify-status-pill" id="btnVerifyEmailPill">טרם אומת</button>` : ''}
                             <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'} ${editing ? 'is-locked' : ''}">
                                 <span>${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
                             </span>
