@@ -40,9 +40,48 @@ import { openAvatarPickerModal, openAvatarLightbox, resolveAvatarSrc } from './v
 const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
 const LAST_USER_KEY = 'railway_last_user';
+const CACHED_USER_KEY = 'railshift_cached_user_v1';
 const NOTIF_PREFS_KEY = 'railshift_notif_prefs';
 const VERIFY_BANNER_DISMISSED_KEY = 'railshift_verify_banner_dismissed_until';
 const HOME_STATIONS = ['אשדוד', 'דימונה', 'חיפה'];
+
+function loadCachedUser() {
+    try {
+        const raw = localStorage.getItem(CACHED_USER_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.uid) return null;
+        return {
+            uid: String(parsed.uid),
+            email: typeof parsed.email === 'string' ? parsed.email : '',
+            displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
+            photoURL: typeof parsed.photoURL === 'string' ? parsed.photoURL : '',
+            emailVerified: Boolean(parsed.emailVerified),
+            isCachedSession: true
+        };
+    } catch (_) {
+        return null;
+    }
+}
+
+function saveCachedUser(user) {
+    if (!user || !user.uid) return;
+    try {
+        localStorage.setItem(CACHED_USER_KEY, JSON.stringify({
+            uid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || '',
+            photoURL: user.photoURL || '',
+            emailVerified: Boolean(user.emailVerified)
+        }));
+    } catch (_) {}
+}
+
+function clearCachedUser() {
+    try {
+        localStorage.removeItem(CACHED_USER_KEY);
+    } catch (_) {}
+}
 
 function isVerifyBannerDismissed() {
     try {
@@ -172,19 +211,20 @@ function saveLocalShifts(list) {
 }
 
 async function upsertShift(shiftObj, isNew = false) {
+    const stampedShift = { ...shiftObj, updatedAt: Date.now() };
     const next = [...state.shifts];
-    const idx = next.findIndex(s => String(s.id) === String(shiftObj.id));
+    const idx = next.findIndex(s => String(s.id) === String(stampedShift.id));
     if (idx !== -1 && !isNew) {
-        next[idx] = shiftObj;
+        next[idx] = stampedShift;
     } else {
-        next.unshift(shiftObj);
+        next.unshift(stampedShift);
     }
     saveLocalShifts(next);
-    if (shiftObj.date) {
-        state.calendar.monthKey = shiftObj.date.substring(0, 7);
+    if (stampedShift.date) {
+        state.calendar.monthKey = stampedShift.date.substring(0, 7);
     }
     if (state.user) {
-        try { await saveShiftToCloud(state.user.uid, shiftObj); } catch (e) { console.warn('[Sync] save error:', e); }
+        try { await saveShiftToCloud(state.user.uid, stampedShift); } catch (e) { console.warn('[Sync] save error:', e); }
     }
     if (state.currentView === 'home' || state.currentView === 'calendar') renderAppShell();
 }
@@ -253,46 +293,51 @@ function hideSplash() {
 }
 
 async function syncUserData(user) {
-    const localShifts = loadLocalShifts();
+    const initialLocal = loadLocalShifts();
 
     if (isTestEnvironment) {
-        saveLocalShifts(localShifts);
-        return;
+        saveLocalShifts(initialLocal);
+        return false;
     }
 
     try {
         const cloudShifts = await fetchCloudShifts(user.uid);
+        // Re-read local shifts AFTER cloud fetch so offline check-in/out actions made during startup are never overwritten
+        const freshLocal = loadLocalShifts();
+        const beforeSig = JSON.stringify(freshLocal);
         const lastUser = localStorage.getItem(LAST_USER_KEY);
         const isSameUser = lastUser === user.uid;
 
         if (isSameUser) {
-            const { mergedShifts, extraLocalShifts } = mergeCloudAndLocalShifts(cloudShifts, localShifts);
+            const { mergedShifts, extraLocalShifts } = mergeCloudAndLocalShifts(cloudShifts, freshLocal);
             for (const s of extraLocalShifts) {
                 try { await saveShiftToCloud(user.uid, s); } catch { /* noop */ }
             }
-            saveLocalShifts(mergedShifts.length > 0 ? mergedShifts : localShifts);
+            const nextShifts = mergedShifts.length > 0 ? mergedShifts : freshLocal;
+            saveLocalShifts(nextShifts);
             localStorage.setItem(LAST_USER_KEY, user.uid);
-            return;
+            return JSON.stringify(state.shifts) !== beforeSig;
         }
 
-        const analysis = analyzeSyncConflicts(cloudShifts, localShifts);
+        const analysis = analyzeSyncConflicts(cloudShifts, freshLocal);
         if (analysis.type === 'identical' || analysis.type === 'cloud_only') {
             saveLocalShifts(cloudShifts);
             localStorage.setItem(LAST_USER_KEY, user.uid);
-            return;
+            return JSON.stringify(state.shifts) !== beforeSig;
         }
 
         // Hide splash before showing interactive conflict modal
         hideSplash();
-        const { finalShifts, shouldUpdateCloud } = await resolveSyncConflictsUI(analysis, cloudShifts, localShifts);
+        const { finalShifts, shouldUpdateCloud } = await resolveSyncConflictsUI(analysis, cloudShifts, freshLocal);
         saveLocalShifts(finalShifts);
         localStorage.setItem(LAST_USER_KEY, user.uid);
         if (shouldUpdateCloud) {
             await replaceCloudShifts(user.uid, finalShifts, cloudShifts.map(s => s.id));
         }
+        return JSON.stringify(state.shifts) !== beforeSig;
     } catch (e) {
         console.warn('[Sync] Falling back to local shifts:', e);
-        saveLocalShifts(localShifts);
+        return false;
     }
 }
 
@@ -869,6 +914,7 @@ function renderProfileSettingsView(root) {
             if (isLoggedIn) {
                 try {
                     localStorage.removeItem(GUEST_MODE_KEY);
+                    clearCachedUser();
                     state.isGuest = false;
                     await signOutUser();
                     showToast('התנתקת מהחשבון');
@@ -1302,9 +1348,26 @@ function bootstrap() {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // Safety timeout (10s) only if Firebase Auth itself fails to settle on startup.
-    // Once we fall back to the login screen, auto-login is locked so background auth cannot hijack manual input.
-    const splashTimeout = setTimeout(async () => {
+    // True Offline-First boot: if user already has a cached local session (did not sign out),
+    // open the app immediately from local storage without ever blocking on network or falling back to login.
+    const cachedUser = loadCachedUser();
+    if (cachedUser) {
+        state.user = cachedUser;
+        window.currentUser = cachedUser;
+        state.isGuest = false;
+        state.profile = loadLocalProfile(cachedUser.uid);
+        state.shifts = loadLocalShifts();
+        state.initialized = true;
+        waitForInitialReady(resolveAvatarSrc(cachedUser, state.profile)).then(() => {
+            if (state.user && state.user.uid === cachedUser.uid) {
+                renderAppShell();
+                hideSplashAfterPaint();
+            }
+        });
+    }
+
+    // Safety timeout (10s) ONLY when there is no cached session and Firebase Auth itself fails to settle.
+    const splashTimeout = cachedUser ? null : setTimeout(async () => {
         if (!state.initialized) {
             state.initialized = true;
             await waitForInitialReady('');
@@ -1322,42 +1385,44 @@ function bootstrap() {
     // Wait for Firebase Auth local persistence to settle before observing
     waitForAuthReady().finally(() => {
         observeAuth(async (user) => {
-            clearTimeout(splashTimeout);
+            if (splashTimeout) clearTimeout(splashTimeout);
 
             // If startup already timed out and showed the manual login screen, never hijack the user mid-typing
             if (authAutoBlocked) {
                 return;
             }
 
-            state.user = user;
-            window.currentUser = user;
-
             if (user) {
+                const alreadyBootedSameUser = Boolean(state.initialized && state.user && state.user.uid === user.uid);
+                saveCachedUser(user);
+                state.user = user;
+                window.currentUser = user;
                 state.isGuest = false;
                 localStorage.removeItem(GUEST_MODE_KEY);
                 state.profile = loadLocalProfile(user.uid);
                 state.shifts = loadLocalShifts();
 
-                // Offline-First: open the app immediately from local storage without blocking splash on cloud calls
-                await waitForInitialReady(resolveAvatarSrc(user, state.profile));
-                state.initialized = true;
-                if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings') {
-                    state.currentView = 'home';
+                if (!alreadyBootedSameUser) {
+                    await waitForInitialReady(resolveAvatarSrc(user, state.profile));
+                    state.initialized = true;
+                    if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings') {
+                        state.currentView = 'home';
+                    }
+                    renderAppShell();
+                    hideSplashAfterPaint();
                 }
-                renderAppShell();
-                hideSplashAfterPaint();
 
-                // Background cloud sync (merges safely via conflict resolver without overwriting local edits)
+                // Background cloud sync (merges safely via updatedAt/endTime + conflict resolver; zero visual flicker if unchanged)
                 const activeUid = user.uid;
                 Promise.allSettled([
                     checkInstructorPermission(activeUid),
                     fetchUserProfile(activeUid),
                     syncUserData(user),
                     !user.emailVerified ? reloadAuthUser(user) : Promise.resolve()
-                ]).then(([instRes, profRes]) => {
+                ]).then(([instRes, profRes, syncRes]) => {
                     if (!state.user || state.user.uid !== activeUid) return;
 
-                    let needsRerender = false;
+                    let needsRerender = Boolean(syncRes.status === 'fulfilled' && syncRes.value === true);
                     if (instRes.status === 'fulfilled' && instRes.value !== state.isInstructor) {
                         state.isInstructor = Boolean(instRes.value);
                         window.isUserInstructor = state.isInstructor;
@@ -1388,6 +1453,7 @@ function bootstrap() {
                         }
                     }
 
+                    saveCachedUser(state.user);
                     recordAppUser(user);
 
                     if (needsRerender && !state.profileEditMode) {
@@ -1395,6 +1461,9 @@ function bootstrap() {
                     }
                 });
             } else {
+                clearCachedUser();
+                state.user = null;
+                window.currentUser = null;
                 state.isInstructor = false;
                 state.profile = { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' };
                 window.isUserInstructor = false;

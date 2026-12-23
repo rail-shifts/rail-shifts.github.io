@@ -872,24 +872,43 @@ function calculateOverlapsForShifts(shiftsList) {
 }
 
 function mergeCloudAndLocalShifts(cloudShifts = [], localShifts = [], nowMs = Date.now()) {
-    const cloudIds = new Set((cloudShifts || []).map(s => String(s.id)));
-    const merged = Array.isArray(cloudShifts) ? [...cloudShifts] : [];
-
-    const extraLocalShifts = (localShifts || []).filter(s => {
-        if (!s || !s.id || cloudIds.has(String(s.id))) return false;
-        const isActive = s.startTime && !s.endTime;
-        const isRecentlyCreated = s.startTimestamp && (nowMs - s.startTimestamp < 300000);
-        return isActive || isRecentlyCreated;
+    const localMap = new Map();
+    (localShifts || []).forEach(s => {
+        if (s && s.id) localMap.set(String(s.id), s);
     });
 
-    if (extraLocalShifts.length > 0) {
-        merged.unshift(...extraLocalShifts);
-    }
+    const cloudIds = new Set();
+    const extraLocalShifts = [];
+    const merged = (cloudShifts || []).map(cs => {
+        if (!cs || !cs.id) return cs;
+        const id = String(cs.id);
+        cloudIds.add(id);
+        const ls = localMap.get(id);
+        if (!ls) return cs;
 
-    return {
-        mergedShifts: merged,
-        extraLocalShifts: extraLocalShifts
-    };
+        const localClosedCloudOpen = Boolean(ls.endTime && !cs.endTime);
+        const localNewer = Number(ls.updatedAt || 0) > Number(cs.updatedAt || 0);
+        if (localClosedCloudOpen || localNewer) {
+            extraLocalShifts.push(ls);
+            return ls;
+        }
+        return cs;
+    });
+
+    (localShifts || []).forEach(s => {
+        if (!s || !s.id || cloudIds.has(String(s.id))) return;
+        const isActive = Boolean(s.startTime && !s.endTime);
+        const isRecent = Boolean(
+            (s.startTimestamp && (nowMs - s.startTimestamp < 300000)) ||
+            (s.updatedAt && (nowMs - s.updatedAt < 300000))
+        );
+        if (isActive || isRecent) {
+            extraLocalShifts.push(s);
+            merged.unshift(s);
+        }
+    });
+
+    return { mergedShifts: merged, extraLocalShifts };
 }
 
 function normalizeSearchText(str) {
@@ -1153,7 +1172,10 @@ function runAllTests() {
             title: '8. מניעת דריסת משמרות בעת סנכרון ענן (mergeCloudAndLocalShifts)',
             tests: (() => {
                 const nowMs = 1700000000000;
-                const cloudShift = { id: 'c1', startTime: '07:00', endTime: '15:00', startTimestamp: nowMs - 3600000 };
+                const cloudShift = { id: 'c1', startTime: '07:00', endTime: '15:00', startTimestamp: nowMs - 3600000, updatedAt: nowMs - 100000 };
+                const cloudOpenShift = { id: 'c_open', startTime: '08:00', endTime: null, startTimestamp: nowMs - 7200000, updatedAt: nowMs - 7200000 };
+                const localClosedSame = { id: 'c_open', startTime: '08:00', endTime: '16:00', startTimestamp: nowMs - 7200000, updatedAt: nowMs - 1000 };
+                const localEditedSame = { id: 'c1', startTime: '07:00', endTime: '15:30', startTimestamp: nowMs - 3600000, updatedAt: nowMs - 500 };
                 const localActiveShift = { id: 'active_1', startTime: '20:00', endTime: null, startTimestamp: nowMs - 5000 };
                 const localRecentClosed = { id: 'recent_1', startTime: '15:00', endTime: '16:00', startTimestamp: nowMs - 60000 };
                 const localOldDeleted = { id: 'old_1', startTime: '08:00', endTime: '16:00', startTimestamp: nowMs - 86400000 };
@@ -1162,13 +1184,18 @@ function runAllTests() {
                 const res2 = mergeCloudAndLocalShifts([cloudShift], [cloudShift, localOldDeleted], nowMs);
                 const res3 = mergeCloudAndLocalShifts([cloudShift], [cloudShift, localRecentClosed], nowMs);
                 const res4 = mergeCloudAndLocalShifts([cloudShift], [cloudShift], nowMs);
+                const res5 = mergeCloudAndLocalShifts([cloudOpenShift], [localClosedSame], nowMs);
+                const res6 = mergeCloudAndLocalShifts([cloudShift], [localEditedSame], nowMs);
 
                 return [
                     { desc: 'משמרת פעילה שנוצרה מקומית נשמרת ולא נדרסת על ידי סנכרון ענן', actual: res1.mergedShifts.some(s => s.id === 'active_1'), expected: true },
                     { desc: 'משמרת פעילה מזוהה כ-extraLocalShift לסנכרון חוזר לענן', actual: res1.extraLocalShifts.length, expected: 1 },
                     { desc: 'משמרת ישנה סגורה שנמחקה בענן אינה מוחזרת מחדש בטעות', actual: res2.mergedShifts.length, expected: 1 },
                     { desc: 'משמרת שנוצרה ונסגרה בדקות האחרונות בזמן שהסנכרון רץ נשמרת', actual: res3.mergedShifts.some(s => s.id === 'recent_1'), expected: true },
-                    { desc: 'כאשר אין משמרות מקומיות חדשות, רשימת הענן נשארת ללא שינוי', actual: res4.extraLocalShifts.length, expected: 0 }
+                    { desc: 'כאשר אין משמרות מקומיות חדשות, רשימת הענן נשארת ללא שינוי', actual: res4.extraLocalShifts.length, expected: 0 },
+                    { desc: 'משמרת שנסגרה באופליין (endTime מקומי) אינה נדרסת על ידי גרסה פתוחה מהענן', actual: res5.mergedShifts[0].endTime, expected: '16:00' },
+                    { desc: 'משמרת שנסגרה באופליין מסומנת להעלאה חוזרת לענן', actual: res5.extraLocalShifts.length, expected: 1 },
+                    { desc: 'עריכה מקומית עם updatedAt חדש יותר מנצחת גרסת ענן ישנה', actual: res6.mergedShifts[0].endTime, expected: '15:30' }
                 ];
             })()
         },

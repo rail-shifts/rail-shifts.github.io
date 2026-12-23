@@ -351,15 +351,42 @@ export function autoSortShiftsArray(arr) {
 
 // Same-user background merge (preserves active/fresh local shift alongside cloud)
 export function mergeCloudAndLocalShifts(cloudShifts = [], localShifts = [], nowMs = Date.now()) {
-    const cloudIds = new Set((cloudShifts || []).map(s => String(s.id)));
-    const merged = Array.isArray(cloudShifts) ? [...cloudShifts] : [];
-    const extraLocalShifts = (localShifts || []).filter(s => {
-        if (!s || !s.id || cloudIds.has(String(s.id))) return false;
-        const isActive = s.startTime && !s.endTime;
-        const isRecent = s.startTimestamp && (nowMs - s.startTimestamp < 300000);
-        return isActive || isRecent;
+    const localMap = new Map();
+    (localShifts || []).forEach(s => {
+        if (s && s.id) localMap.set(String(s.id), s);
     });
-    if (extraLocalShifts.length > 0) merged.unshift(...extraLocalShifts);
+
+    const cloudIds = new Set();
+    const extraLocalShifts = [];
+    const merged = (cloudShifts || []).map(cs => {
+        if (!cs || !cs.id) return cs;
+        const id = String(cs.id);
+        cloudIds.add(id);
+        const ls = localMap.get(id);
+        if (!ls) return cs;
+
+        const localClosedCloudOpen = Boolean(ls.endTime && !cs.endTime);
+        const localNewer = Number(ls.updatedAt || 0) > Number(cs.updatedAt || 0);
+        if (localClosedCloudOpen || localNewer) {
+            extraLocalShifts.push(ls);
+            return ls;
+        }
+        return cs;
+    });
+
+    (localShifts || []).forEach(s => {
+        if (!s || !s.id || cloudIds.has(String(s.id))) return;
+        const isActive = Boolean(s.startTime && !s.endTime);
+        const isRecent = Boolean(
+            (s.startTimestamp && (nowMs - s.startTimestamp < 300000)) ||
+            (s.updatedAt && (nowMs - s.updatedAt < 300000))
+        );
+        if (isActive || isRecent) {
+            extraLocalShifts.push(s);
+            merged.unshift(s);
+        }
+    });
+
     return { mergedShifts: merged, extraLocalShifts };
 }
 
