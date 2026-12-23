@@ -411,11 +411,11 @@ function renderProfileSettingsView(root) {
 
     const statusBadge = isLoggedIn
         ? `<span class="badge badge-success"><span class="badge-dot"></span>${isTestEnvironment ? 'מחובר (סביבת טסט)' : 'מסונכרן לענן'}</span>`
-        : `<span class="badge badge-muted"><span class="badge-dot"></span>מצב אורח — ללא גיבוי ענן</span>`;
+        : `<span class="badge badge-muted"><span class="badge-dot"></span>אורח — ללא גיבוי ענן</span>`;
 
     const accountTypeLabel = getAccountTypeLabel();
-    const roleBadge = isLoggedIn
-        ? `<span class="badge ${isOwner || state.isInstructor ? 'badge-brand' : 'badge-muted'}">${escapeReportHtml(accountTypeLabel)}</span>`
+    const roleBadge = (isLoggedIn && (isOwner || state.isInstructor))
+        ? `<span class="badge badge-brand">${escapeReportHtml(accountTypeLabel)}</span>`
         : '';
 
     let tabBodyHtml = '';
