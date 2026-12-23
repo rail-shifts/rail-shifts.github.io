@@ -193,7 +193,8 @@ export function renderCalendarView(root, ctx) {
             filterActive && !isMatch ? 'is-dimmed' : '',
             filterActive && isMatch ? 'is-highlighted' : '',
             filterActive && isMatch && calState.filterKey === 'prem' ? 'highlight-prem' : '',
-            filterActive && isMatch && calState.filterKey === 'nalt' ? 'highlight-nalt' : ''
+            filterActive && isMatch && calState.filterKey === 'nalt' ? 'highlight-nalt' : '',
+            filterActive && isMatch && calState.filterKey === 'issues' ? 'highlight-issues' : ''
         ].filter(Boolean).join(' ');
 
         return `
