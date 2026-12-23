@@ -276,7 +276,7 @@ function getAccountTypeLabel() {
 function getAvatarHtml(sizeClass = '') {
     const src = resolveAvatarSrc(state.user, state.profile);
     if (src) {
-        return `<img src="${escapeReportHtml(src)}" alt="" referrerpolicy="no-referrer">`;
+        return `<img src="${escapeReportHtml(src)}" alt="" decoding="sync" referrerpolicy="no-referrer">`;
     }
     const name = getDisplayName();
     const initial = name ? name.charAt(0).toUpperCase() : '';
@@ -1292,15 +1292,20 @@ function initTabBar() {
     document.querySelectorAll('.tab-item').forEach(btn => {
         btn.addEventListener('click', () => {
             const targetTab = btn.dataset.tab;
-            if (targetTab === 'calendar' && state.currentView === 'calendar') {
-                const now = new Date();
-                const todayMk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-                if (state.calendar.monthKey && state.calendar.monthKey !== todayMk) {
-                    state.calendar.monthKey = todayMk;
-                    state.calendar.filterOpen = false;
-                    renderAppShell();
-                    return;
+            if (targetTab === state.currentView) {
+                if (targetTab === 'calendar') {
+                    const now = new Date();
+                    const todayMk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                    if (state.calendar.monthKey && state.calendar.monthKey !== todayMk) {
+                        state.calendar.monthKey = todayMk;
+                        state.calendar.filterOpen = false;
+                        renderAppShell();
+                        return;
+                    }
                 }
+                const scroller = document.getElementById('appScrollArea');
+                if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
             }
             navigateTo(targetTab);
         });

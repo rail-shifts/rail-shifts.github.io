@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v276';
+const CACHE_NAME = 'mishmarot-v277';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -85,6 +85,23 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = url.origin === self.location.origin;
   const isCacheableExternal = CACHEABLE_EXTERNAL_HOSTS.has(url.hostname);
   if (!isSameOrigin && !isCacheableExternal) return;
+
+  // Cache-First for static avatar images so navigating back to Home/Profile never flickers
+  if (isSameOrigin && url.pathname.startsWith('/assets/avatars/')) {
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(req)
