@@ -263,6 +263,11 @@ select.input {
     color: var(--warning);
 }
 
+.badge-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
 .badge-muted {
     background: var(--surface-subtle);
     color: var(--text-secondary);

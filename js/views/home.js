@@ -1,4 +1,4 @@
-// RailShift v2 — Home Dashboard View (Modern Check-in Card, Monthly Snapshot, Recent Shift)
+// RailShift v2 — Home Dashboard View (Modern Check-in Card, Journal Health, Recent Shift)
 import { ICONS, getRailShiftLogoSvg } from '../icons.js';
 import { playSound } from '../sound.js';
 import { showDialog } from '../dialog.js';
@@ -6,7 +6,7 @@ import {
     checkIsShiftActive,
     calculateDurationMinutes,
     calculateFullPremTimes,
-    formatMinutesClock,
+    calculateOverlapsForShifts,
     formatMinutesToDisplay,
     formatMonthName,
     formatDateDMY,
@@ -56,17 +56,66 @@ function computeElapsedHMS(active) {
     return `${h}:${m}:${s}`;
 }
 
-function computeMonthStats(shifts, monthKey) {
+function computeJournalHealth(shifts, monthKey, activeShift) {
     const mShifts = (shifts || []).filter(s => s.date && s.date.startsWith(monthKey));
-    let workMins = 0;
-    let premMins = 0;
-    let naltMins = 0;
-    mShifts.forEach(s => {
-        if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
-        if (s.premStartTime && s.premEndTime) premMins += calculateDurationMinutes(s.premStartTime, s.premEndTime);
-        naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+    const activeId = activeShift ? String(activeShift.id) : null;
+
+    const missingEnd = mShifts.filter(s => {
+        if (activeId && String(s.id) === activeId) return false;
+        return !s.startTime || !s.endTime;
     });
-    return { count: mShifts.length, workMins, premMins, naltMins };
+
+    const overlapIds = calculateOverlapsForShifts(mShifts);
+    const overlapping = mShifts.filter(s => overlapIds.has(s.id));
+
+    const unusual = mShifts.filter(s => {
+        if (!s.startTime || !s.endTime) return false;
+        const mins = calculateDurationMinutes(s.startTime, s.endTime);
+        return mins === 0 || mins > 750;
+    });
+
+    const items = [
+        {
+            key: 'end',
+            label: 'שעות סיום',
+            ok: missingEnd.length === 0,
+            text: missingEnd.length === 0
+                ? 'כל המשמרות סגורות'
+                : (missingEnd.length === 1
+                    ? `משמרת מ-${formatDateDMY(missingEnd[0].date)} ללא סיום`
+                    : `${missingEnd.length} משמרות ללא שעת סיום`),
+            targetDate: missingEnd[0]?.date || ''
+        },
+        {
+            key: 'overlap',
+            label: 'חפיפות זמנים',
+            ok: overlapping.length === 0,
+            text: overlapping.length === 0
+                ? 'ללא חפיפות שעות'
+                : `חפיפת שעות ב-${formatDateDMY(overlapping[0].date)}`,
+            targetDate: overlapping[0]?.date || ''
+        },
+        {
+            key: 'unusual',
+            label: 'משמרות חריגות',
+            ok: unusual.length === 0,
+            text: unusual.length === 0
+                ? 'ללא חריגות אורך'
+                : (unusual.length === 1
+                    ? `אורך חריג ב-${formatDateDMY(unusual[0].date)}`
+                    : `${unusual.length} משמרות באורך חריג`),
+            targetDate: unusual[0]?.date || ''
+        }
+    ];
+
+    const issuesCount = items.filter(i => !i.ok).length;
+    return { items, issuesCount, isHealthy: issuesCount === 0 };
+}
+
+function clampManualStartTime(val) {
+    if (!val || !/^\d{2}:\d{2}$/.test(val)) return getNowHM(new Date());
+    const nowHm = getNowHM(new Date());
+    return val > nowHm ? nowHm : val;
 }
 
 function getPeriodIcon(startTime) {
@@ -108,7 +157,7 @@ export function renderHomeView(root, ctx) {
     const currentMonthKey = getTodayYMD(now).substring(0, 7);
     const monthTitle = formatMonthName(currentMonthKey);
     const activeShift = getActiveShift(shifts);
-    const stats = computeMonthStats(shifts, currentMonthKey);
+    const health = computeJournalHealth(shifts, currentMonthKey, activeShift);
     const latestShift = (shifts && shifts.length > 0) ? shifts[0] : null;
 
     // 1. Check-in / Active Shift Card HTML (single unified DOM for smooth morph transitions)
@@ -135,6 +184,26 @@ export function renderHomeView(root, ctx) {
                     </div>
                 </div>
             </div>
+            <div class="home-pre-shift-collapse" aria-hidden="${activeShift ? 'true' : 'false'}">
+                <div class="home-pre-shift-collapse-inner">
+                    <div class="home-pre-shift-block">
+                        <div class="home-pre-row">
+                            <label class="home-pre-label" for="homePreSiddur">סידור</label>
+                            <input type="text" class="home-pre-input" id="homePreSiddur" placeholder="אופציונלי" maxlength="24" autocomplete="off">
+                        </div>
+                        <div class="home-pre-row">
+                            <button type="button" class="home-pre-manual-btn" id="btnHomeManualToggle">
+                                <span class="icon icon-xs">${ICONS.clock}</span>
+                                <span>שעת כניסה ידנית</span>
+                            </button>
+                            <div class="home-pre-time-slot">
+                                <span class="home-pre-now-text" id="homePreNowText">עכשיו</span>
+                                <input type="time" class="home-pre-time-input num is-hidden" id="homePreStartTime" value="${getNowHM(now)}" max="${getNowHM(now)}" aria-label="שעת כניסה ידנית">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <button type="button" class="btn btn-shift-toggle" id="btnShiftToggle">
                 <span class="icon icon-md" id="homeShiftBtnIcon">${activeShift ? ICONS.stop : ICONS.play}</span>
                 <span id="homeShiftBtnText">${activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת'}</span>
@@ -142,36 +211,31 @@ export function renderHomeView(root, ctx) {
         </div>
     `;
 
-    // 2. Monthly Snapshot Card HTML
-    const monthSubText = stats.count === 0
-        ? 'עדיין לא נרשמו משמרות החודש'
-        : (stats.count === 1 ? 'משמרת אחת החודש' : `${stats.count} משמרות החודש`);
+    // 2. Journal Health Card HTML
+    const healthRowsHtml = health.items.map(item => `
+        <div class="home-health-row ${item.ok ? 'is-ok' : 'is-issue'}" ${!item.ok && item.targetDate ? `data-health-date="${escapeReportHtml(item.targetDate)}" role="button" tabindex="0"` : ''}>
+            <span class="home-health-icon">
+                <span class="icon icon-sm">${item.ok ? ICONS.check : ICONS.alertTriangle}</span>
+            </span>
+            <span class="home-health-label">${escapeReportHtml(item.label)}</span>
+            <span class="home-health-text">${escapeReportHtml(item.text)}</span>
+            ${!item.ok && item.targetDate ? `<span class="icon icon-xs home-health-arrow">${ICONS.chevronLeft}</span>` : ''}
+        </div>
+    `).join('');
 
-    const snapshotHtml = `
-        <div class="card home-snapshot-card" id="homeSnapshotCard" role="button" tabindex="0">
+    const healthCardHtml = `
+        <div class="card home-health-card">
             <div class="home-card-row-head">
                 <div>
-                    <div class="home-card-title">סיכום ${escapeReportHtml(monthTitle)}</div>
-                    <div class="home-card-sub">${monthSubText}</div>
+                    <div class="home-card-title">בקרת יומן</div>
+                    <div class="home-card-sub">${escapeReportHtml(monthTitle)}</div>
                 </div>
-                <span class="home-link-chip">
-                    <span>לוח משמרות</span>
-                    <span class="icon icon-sm">${ICONS.chevronLeft}</span>
+                <span class="badge ${health.isHealthy ? 'badge-success' : 'badge-danger'}">
+                    ${health.isHealthy ? 'יומן תקין' : `${health.issuesCount} לבדיקה`}
                 </span>
             </div>
-            <div class="home-stats-grid">
-                <div class="home-stat-cell">
-                    <span class="home-stat-label"><span class="stat-dot dot-work"></span>עבודה</span>
-                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.workMins))}</span>
-                </div>
-                <div class="home-stat-cell">
-                    <span class="home-stat-label"><span class="stat-dot dot-prem"></span>פרמיה</span>
-                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.premMins))}</span>
-                </div>
-                <div class="home-stat-cell">
-                    <span class="home-stat-label"><span class="stat-dot dot-nalt"></span>נל״ת</span>
-                    <span class="home-stat-val num">${escapeReportHtml(formatMinutesClock(stats.naltMins))}</span>
-                </div>
+            <div class="home-health-list">
+                ${healthRowsHtml}
             </div>
         </div>
     `;
@@ -229,29 +293,57 @@ export function renderHomeView(root, ctx) {
         `;
     }
 
+    const wireHealthRows = (container) => {
+        if (!container) return;
+        container.querySelectorAll('[data-health-date]').forEach(el => {
+            el.addEventListener('click', () => {
+                const ymd = el.getAttribute('data-health-date');
+                if (ctx.onOpenDate && ymd) ctx.onOpenDate(ymd);
+                else onOpenCalendar();
+            });
+        });
+    };
+
     const existingCard = root.querySelector('#homeShiftCard');
     if (existingCard) {
         // In-place update preserves the shift card DOM so CSS morph transitions play smoothly
         const clockEl = existingCard.querySelector('#homeLiveClock');
         const timerEl = existingCard.querySelector('#homeLiveTimer');
         const collapseEl = existingCard.querySelector('.home-timer-collapse');
+        const preCollapseEl = existingCard.querySelector('.home-pre-shift-collapse');
         const btnIcon = existingCard.querySelector('#homeShiftBtnIcon');
         const btnText = existingCard.querySelector('#homeShiftBtnText');
 
         if (clockEl) clockEl.textContent = activeShift ? activeShift.startTime : getNowHM(now);
         if (timerEl && activeShift) timerEl.textContent = computeElapsedHMS(activeShift);
         if (collapseEl) collapseEl.setAttribute('aria-hidden', activeShift ? 'false' : 'true');
+        if (preCollapseEl) preCollapseEl.setAttribute('aria-hidden', activeShift ? 'true' : 'false');
         if (btnIcon) btnIcon.innerHTML = activeShift ? ICONS.stop : ICONS.play;
         if (btnText) btnText.textContent = activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת';
 
         existingCard.classList.toggle('is-active', Boolean(activeShift));
         syncStatusPillWidth(existingCard, Boolean(activeShift));
 
-        const snapWrap = root.querySelector('#homeSnapshotWrap');
-        if (snapWrap) {
-            snapWrap.innerHTML = snapshotHtml;
-            const snapCard = snapWrap.querySelector('#homeSnapshotCard');
-            if (snapCard) snapCard.addEventListener('click', onOpenCalendar);
+        // Reset pre-shift inputs cleanly when returning to idle state
+        if (!activeShift) {
+            const siddurEl = existingCard.querySelector('#homePreSiddur');
+            const timeInput = existingCard.querySelector('#homePreStartTime');
+            const nowText = existingCard.querySelector('#homePreNowText');
+            const manualBtn = existingCard.querySelector('#btnHomeManualToggle');
+            if (siddurEl) siddurEl.value = '';
+            if (timeInput) {
+                timeInput.value = getNowHM(now);
+                timeInput.max = getNowHM(now);
+                timeInput.classList.add('is-hidden');
+            }
+            if (nowText) nowText.classList.remove('is-hidden');
+            if (manualBtn) manualBtn.classList.remove('is-active');
+        }
+
+        const healthWrap = root.querySelector('#homeHealthWrap');
+        if (healthWrap) {
+            healthWrap.innerHTML = healthCardHtml;
+            wireHealthRows(healthWrap);
         }
         const recentWrap = root.querySelector('#homeRecentWrap');
         if (recentWrap) {
@@ -285,7 +377,7 @@ export function renderHomeView(root, ctx) {
                 </div>
 
                 ${shiftCardHtml}
-                <div id="homeSnapshotWrap">${snapshotHtml}</div>
+                <div id="homeHealthWrap">${healthCardHtml}</div>
                 <div id="homeRecentWrap">${recentHtml}</div>
             </section>
         `;
@@ -296,7 +388,7 @@ export function renderHomeView(root, ctx) {
 
         // Wire static events on initial mount
         root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);
-        root.querySelector('#homeSnapshotCard').addEventListener('click', onOpenCalendar);
+        wireHealthRows(root.querySelector('#homeHealthWrap'));
         const recentCard = root.querySelector('#homeRecentCard');
         if (recentCard) {
             recentCard.addEventListener('click', () => {
@@ -308,12 +400,46 @@ export function renderHomeView(root, ctx) {
             });
         }
 
+        // Pre-shift manual start time toggle & silent clamp
+        const manualBtn = root.querySelector('#btnHomeManualToggle');
+        const nowText = root.querySelector('#homePreNowText');
+        const timeInput = root.querySelector('#homePreStartTime');
+        if (manualBtn && timeInput && nowText) {
+            manualBtn.addEventListener('click', () => {
+                const opening = timeInput.classList.contains('is-hidden');
+                if (opening) {
+                    const currentHm = getNowHM(new Date());
+                    timeInput.value = currentHm;
+                    timeInput.max = currentHm;
+                    timeInput.classList.remove('is-hidden');
+                    nowText.classList.add('is-hidden');
+                    manualBtn.classList.add('is-active');
+                } else {
+                    timeInput.classList.add('is-hidden');
+                    nowText.classList.remove('is-hidden');
+                    manualBtn.classList.remove('is-active');
+                }
+            });
+            const enforceClamp = () => {
+                const clamped = clampManualStartTime(timeInput.value);
+                if (timeInput.value !== clamped) timeInput.value = clamped;
+                timeInput.max = getNowHM(new Date());
+            };
+            timeInput.addEventListener('change', enforceClamp);
+            timeInput.addEventListener('blur', enforceClamp);
+        }
+
         root.querySelector('#btnShiftToggle').addEventListener('click', async () => {
             const currentActive = getActiveShift(ctx.getShifts());
             if (currentActive) {
                 await handleLiveEnd(currentActive, ctx);
             } else {
-                await handleLiveStart(ctx);
+                const siddurEl = root.querySelector('#homePreSiddur');
+                const timeInputEl = root.querySelector('#homePreStartTime');
+                const siddurVal = siddurEl ? siddurEl.value.trim() : '';
+                const manualActive = timeInputEl && !timeInputEl.classList.contains('is-hidden');
+                const manualTimeVal = manualActive ? clampManualStartTime(timeInputEl.value) : '';
+                await handleLiveStart(ctx, { siddur: siddurVal, manualStartTime: manualTimeVal });
             }
         });
     }
@@ -339,18 +465,23 @@ export function renderHomeView(root, ctx) {
     }, 1000);
 }
 
-async function handleLiveStart(ctx) {
+async function handleLiveStart(ctx, opts = {}) {
     const existingShifts = ctx.getShifts();
     const unclosedPrior = existingShifts.find(s => s.startTime && !s.endTime);
 
     const now = new Date();
     const dateStr = getTodayYMD(now);
-    const timeStr = getNowHM(now);
+    const timeStr = opts.manualStartTime || getNowHM(now);
+    let startTs = Date.now();
+    if (opts.manualStartTime && /^\d{2}:\d{2}$/.test(opts.manualStartTime)) {
+        const [hh, mm] = opts.manualStartTime.split(':').map(Number);
+        startTs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0).getTime();
+    }
 
     const newShift = {
         id: 'shift_' + Date.now(),
-        startTimestamp: Date.now(),
-        siddur: '',
+        startTimestamp: startTs,
+        siddur: opts.siddur || '',
         date: dateStr,
         startTime: timeStr,
         endTime: null,

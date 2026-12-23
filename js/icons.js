@@ -56,6 +56,7 @@ export const ICONS = {
     user: `<svg ${STROKE_ATTRS}><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>`,
     arrowRight: `<svg ${STROKE_ATTRS}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
     chevronLeft: `<svg ${STROKE_ATTRS}><polyline points="15 18 9 12 15 6"/></svg>`,
+    check: `<svg ${STROKE_ATTRS} stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>`,
     chevronRight: `<svg ${STROKE_ATTRS}><polyline points="9 18 15 12 9 6"/></svg>`,
     chevronDown: `<svg ${STROKE_ATTRS}><polyline points="6 9 12 15 18 9"/></svg>`,
     filter: `<svg ${STROKE_ATTRS}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`,
