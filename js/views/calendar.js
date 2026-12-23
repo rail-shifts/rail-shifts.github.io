@@ -65,8 +65,9 @@ function buildCalendarCells(monthKey) {
     const daysInMonth = new Date(year, month, 0).getDate();
     const prevMonthDays = new Date(year, month - 1, 0).getDate();
 
-    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
-    const rows = totalCells / 7;
+    // Always render 6 fixed rows (42 cells) so board height and cell size never shift across months
+    const totalCells = 42;
+    const rows = 6;
     const cells = [];
 
     for (let i = 0; i < totalCells; i++) {
@@ -275,6 +276,12 @@ export function renderCalendarView(root, ctx) {
                 </div>
 
                 <div class="cal-header-actions">
+                    ${isOtherMonth ? `
+                    <button type="button" class="cal-today-pill is-header" id="btnCalReturnToday" aria-label="חזרה לחודש הנוכחי">
+                        <span class="cal-today-icon num">${todayDayNum}</span>
+                        <span>היום</span>
+                    </button>` : ''}
+
                     ${filterActive ? `
                     <button type="button" class="active-filter-pill" id="btnClearActiveFilter" title="בטל סינון">
                         <span>${escapeReportHtml(activeFilterObj.label)}</span>
@@ -305,15 +312,6 @@ export function renderCalendarView(root, ctx) {
                     ${cellsHtml}
                 </div>
             </div>
-
-            ${isOtherMonth ? `
-            <div class="cal-today-bar">
-                <button type="button" class="cal-today-pill" id="btnCalReturnToday" aria-label="חזרה לחודש הנוכחי">
-                    <span class="cal-today-icon num">${todayDayNum}</span>
-                    <span>היום</span>
-                </button>
-            </div>
-            ` : ''}
 
             <div class="card cal-summary-card" id="calSummaryCard">
                 <div class="cal-summary-head">
