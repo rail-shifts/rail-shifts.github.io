@@ -1,6 +1,5 @@
 // RailShift v2 — Owner Admin Lock (WebAuthn Face ID / Biometrics + 4-Digit PIN Fallback)
 import { ICONS } from '../icons.js';
-import { playSound } from '../sound.js';
 
 const LOCK_ENABLED_KEY = 'railshift_admin_lock_enabled';
 const PIN_HASH_KEY = 'railshift_admin_pin_hash';
@@ -267,7 +266,6 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
             const dotsEl = overlay.querySelector('#pinDots');
             const errEl = overlay.querySelector('#pinErrorMsg');
             if (errEl) errEl.textContent = msg;
-            playSound('subtleError');
             if (dotsEl) {
                 dotsEl.classList.remove('is-shake');
                 void dotsEl.offsetWidth;
@@ -433,7 +431,6 @@ export async function requestAdminUnlock({ title = 'נעילת ניהול הרש
                     } else {
                         const dotsEl = overlay.querySelector('#pinDots');
                         if (errEl) errEl.textContent = 'קוד שגוי — נסה שוב';
-                        playSound('subtleError');
                         if (dotsEl) {
                             dotsEl.classList.remove('is-shake');
                             void dotsEl.offsetWidth;

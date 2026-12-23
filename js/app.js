@@ -1,7 +1,6 @@
 // RailShift v2 — Main Application Entrypoint (Stage 1: Splash, Auth, Theme, App Shell & Profile/Settings)
 import { APP_VERSION_LABEL, APP_COPYRIGHT } from './version.js';
 import { initThemeListener, getSavedThemePreference, setThemePreference } from './theme.js';
-import { isSoundEnabled, setSoundEnabled, playSound } from './sound.js';
 import { ICONS, getRailShiftLogoSvg } from './icons.js';
 import { openTermsModal } from './terms.js';
 import { showDialog, attachSheetSwipeToClose } from './dialog.js';
@@ -535,10 +534,9 @@ function renderProfileSettingsView(root) {
         `;
     } else if (activeTab === 'settings') {
         const notifPrefs = loadNotifPrefs();
-        const soundEnabled = isSoundEnabled();
         tabBodyHtml = `
             <div>
-                <div class="section-label">תצוגה ותפעול</div>
+                <div class="section-label">תצוגה</div>
                 <div class="card">
                     <div style="margin-bottom: 10px; font-weight: 700; font-size: 0.94rem;">ערכת צבעים</div>
                     <div class="segmented" id="themeSegmented" role="radiogroup" aria-label="בחירת מצב תצוגה">
@@ -554,19 +552,6 @@ function renderProfileSettingsView(root) {
                             <span class="icon icon-sm">${ICONS.monitor}</span>
                             <span>אוטומטי</span>
                         </button>
-                    </div>
-                    <div class="toggle-row admin-divider-row" style="margin-top: 14px; padding-bottom: 2px;">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.volume}</span></span>
-                            <div>
-                                <div class="list-row-title">צלילי ממשק</div>
-                                <div class="list-row-sub">צלילים עדינים בכניסה, יציאה ושמירת משמרת</div>
-                            </div>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="toggleUiSounds" ${soundEnabled ? 'checked' : ''}>
-                            <span class="toggle-track"></span>
-                        </label>
                     </div>
                 </div>
             </div>
@@ -904,16 +889,6 @@ function renderProfileSettingsView(root) {
             });
         });
     });
-
-    const soundToggle = root.querySelector('#toggleUiSounds');
-    if (soundToggle) {
-        soundToggle.addEventListener('change', () => {
-            setSoundEnabled(soundToggle.checked);
-            if (soundToggle.checked) {
-                playSound('success');
-            }
-        });
-    }
 
     const openAdminSettingsBtn = root.querySelector('#btnOpenAdminSettings');
     if (openAdminSettingsBtn) {
