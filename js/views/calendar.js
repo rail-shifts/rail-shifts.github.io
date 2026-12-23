@@ -19,11 +19,9 @@ import {
 const WEEKDAYS_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 
 const FILTER_OPTIONS = [
-    { key: 'all', label: 'הכל', icon: null },
     { key: 'prem', label: 'פרמיה', icon: 'star' },
     { key: 'nalt', label: 'נל״ת', icon: 'car' },
     { key: 'notes', label: 'הערות', icon: 'messageSquare' },
-    { key: 'issues', label: 'אזהרות', icon: 'alertTriangle' },
     { key: 'morning', label: 'בוקר', icon: 'sunrise' },
     { key: 'noon', label: 'צהריים', icon: 'sun' },
     { key: 'night', label: 'לילה', icon: 'moon' }
@@ -127,7 +125,7 @@ export function renderCalendarView(root, ctx) {
     const byDate = groupShiftsByDate(shifts, calState.monthKey);
     const { cells } = buildCalendarCells(calState.monthKey);
     const filterActive = calState.filterKey !== 'all';
-    const activeFilterObj = FILTER_OPTIONS.find(o => o.key === calState.filterKey) || FILTER_OPTIONS[0];
+    const activeFilterObj = FILTER_OPTIONS.find(o => o.key === calState.filterKey) || { key: 'all', label: 'הכל', icon: null };
 
     const cellsHtml = cells.map(cell => {
         if (!cell.inMonth) {
@@ -140,11 +138,7 @@ export function renderCalendarView(root, ctx) {
 
         let isMatch = true;
         if (filterActive) {
-            if (calState.filterKey === 'issues' && dayShifts.length > 1) {
-                isMatch = true;
-            } else {
-                isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, '', overlappingIds));
-            }
+            isMatch = dayShifts.some(s => matchesCalendarFilter(s, calState.filterKey, '', overlappingIds));
         }
 
         let workMins = 0, premMins = 0, naltMins = 0, instMins = 0;
@@ -193,8 +187,7 @@ export function renderCalendarView(root, ctx) {
             filterActive && !isMatch ? 'is-dimmed' : '',
             filterActive && isMatch ? 'is-highlighted' : '',
             filterActive && isMatch && calState.filterKey === 'prem' ? 'highlight-prem' : '',
-            filterActive && isMatch && calState.filterKey === 'nalt' ? 'highlight-nalt' : '',
-            filterActive && isMatch && calState.filterKey === 'issues' ? 'highlight-issues' : ''
+            filterActive && isMatch && calState.filterKey === 'nalt' ? 'highlight-nalt' : ''
         ].filter(Boolean).join(' ');
 
         return `
@@ -394,7 +387,7 @@ export function renderCalendarView(root, ctx) {
         }
         root.querySelectorAll('#calFilterPopoverGrid .filter-pop-item').forEach(btn => {
             btn.addEventListener('click', () => {
-                calState.filterKey = btn.dataset.filter;
+                calState.filterKey = calState.filterKey === btn.dataset.filter ? 'all' : btn.dataset.filter;
                 calState.filterOpen = false;
                 renderCalendarView(root, ctx);
             });

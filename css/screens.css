@@ -1430,11 +1430,6 @@
     background: var(--nalt-soft);
 }
 
-.cal-cell.is-highlighted.highlight-issues {
-    border-color: var(--danger);
-    background: var(--danger-soft);
-}
-
 .cal-cell-top {
     display: flex;
     align-items: center;
