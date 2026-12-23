@@ -1200,7 +1200,7 @@
 .cal-filter-popover {
     position: absolute;
     top: calc(100% + 8px);
-    left: -46px;
+    left: 0;
     width: 224px;
     z-index: 400;
     background: var(--surface);
