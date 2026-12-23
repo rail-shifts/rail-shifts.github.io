@@ -157,8 +157,9 @@ export function renderHomeView(root, ctx) {
     const currentMonthKey = getTodayYMD(now).substring(0, 7);
     const monthTitle = formatMonthName(currentMonthKey);
     const activeShift = getActiveShift(shifts);
+    const activeId = activeShift ? String(activeShift.id) : null;
     const health = computeJournalHealth(shifts, currentMonthKey, activeShift);
-    const latestShift = (shifts && shifts.length > 0) ? shifts[0] : null;
+    const latestShift = (shifts || []).find(s => !activeId || String(s.id) !== activeId) || null;
 
     // 1. Check-in / Active Shift Card + Attached Pre-Shift Sub-Drawer
     const shiftCardHtml = `

@@ -1019,13 +1019,19 @@
     border: 1px solid var(--border);
     border-top: none;
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-    padding: 20px 14px 12px;
+    padding: 18px 14px 10px;
+    transform: translateY(0);
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-shift-card.is-active + .home-pre-drawer .home-pre-drawer-surface {
+    transform: translateY(-28px);
 }
 
 .home-pre-fields {
     display: grid;
     grid-template-columns: auto 132px;
-    gap: 8px 12px;
+    gap: 6px 12px;
     align-items: center;
     justify-content: start;
 }
@@ -1039,7 +1045,7 @@
 
 .home-pre-input {
     width: 132px;
-    height: 32px;
+    height: 30px;
     padding: 0 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
