@@ -370,6 +370,19 @@
     padding-bottom: calc(var(--safe-bottom) + 24px);
 }
 
+.app-shell.calendar-mode .app-scroll-area {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 14px);
+}
+
+.app-shell.calendar-mode #appMain {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
 .view-section {
     padding-top: 16px;
     display: flex;
@@ -1073,6 +1086,7 @@
 
 /* ---------- 10. Monthly Calendar & Bottom Sheets (Stage 3) ---------- */
 .calendar-screen {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -1245,6 +1259,8 @@
 
 /* Balanced Monthly Calendar Board */
 .cal-board-card {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     padding: 10px 8px 8px;
@@ -1333,9 +1349,10 @@
 }
 
 .cal-grid {
+    flex: 1;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-auto-rows: 74px;
+    grid-template-rows: repeat(6, minmax(54px, 1fr));
     gap: 4px;
 }
 
@@ -1487,6 +1504,7 @@
 
 /* Inline Monthly Summary Rings Card (Below Calendar) */
 .cal-summary-card {
+    flex-shrink: 0;
     padding: 14px 16px 16px;
     display: flex;
     flex-direction: column;
