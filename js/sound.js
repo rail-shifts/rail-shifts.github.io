@@ -1,8 +1,10 @@
-// RailShift v2 — Minimal, Subtle UI Sound Effects (Web Audio API, zero global touch listeners)
+// RailShift v2 — Minimal, Subtle UI Sound Effects (HTML5 <audio> PCM WAV + iOS ambient AudioSession)
+// Avoids iOS Standalone PWA Web Audio API background-suspend bug; zero global touch listeners.
 const SOUND_PREF_KEY = 'railshift_ui_sounds';
 
-let audioCtx = null;
-let visibilityBound = false;
+const SAMPLE_RATE = 22050;
+const wavUriCache = {};
+const audioPool = {};
 
 export function isSoundEnabled() {
     try {
@@ -19,56 +21,92 @@ export function setSoundEnabled(enabled) {
     } catch (_) {}
 }
 
-function resetAudioContext() {
-    if (audioCtx) {
-        try { audioCtx.close(); } catch (_) {}
-        audioCtx = null;
-    }
-}
-
-function getFreshAudioContext() {
-    if (audioCtx && (audioCtx.state === 'closed' || audioCtx.state === 'interrupted')) {
-        resetAudioContext();
-    }
-    if (audioCtx) return audioCtx;
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    audioCtx = new Ctx();
-    return audioCtx;
-}
-
-// On iOS PWA, returning from background/silent mode can leave an existing AudioContext 'interrupted'.
-// Simply clearing the stale reference on visibility return lets the next real sound create a fresh context
-// without attaching any global touchstart/pointerdown listeners.
-function bindVisibilityCleanup() {
-    if (visibilityBound || typeof document === 'undefined') return;
-    visibilityBound = true;
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && audioCtx && audioCtx.state !== 'running') {
-            resetAudioContext();
+function configureAmbientAudioSession() {
+    try {
+        if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== 'ambient') {
+            navigator.audioSession.type = 'ambient';
         }
-    });
+    } catch (_) {}
 }
 
-bindVisibilityCleanup();
+/**
+ * Synthesize a tiny 16-bit mono PCM WAV Data URI from an array of soft sine notes.
+ */
+function buildWavDataUri(notes, totalDurationSec) {
+    const numSamples = Math.ceil(SAMPLE_RATE * totalDurationSec);
+    const dataByteLength = numSamples * 2;
+    const buffer = new ArrayBuffer(44 + dataByteLength);
+    const view = new DataView(buffer);
 
-function playTone(ctx, { freq, startOffset = 0, duration = 0.11, volume = 0.06, type = 'sine' }) {
-    const now = ctx.currentTime + startOffset;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    };
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
+    // Standard RIFF/WAVE header (PCM, 1 channel, 16-bit)
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataByteLength, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, SAMPLE_RATE, true);
+    view.setUint32(28, SAMPLE_RATE * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataByteLength, true);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    for (let i = 0; i < numSamples; i++) {
+        const t = i / SAMPLE_RATE;
+        let sample = 0;
+        for (let n = 0; n < notes.length; n++) {
+            const { freq, start, duration, volume } = notes[n];
+            const localT = t - start;
+            if (localT >= 0 && localT <= duration) {
+                const attack = Math.min(1, localT / 0.012);
+                const decay = Math.pow(1 - localT / duration, 2.2);
+                sample += Math.sin(2 * Math.PI * freq * localT) * volume * attack * decay;
+            }
+        }
+        const clamped = Math.max(-1, Math.min(1, sample));
+        view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+    }
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+    const bytes = new Uint8Array(buffer);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+}
 
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
+function getWavUri(kind) {
+    if (wavUriCache[kind]) return wavUriCache[kind];
+    if (kind === 'checkIn') {
+        // Soft ascending C5 -> E5 chime
+        wavUriCache[kind] = buildWavDataUri([
+            { freq: 523.25, start: 0, duration: 0.11, volume: 0.16 },
+            { freq: 659.25, start: 0.075, duration: 0.15, volume: 0.19 }
+        ], 0.24);
+    } else if (kind === 'success') {
+        // Gentle warm D5 -> G5 confirmation
+        wavUriCache[kind] = buildWavDataUri([
+            { freq: 587.33, start: 0, duration: 0.10, volume: 0.15 },
+            { freq: 783.99, start: 0.065, duration: 0.145, volume: 0.18 }
+        ], 0.23);
+    }
+    return wavUriCache[kind] || '';
+}
+
+function getAudioElement(kind) {
+    const uri = getWavUri(kind);
+    if (!uri) return null;
+    if (!audioPool[kind]) {
+        const el = new Audio(uri);
+        el.preload = 'auto';
+        el.playsInline = true;
+        audioPool[kind] = el;
+    }
+    return audioPool[kind];
 }
 
 /**
@@ -79,32 +117,13 @@ function playTone(ctx, { freq, startOffset = 0, duration = 0.11, volume = 0.06, 
 export function playSound(kind) {
     if (!isSoundEnabled()) return;
     try {
-        const ctx = getFreshAudioContext();
-        if (!ctx) return;
-
-        const trigger = (activeCtx) => {
-            if (kind === 'checkIn') {
-                playTone(activeCtx, { freq: 523.25, startOffset: 0, duration: 0.095, volume: 0.055, type: 'sine' });
-                playTone(activeCtx, { freq: 659.25, startOffset: 0.075, duration: 0.13, volume: 0.065, type: 'sine' });
-            } else if (kind === 'success') {
-                playTone(activeCtx, { freq: 587.33, startOffset: 0, duration: 0.085, volume: 0.05, type: 'sine' });
-                playTone(activeCtx, { freq: 783.99, startOffset: 0.065, duration: 0.125, volume: 0.06, type: 'sine' });
-            }
-        };
-
-        if (ctx.state !== 'running') {
-            const requestedAt = Date.now();
-            ctx.resume().then(() => {
-                if (ctx.state === 'running' && Date.now() - requestedAt < 250) {
-                    trigger(ctx);
-                } else if (ctx.state !== 'running') {
-                    resetAudioContext();
-                }
-            }).catch(() => {
-                resetAudioContext();
-            });
-        } else {
-            trigger(ctx);
+        configureAmbientAudioSession();
+        const el = getAudioElement(kind);
+        if (!el) return;
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+            p.catch(() => {});
         }
     } catch (_) {}
 }
