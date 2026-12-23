@@ -1075,6 +1075,16 @@
     width: 78px;
     height: 30px;
     flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease;
+}
+
+.home-time-wrap:focus-within {
+    border-color: var(--brand);
 }
 
 .home-time-placeholder {
@@ -1096,20 +1106,23 @@
 }
 
 .home-pre-time {
+    -webkit-appearance: none;
+    appearance: none;
+    position: absolute;
+    inset: 0;
     width: 100%;
+    min-width: 0;
     height: 100%;
     padding: 0 4px;
+    border: none;
+    background: transparent;
     text-align: center;
-    color: transparent;
+    box-sizing: border-box;
+    color: var(--text-primary);
 }
 
-.home-time-wrap:not(.has-value) .home-pre-time:not(:focus)::-webkit-datetime-edit {
-    color: transparent;
-}
-
-.home-time-wrap:not(.has-value) .home-pre-time:not(:focus)::-webkit-calendar-picker-indicator {
+.home-time-wrap:not(.has-value) .home-pre-time:not(:focus) {
     opacity: 0;
-    pointer-events: none;
 }
 
 .home-time-wrap.has-value .home-pre-time,
