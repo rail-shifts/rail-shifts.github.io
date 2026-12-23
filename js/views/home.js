@@ -1,5 +1,6 @@
 // RailShift v2 — Home Dashboard View (Modern Check-in Card, Monthly Snapshot, Recent Shift)
 import { ICONS, getRailShiftLogoSvg } from '../icons.js';
+import { playSound } from '../sound.js';
 import { showDialog } from '../dialog.js';
 import {
     checkIsShiftActive,
@@ -314,6 +315,7 @@ async function handleLiveStart(ctx) {
     };
 
     await ctx.onSaveShift(newShift, true);
+    playSound('checkIn');
     ctx.onNotify('משמרת התחילה בהצלחה');
 
     if (unclosedPrior) {
@@ -391,5 +393,6 @@ async function handleLiveEnd(active, ctx) {
     }
 
     await ctx.onSaveShift(updated, false);
+    playSound('success');
     ctx.onNotify('המשמרת הסתיימה ונשמרה');
 }

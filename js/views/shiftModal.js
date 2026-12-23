@@ -1,5 +1,6 @@
 // RailShift v2 — Add / Edit Shift Bottom Sheet with Collapsible Optional Sections
 import { ICONS } from '../icons.js';
+import { playSound } from '../sound.js';
 import { attachSheetSwipeToClose } from '../dialog.js';
 import {
     calculateFullPremTimes,
@@ -436,6 +437,7 @@ export function openShiftModal({
         if (typeof onSave === 'function') {
             await onSave(savedObj, !isEdit);
         }
+        playSound('success');
         if (typeof onNotify === 'function') {
             onNotify(isEdit ? 'המשמרת עודכנה' : 'המשמרת נשמרה בהצלחה');
         }
