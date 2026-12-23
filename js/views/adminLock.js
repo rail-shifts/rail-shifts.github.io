@@ -281,7 +281,6 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
             overlay.querySelectorAll('.pin-key[data-digit]').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     if (currentPin.length >= 4) return;
-                    playSound('keyTap');
                     const errEl = overlay.querySelector('#pinErrorMsg');
                     if (errEl) errEl.textContent = '';
                     currentPin += btn.dataset.digit;
@@ -319,7 +318,6 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
             if (backBtn) {
                 backBtn.addEventListener('click', () => {
                     if (!currentPin.length) return;
-                    playSound('keyTap');
                     currentPin = currentPin.slice(0, -1);
                     syncDots();
                 });
@@ -422,7 +420,6 @@ export async function requestAdminUnlock({ title = 'נעילת ניהול הרש
         overlay.querySelectorAll('.pin-key[data-digit]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 if (currentPin.length >= 4) return;
-                playSound('keyTap');
                 const errEl = overlay.querySelector('#pinErrorMsg');
                 if (errEl) errEl.textContent = '';
                 currentPin += btn.dataset.digit;
@@ -453,7 +450,6 @@ export async function requestAdminUnlock({ title = 'נעילת ניהול הרש
         if (backBtn) {
             backBtn.addEventListener('click', () => {
                 if (!currentPin.length) return;
-                playSound('keyTap');
                 currentPin = currentPin.slice(0, -1);
                 syncDots();
             });
