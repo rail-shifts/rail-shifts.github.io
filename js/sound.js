@@ -61,12 +61,15 @@ function buildWavDataUri(notes, totalDurationSec) {
         const t = i / SAMPLE_RATE;
         let sample = 0;
         for (let n = 0; n < notes.length; n++) {
-            const { freq, start, duration, volume } = notes[n];
+            const { freq, endFreq, start, duration, volume } = notes[n];
             const localT = t - start;
             if (localT >= 0 && localT <= duration) {
-                const attack = Math.min(1, localT / 0.012);
-                const decay = Math.pow(1 - localT / duration, 2.2);
-                sample += Math.sin(2 * Math.PI * freq * localT) * volume * attack * decay;
+                const attack = Math.min(1, localT / 0.010);
+                const decay = Math.pow(1 - localT / duration, 2.0);
+                const phase = (endFreq && endFreq !== freq)
+                    ? 2 * Math.PI * (freq * localT + ((endFreq - freq) / (2 * duration)) * localT * localT)
+                    : 2 * Math.PI * freq * localT;
+                sample += Math.sin(phase) * volume * attack * decay;
             }
         }
         const clamped = Math.max(-1, Math.min(1, sample));
@@ -94,10 +97,10 @@ function getWavUri(kind) {
             { freq: 783.99, start: 0.065, duration: 0.145, volume: 0.18 }
         ], 0.23);
     } else if (kind === 'success') {
-        // Ultra-gentle single soft chime for save / edit / confirmation
+        // Soft organic ascending Bubble Pop (~68ms) for save / edit / confirmation
         wavUriCache[kind] = buildWavDataUri([
-            { freq: 587.33, start: 0, duration: 0.13, volume: 0.095 }
-        ], 0.15);
+            { freq: 320, endFreq: 680, start: 0, duration: 0.068, volume: 0.15 }
+        ], 0.085);
     }
     return wavUriCache[kind] || '';
 }
