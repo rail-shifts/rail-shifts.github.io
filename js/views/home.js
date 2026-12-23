@@ -77,6 +77,15 @@ function getPeriodIcon(startTime) {
     return { icon: ICONS.clock, cls: 'period-default', label: '' };
 }
 
+function syncStatusPillWidth(cardEl, isActive) {
+    const wrap = cardEl && cardEl.querySelector('.home-status-text-wrap');
+    if (!wrap) return;
+    const target = wrap.querySelector(isActive ? '.is-on' : '.is-off');
+    if (target && target.offsetWidth > 0) {
+        wrap.style.width = `${target.offsetWidth}px`;
+    }
+}
+
 export function renderHomeView(root, ctx) {
     stopHomeClock();
 
@@ -236,6 +245,7 @@ export function renderHomeView(root, ctx) {
         if (btnText) btnText.textContent = activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת';
 
         existingCard.classList.toggle('is-active', Boolean(activeShift));
+        syncStatusPillWidth(existingCard, Boolean(activeShift));
 
         const snapWrap = root.querySelector('#homeSnapshotWrap');
         if (snapWrap) {
@@ -279,6 +289,10 @@ export function renderHomeView(root, ctx) {
                 <div id="homeRecentWrap">${recentHtml}</div>
             </section>
         `;
+
+        // Set exact initial width on status pill without transition flicker
+        const mountedCard = root.querySelector('#homeShiftCard');
+        syncStatusPillWidth(mountedCard, Boolean(activeShift));
 
         // Wire static events on initial mount
         root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);

@@ -865,34 +865,36 @@
 }
 
 .home-status-text-wrap {
-    display: inline-flex;
-    align-items: center;
+    position: relative;
+    display: inline-block;
+    height: 18px;
     overflow: hidden;
+    transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .home-status-label {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     white-space: nowrap;
-    overflow: hidden;
-    transition: max-width 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    line-height: 1.2;
+    transition: opacity 0.24s ease;
 }
 
 .home-status-label.is-off {
-    max-width: 110px;
     opacity: 1;
 }
 
 .home-status-label.is-on {
-    max-width: 0;
     opacity: 0;
 }
 
 .home-shift-card.is-active .home-status-label.is-off {
-    max-width: 0;
     opacity: 0;
 }
 
 .home-shift-card.is-active .home-status-label.is-on {
-    max-width: 120px;
     opacity: 1;
 }
 
