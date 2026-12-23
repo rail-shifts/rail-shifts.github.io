@@ -160,54 +160,48 @@ export function renderHomeView(root, ctx) {
     const health = computeJournalHealth(shifts, currentMonthKey, activeShift);
     const latestShift = (shifts && shifts.length > 0) ? shifts[0] : null;
 
-    // 1. Check-in / Active Shift Card HTML (single unified DOM for smooth morph transitions)
+    // 1. Check-in / Active Shift Card + Attached Pre-Shift Sub-Drawer
     const shiftCardHtml = `
-        <div class="card home-shift-card ${activeShift ? 'is-active' : ''}" id="homeShiftCard">
-            <div class="home-shift-head">
-                <span class="home-status-pill" id="homeStatusPill">
-                    <span class="home-status-dot" aria-hidden="true"></span>
-                    <span class="home-status-text-wrap">
-                        <span class="home-status-label is-off">לא במשמרת</span>
-                        <span class="home-status-label is-on">משמרת פעילה</span>
+        <div class="home-shift-group">
+            <div class="card home-shift-card ${activeShift ? 'is-active' : ''}" id="homeShiftCard">
+                <div class="home-shift-head">
+                    <span class="home-status-pill" id="homeStatusPill">
+                        <span class="home-status-dot" aria-hidden="true"></span>
+                        <span class="home-status-text-wrap">
+                            <span class="home-status-label is-off">לא במשמרת</span>
+                            <span class="home-status-label is-on">משמרת פעילה</span>
+                        </span>
                     </span>
-                </span>
-                <div class="home-shift-time-wrap">
-                    <span class="home-shift-start-label">התחלה:</span>
-                    <span class="home-clock-inline num" id="homeLiveClock">${activeShift ? escapeReportHtml(activeShift.startTime) : getNowHM(now)}</span>
-                </div>
-            </div>
-            <div class="home-timer-collapse" aria-hidden="${activeShift ? 'false' : 'true'}">
-                <div class="home-timer-collapse-inner">
-                    <div class="home-timer-block">
-                        <div class="home-timer-value num" id="homeLiveTimer">${activeShift ? computeElapsedHMS(activeShift) : '00:00:00'}</div>
-                        <div class="home-timer-label">זמן משמרת נוכחי</div>
+                    <div class="home-shift-time-wrap">
+                        <span class="home-shift-start-label">התחלה:</span>
+                        <span class="home-clock-inline num" id="homeLiveClock">${activeShift ? escapeReportHtml(activeShift.startTime) : getNowHM(now)}</span>
                     </div>
                 </div>
+                <div class="home-timer-collapse" aria-hidden="${activeShift ? 'false' : 'true'}">
+                    <div class="home-timer-collapse-inner">
+                        <div class="home-timer-block">
+                            <div class="home-timer-value num" id="homeLiveTimer">${activeShift ? computeElapsedHMS(activeShift) : '00:00:00'}</div>
+                            <div class="home-timer-label">זמן משמרת נוכחי</div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-shift-toggle" id="btnShiftToggle">
+                    <span class="icon icon-md" id="homeShiftBtnIcon">${activeShift ? ICONS.stop : ICONS.play}</span>
+                    <span id="homeShiftBtnText">${activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת'}</span>
+                </button>
             </div>
-            <div class="home-pre-shift-collapse" aria-hidden="${activeShift ? 'true' : 'false'}">
-                <div class="home-pre-shift-collapse-inner">
-                    <div class="home-pre-shift-block">
-                        <div class="home-pre-row">
+            <div class="home-pre-drawer" id="homePreDrawer" aria-hidden="${activeShift ? 'true' : 'false'}">
+                <div class="home-pre-drawer-inner">
+                    <div class="home-pre-drawer-surface">
+                        <div class="home-pre-fields">
                             <label class="home-pre-label" for="homePreSiddur">סידור</label>
                             <input type="text" class="home-pre-input" id="homePreSiddur" placeholder="אופציונלי" maxlength="24" autocomplete="off">
-                        </div>
-                        <div class="home-pre-row">
-                            <button type="button" class="home-pre-manual-btn" id="btnHomeManualToggle">
-                                <span class="icon icon-xs">${ICONS.clock}</span>
-                                <span>שעת כניסה ידנית</span>
-                            </button>
-                            <div class="home-pre-time-slot">
-                                <span class="home-pre-now-text" id="homePreNowText">עכשיו</span>
-                                <input type="time" class="home-pre-time-input num is-hidden" id="homePreStartTime" value="${getNowHM(now)}" max="${getNowHM(now)}" aria-label="שעת כניסה ידנית">
-                            </div>
+                            <label class="home-pre-label" for="homePreStartTime">שעת כניסה ידנית</label>
+                            <input type="time" class="home-pre-input home-pre-time num" id="homePreStartTime" value="" aria-label="שעת כניסה ידנית">
                         </div>
                     </div>
                 </div>
             </div>
-            <button type="button" class="btn btn-shift-toggle" id="btnShiftToggle">
-                <span class="icon icon-md" id="homeShiftBtnIcon">${activeShift ? ICONS.stop : ICONS.play}</span>
-                <span id="homeShiftBtnText">${activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת'}</span>
-            </button>
         </div>
     `;
 
@@ -310,14 +304,14 @@ export function renderHomeView(root, ctx) {
         const clockEl = existingCard.querySelector('#homeLiveClock');
         const timerEl = existingCard.querySelector('#homeLiveTimer');
         const collapseEl = existingCard.querySelector('.home-timer-collapse');
-        const preCollapseEl = existingCard.querySelector('.home-pre-shift-collapse');
+        const preDrawerEl = root.querySelector('#homePreDrawer');
         const btnIcon = existingCard.querySelector('#homeShiftBtnIcon');
         const btnText = existingCard.querySelector('#homeShiftBtnText');
 
         if (clockEl) clockEl.textContent = activeShift ? activeShift.startTime : getNowHM(now);
         if (timerEl && activeShift) timerEl.textContent = computeElapsedHMS(activeShift);
         if (collapseEl) collapseEl.setAttribute('aria-hidden', activeShift ? 'false' : 'true');
-        if (preCollapseEl) preCollapseEl.setAttribute('aria-hidden', activeShift ? 'true' : 'false');
+        if (preDrawerEl) preDrawerEl.setAttribute('aria-hidden', activeShift ? 'true' : 'false');
         if (btnIcon) btnIcon.innerHTML = activeShift ? ICONS.stop : ICONS.play;
         if (btnText) btnText.textContent = activeShift ? 'יציאה ממשמרת' : 'כניסה למשמרת';
 
@@ -325,19 +319,11 @@ export function renderHomeView(root, ctx) {
         syncStatusPillWidth(existingCard, Boolean(activeShift));
 
         // Reset pre-shift inputs cleanly when returning to idle state
-        if (!activeShift) {
-            const siddurEl = existingCard.querySelector('#homePreSiddur');
-            const timeInput = existingCard.querySelector('#homePreStartTime');
-            const nowText = existingCard.querySelector('#homePreNowText');
-            const manualBtn = existingCard.querySelector('#btnHomeManualToggle');
+        if (!activeShift && preDrawerEl) {
+            const siddurEl = preDrawerEl.querySelector('#homePreSiddur');
+            const timeInput = preDrawerEl.querySelector('#homePreStartTime');
             if (siddurEl) siddurEl.value = '';
-            if (timeInput) {
-                timeInput.value = getNowHM(now);
-                timeInput.max = getNowHM(now);
-                timeInput.classList.add('is-hidden');
-            }
-            if (nowText) nowText.classList.remove('is-hidden');
-            if (manualBtn) manualBtn.classList.remove('is-active');
+            if (timeInput) timeInput.value = '';
         }
 
         const healthWrap = root.querySelector('#homeHealthWrap');
@@ -400,30 +386,13 @@ export function renderHomeView(root, ctx) {
             });
         }
 
-        // Pre-shift manual start time toggle & silent clamp
-        const manualBtn = root.querySelector('#btnHomeManualToggle');
-        const nowText = root.querySelector('#homePreNowText');
+        // Silent clamp on manual start time if a future time was entered (empty stays empty)
         const timeInput = root.querySelector('#homePreStartTime');
-        if (manualBtn && timeInput && nowText) {
-            manualBtn.addEventListener('click', () => {
-                const opening = timeInput.classList.contains('is-hidden');
-                if (opening) {
-                    const currentHm = getNowHM(new Date());
-                    timeInput.value = currentHm;
-                    timeInput.max = currentHm;
-                    timeInput.classList.remove('is-hidden');
-                    nowText.classList.add('is-hidden');
-                    manualBtn.classList.add('is-active');
-                } else {
-                    timeInput.classList.add('is-hidden');
-                    nowText.classList.remove('is-hidden');
-                    manualBtn.classList.remove('is-active');
-                }
-            });
+        if (timeInput) {
             const enforceClamp = () => {
+                if (!timeInput.value) return;
                 const clamped = clampManualStartTime(timeInput.value);
                 if (timeInput.value !== clamped) timeInput.value = clamped;
-                timeInput.max = getNowHM(new Date());
             };
             timeInput.addEventListener('change', enforceClamp);
             timeInput.addEventListener('blur', enforceClamp);
@@ -437,8 +406,9 @@ export function renderHomeView(root, ctx) {
                 const siddurEl = root.querySelector('#homePreSiddur');
                 const timeInputEl = root.querySelector('#homePreStartTime');
                 const siddurVal = siddurEl ? siddurEl.value.trim() : '';
-                const manualActive = timeInputEl && !timeInputEl.classList.contains('is-hidden');
-                const manualTimeVal = manualActive ? clampManualStartTime(timeInputEl.value) : '';
+                const manualTimeVal = (timeInputEl && timeInputEl.value)
+                    ? clampManualStartTime(timeInputEl.value)
+                    : '';
                 await handleLiveStart(ctx, { siddur: siddurVal, manualStartTime: manualTimeVal });
             }
         });

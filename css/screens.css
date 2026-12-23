@@ -980,118 +980,86 @@
     margin-top: 4px;
 }
 
-/* Pre-shift collapsible controls (open when idle, collapses in sync with timer expansion) */
-.home-pre-shift-collapse {
-    display: grid;
-    grid-template-rows: 1fr;
-    opacity: 1;
-    transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+/* Group wrapper for main shift card + attached pre-shift sub-drawer */
+.home-shift-group {
+    display: flex;
+    flex-direction: column;
 }
 
-.home-shift-card.is-active .home-pre-shift-collapse {
+.home-shift-group .home-shift-card {
+    position: relative;
+    z-index: 2;
+}
+
+/* Attached sub-drawer sitting directly underneath the main shift card */
+.home-pre-drawer {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: 1fr;
+    margin-inline: 10px;
+    margin-top: -12px;
+    opacity: 1;
+    transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, margin-top 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-shift-card.is-active + .home-pre-drawer {
     grid-template-rows: 0fr;
+    margin-top: 0;
     opacity: 0;
     pointer-events: none;
 }
 
-.home-pre-shift-collapse-inner {
+.home-pre-drawer-inner {
     overflow: hidden;
 }
 
-.home-pre-shift-block {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 0 14px;
+.home-pre-drawer-surface {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    padding: 20px 14px 12px;
 }
 
-.home-pre-row {
-    display: flex;
+.home-pre-fields {
+    display: grid;
+    grid-template-columns: auto 132px;
+    gap: 8px 12px;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 30px;
+    justify-content: start;
 }
 
 .home-pre-label {
     font-size: 0.84rem;
     font-weight: 700;
     color: var(--text-secondary);
-    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .home-pre-input {
-    width: 145px;
-    height: 30px;
+    width: 132px;
+    height: 32px;
     padding: 0 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
-    background: var(--surface-subtle);
+    background: var(--surface);
     color: var(--text-primary);
     font-family: inherit;
     font-size: 0.84rem;
     font-weight: 600;
-    text-align: left;
+    text-align: center;
     outline: none;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    transition: border-color 0.2s ease;
 }
 
 .home-pre-input:focus {
     border-color: var(--brand);
-    background: var(--surface);
 }
 
 .home-pre-input::placeholder {
     color: var(--text-muted);
     font-weight: 500;
-    text-align: right;
-}
-
-.home-pre-manual-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 8px;
-    margin-right: -8px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 0.82rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: color 0.2s ease, background-color 0.2s ease;
-}
-
-.home-pre-manual-btn.is-active {
-    color: var(--brand);
-    background: var(--brand-soft);
-}
-
-.home-pre-time-slot {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-.home-pre-now-text {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text-muted);
-}
-
-.home-pre-time-input {
-    height: 30px;
-    padding: 0 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--brand-border);
-    background: var(--brand-soft);
-    color: var(--brand);
-    font-family: inherit;
-    font-size: 0.86rem;
-    font-weight: 700;
-    outline: none;
 }
 
 /* Journal Health Card */
