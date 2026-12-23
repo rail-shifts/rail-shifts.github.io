@@ -41,7 +41,28 @@ const GUEST_MODE_KEY = 'railshift_guest_mode';
 const SHIFTS_STORAGE_KEY = 'railway_shifts';
 const LAST_USER_KEY = 'railway_last_user';
 const NOTIF_PREFS_KEY = 'railshift_notif_prefs';
+const VERIFY_BANNER_DISMISSED_KEY = 'railshift_verify_banner_dismissed_until';
 const HOME_STATIONS = ['אשדוד', 'דימונה', 'חיפה'];
+
+function isVerifyBannerDismissed() {
+    try {
+        return Number(localStorage.getItem(VERIFY_BANNER_DISMISSED_KEY) || 0) > Date.now();
+    } catch (_) {
+        return false;
+    }
+}
+
+function dismissVerifyBanner24h() {
+    try {
+        localStorage.setItem(VERIFY_BANNER_DISMISSED_KEY, String(Date.now() + 24 * 60 * 60 * 1000));
+    } catch (_) {}
+}
+
+function clearVerifyBannerDismiss() {
+    try {
+        localStorage.removeItem(VERIFY_BANNER_DISMISSED_KEY);
+    } catch (_) {}
+}
 
 function getProfileStorageKey(uid) {
     return `railshift_profile_${uid}`;
@@ -401,7 +422,8 @@ function renderProfileSettingsView(root) {
     let buildProfileFormRowsHtml = null;
     let buildProfileActionBtnHtml = null;
     const isVerifyDemo = Boolean(isOwner && state.ownerVerifyPreview && isLoggedIn && state.user.emailVerified);
-    const showVerifyBanner = Boolean(isLoggedIn && (!state.user.emailVerified || isVerifyDemo));
+    const needsEmailVerify = Boolean(isLoggedIn && (!state.user.emailVerified || isVerifyDemo));
+    const showFloatingVerifyBanner = Boolean(needsEmailVerify && !isVerifyBannerDismissed());
 
     if (activeTab === 'profile') {
         const displayFullName = getFullDisplayName();
@@ -415,16 +437,18 @@ function renderProfileSettingsView(root) {
             ...HOME_STATIONS.map(st => `<option value="${st}" ${displayStation === st ? 'selected' : ''}>${st}</option>`)
         ].join('');
 
-        const verifyBannerHtml = showVerifyBanner ? `
-            <div class="card card-tight profile-verify-card" id="profileVerifyCard">
-                <div class="profile-verify-main">
-                    <span class="profile-verify-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
-                    <div style="min-width:0;">
-                        <div class="profile-verify-title">המייל טרם אומת</div>
-                        <div class="profile-verify-sub">נדרש לצורך שחזור סיסמה בעתיד</div>
+        const verifyBannerHtml = showFloatingVerifyBanner ? `
+            <div class="verify-floating-banner" id="profileVerifyBanner" role="button" tabindex="0" aria-label="לחץ לאימות המייל">
+                <div class="verify-floating-main">
+                    <span class="verify-floating-icon"><span class="icon icon-md">${ICONS.mail}</span></span>
+                    <div class="verify-floating-text">
+                        <div class="verify-floating-title">לחץ לאימות המייל</div>
+                        <div class="verify-floating-sub">נדרש לשחזור סיסמה בעתיד</div>
                     </div>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm verify-send-btn" id="btnSendVerifyEmail">שלח קישור</button>
+                <button type="button" class="verify-floating-close" id="btnDismissVerifyBanner" aria-label="סגירה">
+                    <span class="icon icon-sm">${ICONS.x}</span>
+                </button>
             </div>
         ` : '';
 
@@ -437,7 +461,10 @@ function renderProfileSettingsView(root) {
                             }
                         </div>
                         <div class="profile-detail-row">
-                            <span class="profile-detail-label">אימייל</span>
+                            <div class="profile-detail-label-group">
+                                <span class="profile-detail-label">אימייל</span>
+                                ${needsEmailVerify ? `<button type="button" class="verify-status-pill" id="btnVerifyEmailPill">טרם אומת</button>` : ''}
+                            </div>
                             <span class="profile-detail-value ${displayEmail ? 'is-ltr' : 'is-muted'} ${editing ? 'is-locked' : ''}">
                                 <span>${escapeReportHtml(displayEmail || 'לא מחובר')}</span>
                             </span>
@@ -685,8 +712,63 @@ function renderProfileSettingsView(root) {
     }
 
     clearVerifyCountdown();
-    const verifyBtn = root.querySelector('#btnSendVerifyEmail');
-    if (verifyBtn && showVerifyBanner) {
+    const openVerifyEmailModal = () => {
+        const existing = document.getElementById('verifyEmailModal');
+        if (existing) existing.remove();
+
+        const userEmail = isLoggedIn && state.user.email ? state.user.email : '';
+        const overlay = document.createElement('div');
+        overlay.id = 'verifyEmailModal';
+        overlay.className = 'modal-backdrop center-modal';
+        overlay.innerHTML = `
+            <div class="dialog-card verify-email-dialog" role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle">
+                <div class="modal-head">
+                    <h3 class="modal-head-title" id="verifyModalTitle">אימות כתובת מייל</h3>
+                    <button type="button" class="icon-btn" id="btnCloseVerifyModal" aria-label="סגירה">
+                        <span class="icon icon-md">${ICONS.x}</span>
+                    </button>
+                </div>
+                <div class="verify-modal-body">
+                    <div class="verify-modal-icon-circle"><span class="icon icon-lg">${ICONS.mail}</span></div>
+                    <p class="verify-modal-desc">נשלח קישור אימות לכתובת שלך כדי לאפשר שחזור סיסמה בעתיד:</p>
+                    <div class="verify-modal-email">${escapeReportHtml(userEmail)}</div>
+                    <button type="button" class="btn btn-primary" id="btnSendVerifyEmail">שלח קישור אימות</button>
+                    <div class="verify-modal-hint">לאחר הלחיצה על הקישור במייל, חזור לכאן והחלון ייסגר אוטומטית.</div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+        document.body.classList.add('no-scroll');
+
+        let closed = false;
+        const onReturnCheck = async () => {
+            if (closed || isVerifyDemo || !state.user || document.visibilityState !== 'visible') return;
+            await reloadAuthUser(state.user);
+            if (!closed && state.user && state.user.emailVerified) {
+                closeModal();
+                playSound('success');
+                showToast('המייל אומת בהצלחה');
+                if (state.currentView === 'profile' && state.accountTab === 'profile') {
+                    renderProfileSettingsView(root);
+                }
+            }
+        };
+
+        const closeModal = () => {
+            if (closed) return;
+            closed = true;
+            clearVerifyCountdown();
+            document.removeEventListener('visibilitychange', onReturnCheck);
+            overlay.classList.remove('open');
+            document.body.classList.remove('no-scroll');
+            setTimeout(() => overlay.remove(), 200);
+        };
+
+        document.addEventListener('visibilitychange', onReturnCheck);
+        overlay.querySelector('#btnCloseVerifyModal').addEventListener('click', closeModal);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+        const verifyBtn = overlay.querySelector('#btnSendVerifyEmail');
         const formatCountdown = (sec) => `0:${String(sec).padStart(2, '0')}`;
         const syncVerifyBtn = () => {
             const left = Math.ceil((verifyCooldownUntil - Date.now()) / 1000);
@@ -695,7 +777,7 @@ function renderProfileSettingsView(root) {
                 verifyBtn.textContent = formatCountdown(left);
             } else {
                 verifyBtn.disabled = false;
-                verifyBtn.textContent = verifyCooldownUntil > 0 ? 'שלח שוב' : 'שלח קישור';
+                verifyBtn.textContent = verifyCooldownUntil > 0 ? 'שלח שוב' : 'שלח קישור אימות';
                 clearVerifyCountdown();
             }
         };
@@ -738,6 +820,41 @@ function renderProfileSettingsView(root) {
                 }
             }
         });
+
+        requestAnimationFrame(() => overlay.classList.add('open'));
+    };
+
+    const bindVerifyEmailPill = () => {
+        const pill = root.querySelector('#btnVerifyEmailPill');
+        if (pill && needsEmailVerify) {
+            pill.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openVerifyEmailModal();
+            });
+        }
+    };
+
+    if (needsEmailVerify) {
+        const bannerEl = root.querySelector('#profileVerifyBanner');
+        if (bannerEl) {
+            bannerEl.addEventListener('click', () => openVerifyEmailModal());
+            bannerEl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openVerifyEmailModal();
+                }
+            });
+            const dismissBtn = bannerEl.querySelector('#btnDismissVerifyBanner');
+            if (dismissBtn) {
+                dismissBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    dismissVerifyBanner24h();
+                    bannerEl.classList.add('is-dismissing');
+                    setTimeout(() => bannerEl.remove(), 180);
+                });
+            }
+        }
+        bindVerifyEmailPill();
 
         // Silently check if user already clicked the verification link
         if (!isVerifyDemo) {
@@ -852,6 +969,7 @@ function renderProfileSettingsView(root) {
 
             if (inlineProfileFormEl && typeof buildProfileFormRowsHtml === 'function') {
                 inlineProfileFormEl.innerHTML = buildProfileFormRowsHtml(editingNow);
+                bindVerifyEmailPill();
             }
             const actionWrap = root.querySelector('#profileActionWrap');
             if (actionWrap && typeof buildProfileActionBtnHtml === 'function') {
@@ -1015,7 +1133,10 @@ function renderAdminSettingsView(root) {
         ownerVerifyToggle.addEventListener('change', (e) => {
             state.ownerVerifyPreview = e.target.checked;
             localStorage.setItem('owner_verify_preview', state.ownerVerifyPreview ? 'true' : 'false');
-            showToast(state.ownerVerifyPreview ? 'תצוגת כרטיס אימות הופעלה' : 'תצוגת כרטיס אימות כובתה');
+            if (state.ownerVerifyPreview) {
+                clearVerifyBannerDismiss();
+            }
+            showToast(state.ownerVerifyPreview ? 'תצוגת התראת אימות הופעלה' : 'תצוגת התראת אימות כובתה');
         });
     }
 

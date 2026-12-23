@@ -3288,26 +3288,43 @@
     font-weight: 500;
 }
 
-/* Soft Email Verification Card (Profile) */
-.profile-verify-card {
+/* Floating Temporary Email Verification Banner & Status Pill (Profile) */
+.verify-floating-banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--prem-soft);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.12);
+    cursor: pointer;
+    transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
-.profile-verify-main {
+.verify-floating-banner:active {
+    transform: scale(0.985);
+}
+
+.verify-floating-banner.is-dismissing {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    pointer-events: none;
+}
+
+.verify-floating-main {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
 }
 
-.profile-verify-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-sm);
-    background: var(--prem-soft);
+.verify-floating-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-full);
+    background: rgba(245, 158, 11, 0.16);
     color: var(--prem);
     display: inline-flex;
     align-items: center;
@@ -3315,25 +3332,132 @@
     flex-shrink: 0;
 }
 
-.profile-verify-title {
-    font-size: 0.9rem;
+.verify-floating-text {
+    min-width: 0;
+}
+
+.verify-floating-title {
+    font-size: 0.88rem;
     font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.verify-floating-sub {
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    line-height: 1.3;
+    margin-top: 1px;
+}
+
+.verify-floating-close {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-full);
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.verify-floating-close:active {
+    background: rgba(15, 23, 42, 0.08);
     color: var(--text-primary);
 }
 
-.profile-verify-sub {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    line-height: 1.35;
+.profile-detail-label-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
-.verify-send-btn {
-    flex-shrink: 0;
-    min-width: 82px;
-    height: 34px;
-    padding: 0 12px;
-    font-size: 0.82rem;
+.verify-status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    background: var(--prem-soft);
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    color: var(--prem);
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 800;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.verify-status-pill:active {
+    opacity: 0.72;
+    transform: scale(0.96);
+}
+
+/* Verify Email Center Modal */
+.verify-email-dialog {
+    max-width: 360px;
+    width: calc(100% - 32px);
+}
+
+.verify-modal-body {
+    padding: 20px 18px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+}
+
+.verify-modal-icon-circle {
+    width: 52px;
+    height: 52px;
+    border-radius: var(--radius-full);
+    background: var(--prem-soft);
+    color: var(--prem);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.verify-modal-desc {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.verify-modal-email {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    direction: ltr;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.verify-modal-body .btn-primary {
+    width: 100%;
+    margin-top: 4px;
     font-variant-numeric: tabular-nums;
+}
+
+.verify-modal-hint {
+    font-size: 0.77rem;
+    color: var(--text-muted);
+    line-height: 1.4;
 }
 
 .field-readonly-wrap {
