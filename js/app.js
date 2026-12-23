@@ -989,11 +989,20 @@ function renderAdminSettingsView(root) {
     const adminBtn = root.querySelector('#btnOpenAdminPanel');
     if (adminBtn) {
         adminBtn.addEventListener('click', async () => {
+            if (adminBtn.disabled) return;
             if (isAdminLockEnabled()) {
-                const ok = await requestAdminUnlock({
-                    title: 'ניהול מערכת הרשאות',
-                    subtitle: 'הזן קוד PIN לכניסה'
-                });
+                adminBtn.disabled = true;
+                adminBtn.style.opacity = '0.6';
+                let ok = false;
+                try {
+                    ok = await requestAdminUnlock({
+                        title: 'ניהול מערכת הרשאות',
+                        subtitle: 'הזן קוד PIN לכניסה'
+                    });
+                } finally {
+                    adminBtn.disabled = false;
+                    adminBtn.style.opacity = '';
+                }
                 if (!ok) return;
             }
             navigateTo('admin');
