@@ -104,9 +104,18 @@ function getAudioElement(kind) {
         const el = new Audio(uri);
         el.preload = 'auto';
         el.playsInline = true;
+        try { el.load(); } catch (_) {}
         audioPool[kind] = el;
     }
     return audioPool[kind];
+}
+
+// Pre-build & pre-decode both tiny WAVs at module load so first playback has zero latency
+if (typeof Audio !== 'undefined') {
+    try {
+        getAudioElement('checkIn');
+        getAudioElement('success');
+    } catch (_) {}
 }
 
 /**

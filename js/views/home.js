@@ -356,6 +356,7 @@ async function handleLiveEnd(active, ctx) {
 
     // 0-minute cancel
     if (durationMins === 0 || active.startTime === timeStr) {
+        playSound('success');
         await ctx.onDeleteShift(active.id);
         ctx.onNotify('המשמרת בוטלה');
         return;
