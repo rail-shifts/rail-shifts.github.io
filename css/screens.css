@@ -1372,13 +1372,12 @@
     transition: background-color 0.14s ease, opacity 0.2s ease, border-color 0.16s ease, transform 0.1s ease;
 }
 
-.cal-cell.is-sat {
+.cal-cell:not(.is-outside) {
     background: var(--surface-subtle);
 }
 
-.cal-cell.has-shifts {
-    background: var(--surface-subtle);
-    border-color: var(--border);
+.cal-cell.is-sat:not(.is-outside) {
+    background: var(--brand-soft);
 }
 
 .cal-cell:not(.is-outside):active {
@@ -1387,7 +1386,8 @@
 }
 
 .cal-cell.is-outside {
-    opacity: 0.26;
+    background: transparent;
+    opacity: 0.30;
     pointer-events: none;
 }
 
@@ -1451,10 +1451,14 @@
 }
 
 .cal-metric {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--text-secondary);
-    line-height: 1;
+    font-size: 0.71rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    background: var(--surface);
+    padding: 2px 5px;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    line-height: 1.15;
     letter-spacing: -0.02em;
 }
 
