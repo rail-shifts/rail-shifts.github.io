@@ -1163,7 +1163,7 @@
 
 .cal-action-btn.is-active {
     color: var(--brand);
-    border-color: var(--brand-border);
+    border-color: transparent;
     background: var(--brand-soft);
 }
 
@@ -1185,21 +1185,23 @@
 .active-filter-pill {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
     height: 32px;
-    padding: 0 10px 0 8px;
+    padding: 0 9px;
     border-radius: var(--radius-full);
     background: var(--brand-soft);
-    border: 1px solid var(--brand-border);
+    border: 1px solid transparent;
     color: var(--brand);
     font-size: 0.8rem;
     font-weight: 800;
     white-space: nowrap;
-    transition: transform 0.12s ease;
+    transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
 .active-filter-pill:active {
     transform: scale(0.95);
+    opacity: 0.8;
 }
 
 .cal-popover-backdrop {
@@ -1242,6 +1244,10 @@
 }
 
 .filter-pop-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     height: 36px;
     border-radius: var(--radius-sm);
     background: var(--surface-subtle);
@@ -1294,9 +1300,23 @@
 
 .cal-today-pill.is-header {
     height: 32px;
-    padding: 0 9px 0 10px;
-    gap: 5px;
+    padding: 0 7px;
+    gap: 2px;
     font-size: 0.78rem;
+}
+
+.cal-today-dir-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    opacity: 0.85;
+}
+
+.cal-today-dir-arrow svg {
+    width: 13px;
+    height: 13px;
 }
 
 .cal-today-pill:active {

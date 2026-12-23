@@ -19,14 +19,14 @@ import {
 const WEEKDAYS_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 
 const FILTER_OPTIONS = [
-    { key: 'all', label: 'הכל' },
-    { key: 'prem', label: 'פרמיה' },
-    { key: 'nalt', label: 'נל״ת' },
-    { key: 'notes', label: 'הערות' },
-    { key: 'issues', label: 'אזהרות' },
-    { key: 'morning', label: 'בוקר' },
-    { key: 'noon', label: 'צהריים' },
-    { key: 'night', label: 'לילה' }
+    { key: 'all', label: 'הכל', icon: null },
+    { key: 'prem', label: 'פרמיה', icon: 'star' },
+    { key: 'nalt', label: 'נל״ת', icon: 'car' },
+    { key: 'notes', label: 'הערות', icon: 'messageSquare' },
+    { key: 'issues', label: 'אזהרות', icon: 'alertTriangle' },
+    { key: 'morning', label: 'בוקר', icon: 'sunrise' },
+    { key: 'noon', label: 'צהריים', icon: 'sun' },
+    { key: 'night', label: 'לילה', icon: 'moon' }
 ];
 
 function pad2(n) {
@@ -210,12 +210,14 @@ export function renderCalendarView(root, ctx) {
 
     const filterItemsHtml = FILTER_OPTIONS.map(opt => `
         <button type="button" class="filter-pop-item ${calState.filterKey === opt.key ? 'active' : ''}" data-filter="${opt.key}">
-            ${opt.label}
+            ${opt.icon ? `<span class="icon icon-sm">${ICONS[opt.icon]}</span>` : ''}
+            <span>${opt.label}</span>
         </button>
     `).join('');
 
     const todayMonthKey = todayYmd.substring(0, 7);
     const isOtherMonth = calState.monthKey !== todayMonthKey;
+    const isFutureMonth = calState.monthKey > todayMonthKey;
     const todayDayNum = Number(todayYmd.split('-')[2]);
 
     const monthTotals = computeMonthTotals(shifts, calState.monthKey);
@@ -274,16 +276,17 @@ export function renderCalendarView(root, ctx) {
                         <span class="icon icon-md">${ICONS.chevronLeft}</span>
                     </button>
                     ${isOtherMonth ? `
-                    <button type="button" class="cal-today-pill is-header" id="btnCalReturnToday" aria-label="חזרה לחודש הנוכחי">
+                    <button type="button" class="cal-today-pill is-header" id="btnCalReturnToday" aria-label="חזרה להיום (${todayDayNum})" title="חזרה להיום">
+                        ${isFutureMonth ? `<span class="cal-today-dir-arrow">${ICONS.chevronRight}</span>` : ''}
                         <span class="cal-today-icon num">${todayDayNum}</span>
-                        <span>היום</span>
+                        ${!isFutureMonth ? `<span class="cal-today-dir-arrow">${ICONS.chevronLeft}</span>` : ''}
                     </button>` : ''}
                 </div>
 
                 <div class="cal-header-actions">
                     ${filterActive ? `
-                    <button type="button" class="active-filter-pill" id="btnClearActiveFilter" title="בטל סינון">
-                        <span>${escapeReportHtml(activeFilterObj.label)}</span>
+                    <button type="button" class="active-filter-pill" id="btnClearActiveFilter" title="בטל סינון: ${escapeReportHtml(activeFilterObj.label)}" aria-label="בטל סינון: ${escapeReportHtml(activeFilterObj.label)}">
+                        ${activeFilterObj.icon ? `<span class="icon icon-sm">${ICONS[activeFilterObj.icon]}</span>` : `<span>${escapeReportHtml(activeFilterObj.label)}</span>`}
                         <span class="icon icon-sm">${ICONS.x}</span>
                     </button>` : ''}
 
