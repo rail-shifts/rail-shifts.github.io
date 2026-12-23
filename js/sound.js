@@ -2,6 +2,7 @@
 const SOUND_PREF_KEY = 'railshift_ui_sounds';
 
 let audioCtx = null;
+let noiseTapBuffer = null;
 let unlockBound = false;
 
 export function isSoundEnabled() {
@@ -96,12 +97,48 @@ function playTone(ctx, { freq, endFreq = null, startOffset = 0, duration = 0.11,
     osc.stop(now + duration + 0.02);
 }
 
+function playIosTock(ctx) {
+    const now = ctx.currentTime;
+    const sampleRate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * 0.012)); // ~12ms crisp transient
+
+    if (!noiseTapBuffer || noiseTapBuffer.sampleRate !== sampleRate) {
+        noiseTapBuffer = ctx.createBuffer(1, length, sampleRate);
+        const data = noiseTapBuffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+            const env = Math.pow(1 - i / length, 3.2);
+            data[i] = (Math.random() * 2 - 1) * env;
+        }
+    }
+
+    // Layer 1: Bandpass-filtered dry transient (crisp iOS keyboard "tock")
+    const src = ctx.createBufferSource();
+    src.buffer = noiseTapBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1450, now);
+    filter.Q.setValueAtTime(1.6, now);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.24, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.013);
+
+    src.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    src.start(now);
+
+    // Layer 2: Tiny muted woody thud (10ms) so it feels tactile, not hissy
+    playTone(ctx, { freq: 310, endFreq: 135, startOffset: 0, duration: 0.011, volume: 0.045, type: 'sine' });
+}
+
 /**
  * Play a subtle UI feedback sound:
  * - 'checkIn': soft ascending two-note chime for shift start
  * - 'success': gentle warm confirmation for shift checkout / shift save
  * - 'subtleError': soft muted double-tap for wrong PIN
- * - 'keyTap': crisp ultra-soft iOS-like keypad click for custom PIN keypad
+ * - 'keyTap': dry iOS-like keyboard "Tock" click for custom PIN keypad
  */
 export function playSound(kind) {
     if (!isSoundEnabled()) return;
@@ -121,8 +158,7 @@ export function playSound(kind) {
                 playTone(ctx, { freq: 220, endFreq: 165, startOffset: 0, duration: 0.085, volume: 0.075, type: 'triangle' });
                 playTone(ctx, { freq: 175, endFreq: 130, startOffset: 0.095, duration: 0.105, volume: 0.07, type: 'triangle' });
             } else if (kind === 'keyTap') {
-                // Ultra-soft 24ms iOS-like keypad tap
-                playTone(ctx, { freq: 880, endFreq: 480, startOffset: 0, duration: 0.024, volume: 0.036, type: 'sine' });
+                playIosTock(ctx);
             }
         };
 
