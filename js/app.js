@@ -1174,7 +1174,9 @@ function renderAppShell() {
     });
 }
 
-function showAuthOnly() {
+let authAutoBlocked = false;
+
+function showAuthOnly({ initialAlert = '' } = {}) {
     stopHomeClock();
     const authContainer = document.getElementById('authRoot');
     const shell = document.getElementById('appShell');
@@ -1185,7 +1187,12 @@ function showAuthOnly() {
     window.scrollTo(0, 0);
 
     renderAuthScreen(authContainer, {
+        initialAlert,
+        onManualAuthStart: () => {
+            authAutoBlocked = false;
+        },
         onGuestContinue: () => {
+            authAutoBlocked = false;
             state.isGuest = true;
             localStorage.setItem(GUEST_MODE_KEY, 'true');
             saveLocalShifts(loadLocalShifts());
@@ -1295,8 +1302,9 @@ function bootstrap() {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // Safety timeout in case offline Firebase Auth check takes too long
-    const splashFallbackTimer = setTimeout(async () => {
+    // Safety timeout (10s) only if Firebase Auth itself fails to settle on startup.
+    // Once we fall back to the login screen, auto-login is locked so background auth cannot hijack manual input.
+    const splashTimeout = setTimeout(async () => {
         if (!state.initialized) {
             state.initialized = true;
             await waitForInitialReady('');
@@ -1304,16 +1312,23 @@ function bootstrap() {
                 saveLocalShifts(loadLocalShifts());
                 renderAppShell();
             } else {
-                showAuthOnly();
+                authAutoBlocked = true;
+                showAuthOnly({ initialAlert: 'החיבור לחשבון לא הושלם. נסה להתחבר שוב.' });
             }
             hideSplashAfterPaint();
         }
-    }, 6000);
+    }, 10000);
 
-    // Wait for Firebase Auth localStorage/IndexedDB persistence to fully settle before observing
+    // Wait for Firebase Auth local persistence to settle before observing
     waitForAuthReady().finally(() => {
         observeAuth(async (user) => {
-            clearTimeout(splashFallbackTimer);
+            clearTimeout(splashTimeout);
+
+            // If startup already timed out and showed the manual login screen, never hijack the user mid-typing
+            if (authAutoBlocked) {
+                return;
+            }
+
             state.user = user;
             window.currentUser = user;
 
@@ -1321,38 +1336,64 @@ function bootstrap() {
                 state.isGuest = false;
                 localStorage.removeItem(GUEST_MODE_KEY);
                 state.profile = loadLocalProfile(user.uid);
-                const [isInst, cloudProfile] = await Promise.all([
-                    checkInstructorPermission(user.uid),
-                    fetchUserProfile(user.uid),
-                    syncUserData(user),
-                    waitForInitialReady(resolveAvatarSrc(user, state.profile)),
-                    !user.emailVerified ? reloadAuthUser(user) : Promise.resolve()
-                ]);
-                if (cloudProfile) {
-                    state.profile = isTestEnvironment
-                        ? {
-                            customName: state.profile.customName || cloudProfile.customName || '',
-                            role: state.profile.role || cloudProfile.role || '',
-                            homeStation: state.profile.homeStation || cloudProfile.homeStation || '',
-                            avatarType: state.profile.avatarType && state.profile.avatarType !== 'google' ? state.profile.avatarType : (cloudProfile.avatarType || 'google'),
-                            avatarValue: state.profile.avatarValue || cloudProfile.avatarValue || ''
-                        }
-                        : {
-                            customName: cloudProfile.customName || state.profile.customName || '',
-                            role: cloudProfile.role || state.profile.role || '',
-                            homeStation: cloudProfile.homeStation || state.profile.homeStation || '',
-                            avatarType: cloudProfile.avatarType || state.profile.avatarType || 'google',
-                            avatarValue: cloudProfile.avatarValue || state.profile.avatarValue || ''
-                        };
-                    saveLocalProfile(user.uid, state.profile);
-                }
-                state.isInstructor = isInst;
-                window.isUserInstructor = isInst;
-                recordAppUser(user);
+                state.shifts = loadLocalShifts();
+
+                // Offline-First: open the app immediately from local storage without blocking splash on cloud calls
+                await waitForInitialReady(resolveAvatarSrc(user, state.profile));
                 state.initialized = true;
-                if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings') state.currentView = 'home';
+                if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings') {
+                    state.currentView = 'home';
+                }
                 renderAppShell();
                 hideSplashAfterPaint();
+
+                // Background cloud sync (merges safely via conflict resolver without overwriting local edits)
+                const activeUid = user.uid;
+                Promise.allSettled([
+                    checkInstructorPermission(activeUid),
+                    fetchUserProfile(activeUid),
+                    syncUserData(user),
+                    !user.emailVerified ? reloadAuthUser(user) : Promise.resolve()
+                ]).then(([instRes, profRes]) => {
+                    if (!state.user || state.user.uid !== activeUid) return;
+
+                    let needsRerender = false;
+                    if (instRes.status === 'fulfilled' && instRes.value !== state.isInstructor) {
+                        state.isInstructor = Boolean(instRes.value);
+                        window.isUserInstructor = state.isInstructor;
+                        needsRerender = true;
+                    }
+
+                    const cloudProfile = profRes.status === 'fulfilled' ? profRes.value : null;
+                    if (cloudProfile) {
+                        const mergedProfile = isTestEnvironment
+                            ? {
+                                customName: state.profile.customName || cloudProfile.customName || '',
+                                role: state.profile.role || cloudProfile.role || '',
+                                homeStation: state.profile.homeStation || cloudProfile.homeStation || '',
+                                avatarType: state.profile.avatarType && state.profile.avatarType !== 'google' ? state.profile.avatarType : (cloudProfile.avatarType || 'google'),
+                                avatarValue: state.profile.avatarValue || cloudProfile.avatarValue || ''
+                            }
+                            : {
+                                customName: cloudProfile.customName || state.profile.customName || '',
+                                role: cloudProfile.role || state.profile.role || '',
+                                homeStation: cloudProfile.homeStation || state.profile.homeStation || '',
+                                avatarType: cloudProfile.avatarType || state.profile.avatarType || 'google',
+                                avatarValue: cloudProfile.avatarValue || state.profile.avatarValue || ''
+                            };
+                        if (JSON.stringify(mergedProfile) !== JSON.stringify(state.profile)) {
+                            state.profile = mergedProfile;
+                            saveLocalProfile(activeUid, state.profile);
+                            needsRerender = true;
+                        }
+                    }
+
+                    recordAppUser(user);
+
+                    if (needsRerender && !state.profileEditMode) {
+                        renderAppShell();
+                    }
+                });
             } else {
                 state.isInstructor = false;
                 state.profile = { customName: '', role: '', homeStation: '', avatarType: 'google', avatarValue: '' };

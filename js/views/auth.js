@@ -10,9 +10,10 @@ import {
     translateAuthError
 } from '../firebase.js';
 
-export function renderAuthScreen(container, { onGuestContinue }) {
+export function renderAuthScreen(container, { onGuestContinue, initialAlert = '', onManualAuthStart = null }) {
     let mode = 'signin'; // 'signin' | 'signup'
     let busy = false;
+    let pendingInitialAlert = initialAlert;
 
     function render() {
         const isSignUp = mode === 'signup';
@@ -216,6 +217,11 @@ export function renderAuthScreen(container, { onGuestContinue }) {
             }
         }
 
+        if (pendingInitialAlert && !isSignUp) {
+            showAlert(pendingInitialAlert, 'error');
+            pendingInitialAlert = '';
+        }
+
         if (togglePassBtn && passInput) {
             togglePassBtn.addEventListener('click', () => {
                 const show = passInput.type === 'password';
@@ -248,6 +254,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
         if (googleBtn) {
             googleBtn.addEventListener('click', async () => {
                 if (busy) return;
+                if (typeof onManualAuthStart === 'function') onManualAuthStart();
                 showAlert('');
                 setBusy(true, googleBtn);
                 try {
@@ -291,6 +298,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                 }
 
                 const fullName = `${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
+                if (typeof onManualAuthStart === 'function') onManualAuthStart();
                 showAlert('');
                 setBusy(true, submitBtn);
                 try {
@@ -313,6 +321,7 @@ export function renderAuthScreen(container, { onGuestContinue }) {
                 return;
             }
 
+            if (typeof onManualAuthStart === 'function') onManualAuthStart();
             showAlert('');
             setBusy(true, submitBtn);
             try {
