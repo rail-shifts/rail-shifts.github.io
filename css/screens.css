@@ -378,6 +378,7 @@
 
 .app-shell.calendar-mode #appMain {
     flex: 1;
+    min-height: calc(100% + 1px);
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -1279,28 +1280,28 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    height: 36px;
-    padding: 0 14px 0 16px;
+    gap: 6px;
+    height: 34px;
+    padding: 0 11px 0 12px;
     border-radius: var(--radius-full);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
+    background: var(--brand-soft);
+    border: 1px solid transparent;
     color: var(--brand);
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     font-weight: 800;
-    transition: transform 0.12s ease, background-color 0.15s ease;
+    transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
 .cal-today-pill.is-header {
-    padding: 0 9px 0 11px;
+    height: 32px;
+    padding: 0 9px 0 10px;
     gap: 5px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
 }
 
 .cal-today-pill:active {
     transform: scale(0.95);
-    background: var(--brand-soft);
+    opacity: 0.8;
 }
 
 .cal-today-icon {

@@ -238,7 +238,7 @@ export function renderHomeView(root, ctx) {
                 </div>
                 <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
                     ${avatarHtml}
-                    ${isLoggedIn ? `<span class="avatar-status-dot is-${connectionStatus}" id="homeConnDot" aria-hidden="true"></span>` : ''}
+                    <span class="avatar-status-dot is-${isLoggedIn ? connectionStatus : 'offline'}" id="homeConnDot" aria-hidden="true"></span>
                 </button>
             </div>
 

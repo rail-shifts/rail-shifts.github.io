@@ -273,15 +273,14 @@ export function renderCalendarView(root, ctx) {
                     <button type="button" class="cal-nav-arrow" id="btnCalNext" aria-label="חודש הבא">
                         <span class="icon icon-md">${ICONS.chevronLeft}</span>
                     </button>
-                </div>
-
-                <div class="cal-header-actions">
                     ${isOtherMonth ? `
                     <button type="button" class="cal-today-pill is-header" id="btnCalReturnToday" aria-label="חזרה לחודש הנוכחי">
                         <span class="cal-today-icon num">${todayDayNum}</span>
                         <span>היום</span>
                     </button>` : ''}
+                </div>
 
+                <div class="cal-header-actions">
                     ${filterActive ? `
                     <button type="button" class="active-filter-pill" id="btnClearActiveFilter" title="בטל סינון">
                         <span>${escapeReportHtml(activeFilterObj.label)}</span>
