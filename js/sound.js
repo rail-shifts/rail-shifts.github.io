@@ -88,11 +88,10 @@ function getWavUri(kind) {
             { freq: 659.25, start: 0.075, duration: 0.15, volume: 0.19 }
         ], 0.24);
     } else if (kind === 'success') {
-        // Gentle warm D5 -> G5 confirmation
+        // Ultra-gentle single soft chime for save / checkout / confirmation
         wavUriCache[kind] = buildWavDataUri([
-            { freq: 587.33, start: 0, duration: 0.10, volume: 0.15 },
-            { freq: 783.99, start: 0.065, duration: 0.145, volume: 0.18 }
-        ], 0.23);
+            { freq: 587.33, start: 0, duration: 0.13, volume: 0.095 }
+        ], 0.15);
     }
     return wavUriCache[kind] || '';
 }
