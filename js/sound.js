@@ -2,6 +2,7 @@
 const SOUND_PREF_KEY = 'railshift_ui_sounds';
 
 let audioCtx = null;
+let unlockBound = false;
 
 export function isSoundEnabled() {
     try {
@@ -26,6 +27,53 @@ function getAudioContext() {
     return audioCtx;
 }
 
+/**
+ * Unlock iOS Safari Web Audio on the very first user gesture so sounds triggered after async awaits
+ * (like PIN hashing or Firebase saves) play immediately instead of queueing until the next tap.
+ */
+function unlockAudioOnce() {
+    if (!isSoundEnabled()) return;
+    try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+        }
+        // Play a 1-sample silent buffer to fully unlock iOS WebKit audio hardware
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+    } catch (_) {}
+}
+
+function bindGlobalAudioUnlock() {
+    if (unlockBound || typeof document === 'undefined') return;
+    unlockBound = true;
+    const onGesture = () => {
+        unlockAudioOnce();
+        if (audioCtx && audioCtx.state === 'running') {
+            document.removeEventListener('touchstart', onGesture, true);
+            document.removeEventListener('pointerdown', onGesture, true);
+            document.removeEventListener('keydown', onGesture, true);
+        }
+    };
+    document.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    document.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', onGesture, { capture: true, passive: true });
+
+    // Re-arm unlock after returning from background on iOS PWA
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && audioCtx && audioCtx.state === 'suspended') {
+            document.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+            document.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+        }
+    });
+}
+
+bindGlobalAudioUnlock();
+
 function playTone(ctx, { freq, endFreq = null, startOffset = 0, duration = 0.11, volume = 0.065, type = 'sine' }) {
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
@@ -38,7 +86,7 @@ function playTone(ctx, { freq, endFreq = null, startOffset = 0, duration = 0.11,
     }
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.014);
+    gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.012, duration * 0.25));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -52,7 +100,8 @@ function playTone(ctx, { freq, endFreq = null, startOffset = 0, duration = 0.11,
  * Play a subtle UI feedback sound:
  * - 'checkIn': soft ascending two-note chime for shift start
  * - 'success': gentle warm confirmation for shift checkout / shift save
- * - 'subtleError': muted low tap for wrong PIN
+ * - 'subtleError': soft muted double-tap for wrong PIN
+ * - 'keyTap': crisp ultra-soft iOS-like keypad click for custom PIN keypad
  */
 export function playSound(kind) {
     if (!isSoundEnabled()) return;
@@ -62,21 +111,29 @@ export function playSound(kind) {
 
         const trigger = () => {
             if (kind === 'checkIn') {
-                // Soft ascending C5 -> E5
                 playTone(ctx, { freq: 523.25, startOffset: 0, duration: 0.095, volume: 0.055, type: 'sine' });
                 playTone(ctx, { freq: 659.25, startOffset: 0.075, duration: 0.13, volume: 0.065, type: 'sine' });
             } else if (kind === 'success') {
-                // Gentle crisp E5 -> G5 confirmation
                 playTone(ctx, { freq: 587.33, startOffset: 0, duration: 0.085, volume: 0.05, type: 'sine' });
                 playTone(ctx, { freq: 783.99, startOffset: 0.065, duration: 0.125, volume: 0.06, type: 'sine' });
             } else if (kind === 'subtleError') {
-                // Soft muted descending tap (no harsh buzzer)
-                playTone(ctx, { freq: 210, endFreq: 145, startOffset: 0, duration: 0.11, volume: 0.06, type: 'triangle' });
+                // Distinct yet gentle muted low double-tap (never a harsh buzzer)
+                playTone(ctx, { freq: 220, endFreq: 165, startOffset: 0, duration: 0.085, volume: 0.075, type: 'triangle' });
+                playTone(ctx, { freq: 175, endFreq: 130, startOffset: 0.095, duration: 0.105, volume: 0.07, type: 'triangle' });
+            } else if (kind === 'keyTap') {
+                // Ultra-soft 24ms iOS-like keypad tap
+                playTone(ctx, { freq: 880, endFreq: 480, startOffset: 0, duration: 0.024, volume: 0.036, type: 'sine' });
             }
         };
 
         if (ctx.state === 'suspended') {
-            ctx.resume().then(trigger).catch(() => {});
+            const requestedAt = Date.now();
+            ctx.resume().then(() => {
+                // Never play stale queued sounds if iOS resumed minutes later
+                if (Date.now() - requestedAt < 180) {
+                    trigger();
+                }
+            }).catch(() => {});
         } else {
             trigger();
         }
