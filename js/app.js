@@ -26,7 +26,9 @@ import {
     fetchCloudShifts,
     replaceCloudShifts,
     saveShiftToCloud,
-    deleteShiftFromCloud
+    deleteShiftFromCloud,
+    registerPushToken,
+    saveUserNotificationSettings
 } from './firebase.js';
 import { renderAuthScreen } from './views/auth.js';
 import { resolveSyncConflictsUI } from './views/conflictModal.js';
@@ -134,21 +136,65 @@ function saveLocalProfile(uid, profile) {
     }));
 }
 
+const DAY_LABELS_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+
+function normalizeHilanReminder(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const days = Array.isArray(src.days)
+        ? [...new Set(src.days.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b)
+        : [5];
+    const validTime = typeof src.time === 'string' && /^\d{2}:(00|30)$/.test(src.time) ? src.time : '11:00';
+    return {
+        enabled: src.enabled !== false,
+        days: days.length > 0 ? days : [5],
+        time: validTime
+    };
+}
+
+function formatHilanSummary(hilan) {
+    if (!hilan || !hilan.enabled) return 'כבוי';
+    const days = hilan.days && hilan.days.length ? hilan.days : [5];
+    if (days.length === 7) return `כל יום · ${hilan.time}`;
+    if (days.length === 1) return `יום ${DAY_LABELS_HE[days[0]]} · ${hilan.time}`;
+    return `ימי ${days.map(d => DAY_LABELS_HE[d]).join(', ')} · ${hilan.time}`;
+}
+
 function loadNotifPrefs() {
     try {
         const parsed = JSON.parse(localStorage.getItem(NOTIF_PREFS_KEY) || '{}');
         return {
             enabled: Boolean(parsed.enabled),
+            fcmToken: typeof parsed.fcmToken === 'string' ? parsed.fcmToken : '',
+            hilanReminder: normalizeHilanReminder(parsed.hilanReminder),
             openShiftReminder: parsed.openShiftReminder !== false,
             naltReminder: parsed.naltReminder !== false
         };
     } catch {
-        return { enabled: false, openShiftReminder: true, naltReminder: true };
+        return {
+            enabled: false,
+            fcmToken: '',
+            hilanReminder: { enabled: true, days: [5], time: '11:00' },
+            openShiftReminder: true,
+            naltReminder: true
+        };
     }
 }
 
 function saveNotifPrefs(prefs) {
     localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(prefs));
+}
+
+async function syncNotifPrefsToCloud(prefs) {
+    if (!state.user || !state.user.uid) return;
+    try {
+        await saveUserNotificationSettings(state.user.uid, {
+            enabled: Boolean(prefs.enabled),
+            fcmToken: prefs.fcmToken || '',
+            hilanReminder: prefs.hilanReminder
+        });
+    } catch (e) {
+        console.warn('[Notifications] Cloud sync failed:', e);
+    }
 }
 
 const state = {
@@ -681,7 +727,6 @@ function renderProfileSettingsView(root) {
             <div>
                 <div class="section-label-row">
                     <div class="section-label">התראות</div>
-                    <span class="badge badge-brand">בקרוב</span>
                 </div>
                 <div class="card">
                     <div class="toggle-row" style="padding-top: 2px;">
@@ -689,7 +734,7 @@ function renderProfileSettingsView(root) {
                             <span class="list-row-icon"><span class="icon icon-md">${ICONS.bell}</span></span>
                             <div>
                                 <div class="list-row-title">הפעלת התראות</div>
-                                <div class="list-row-sub">קבלת תזכורות חכמות לטלפון</div>
+                                <div class="list-row-sub">קבלת תזכורות לטלפון גם כשהאפליקציה סגורה</div>
                             </div>
                         </div>
                         <label class="toggle-switch">
@@ -698,10 +743,25 @@ function renderProfileSettingsView(root) {
                         </label>
                     </div>
                     <div class="notif-sub-rows ${notifPrefs.enabled ? '' : 'is-disabled'}" id="notifSubRows">
+                        <div class="toggle-row notif-nav-row" id="rowHilanReminder" role="button" tabindex="0">
+                            <div class="list-row-main">
+                                <div>
+                                    <div class="list-row-title">תזכורת למילוי חילן</div>
+                                    <div class="list-row-sub" id="hilanSummarySub">${escapeReportHtml(formatHilanSummary(notifPrefs.hilanReminder))}</div>
+                                </div>
+                            </div>
+                            <div class="notif-row-controls">
+                                <label class="toggle-switch" data-stop-nav="true">
+                                    <input type="checkbox" id="toggleNotifHilan" ${notifPrefs.hilanReminder.enabled ? 'checked' : ''} ${notifPrefs.enabled ? '' : 'disabled'}>
+                                    <span class="toggle-track"></span>
+                                </label>
+                                <span class="icon icon-sm notif-chevron">${ICONS.chevronLeft}</span>
+                            </div>
+                        </div>
                         <div class="toggle-row">
                             <div class="list-row-main">
                                 <div>
-                                    <div class="list-row-title">משמרת שנשכחה פתוחה</div>
+                                    <div class="list-row-title">משמרת שנשכחה פתוחה <span class="mini-chip">בקרוב</span></div>
                                     <div class="list-row-sub">תזכורת כשעבר זמן המשמרת ועדיין לא יצאת</div>
                                 </div>
                             </div>
@@ -713,7 +773,7 @@ function renderProfileSettingsView(root) {
                         <div class="toggle-row" style="padding-bottom: 4px;">
                             <div class="list-row-main">
                                 <div>
-                                    <div class="list-row-title">זיהוי ותזכורת נל״ת</div>
+                                    <div class="list-row-title">זיהוי ותזכורת נל״ת <span class="mini-chip">בקרוב</span></div>
                                     <div class="list-row-sub">התראה למילוי נל״ת בסיום משמרת לפי מסלול</div>
                                 </div>
                             </div>
@@ -722,9 +782,6 @@ function renderProfileSettingsView(root) {
                                 <span class="toggle-track"></span>
                             </label>
                         </div>
-                    </div>
-                    <div class="notif-preview-note">
-                        תצוגה מקדימה — שליחת התראות לטלפון וזיהוי חכם יופעלו בעדכון הקרוב.
                     </div>
                 </div>
             </div>
@@ -1071,25 +1128,77 @@ function renderProfileSettingsView(root) {
     if (termsBtn) termsBtn.addEventListener('click', () => openTermsModal());
 
     const notifMaster = root.querySelector('#toggleNotifMaster');
+    const notifHilan = root.querySelector('#toggleNotifHilan');
+    const rowHilanReminder = root.querySelector('#rowHilanReminder');
+    const hilanSummarySub = root.querySelector('#hilanSummarySub');
     const notifOpenShift = root.querySelector('#toggleNotifOpenShift');
     const notifNalt = root.querySelector('#toggleNotifNalt');
     const notifSubRows = root.querySelector('#notifSubRows');
     if (notifMaster) {
         const persistNotif = () => {
+            const cur = loadNotifPrefs();
             const next = {
+                ...cur,
                 enabled: notifMaster.checked,
+                hilanReminder: {
+                    ...cur.hilanReminder,
+                    enabled: notifHilan ? notifHilan.checked : cur.hilanReminder.enabled
+                },
                 openShiftReminder: notifOpenShift ? notifOpenShift.checked : true,
                 naltReminder: notifNalt ? notifNalt.checked : true
             };
             saveNotifPrefs(next);
             if (notifSubRows) notifSubRows.classList.toggle('is-disabled', !next.enabled);
+            if (notifHilan) notifHilan.disabled = !next.enabled;
             if (notifOpenShift) notifOpenShift.disabled = !next.enabled;
             if (notifNalt) notifNalt.disabled = !next.enabled;
+            if (hilanSummarySub) hilanSummarySub.textContent = formatHilanSummary(next.hilanReminder);
+            return next;
         };
-        notifMaster.addEventListener('change', () => {
-            persistNotif();
-            showToast(notifMaster.checked ? 'התראות הופעלו (תצוגה מקדימה)' : 'התראות כובו');
+
+        notifMaster.addEventListener('change', async () => {
+            const next = persistNotif();
+            if (notifMaster.checked) {
+                const res = await registerPushToken();
+                if (!res.ok) {
+                    notifMaster.checked = false;
+                    const reverted = persistNotif();
+                    syncNotifPrefsToCloud(reverted);
+                    showToast(res.reason === 'denied'
+                        ? 'הרשאת התראות חסומה בדפדפן'
+                        : 'התראות Push נתמכות בהתקנה למסך הבית');
+                    return;
+                }
+                if (res.token) {
+                    next.fcmToken = res.token;
+                    saveNotifPrefs(next);
+                }
+                syncNotifPrefsToCloud(next);
+                showToast(res.needsVapidKey ? 'ההתראות הופעלו (ממתין לחיבור שרת Push)' : 'התראות הופעלו');
+            } else {
+                syncNotifPrefsToCloud(next);
+                showToast('התראות כובו');
+            }
         });
+
+        if (notifHilan) {
+            notifHilan.addEventListener('change', () => {
+                const next = persistNotif();
+                syncNotifPrefsToCloud(next);
+            });
+        }
+        if (rowHilanReminder) {
+            rowHilanReminder.querySelectorAll('[data-stop-nav]').forEach(el => {
+                el.addEventListener('click', e => e.stopPropagation());
+            });
+            rowHilanReminder.addEventListener('click', () => {
+                if (!notifMaster.checked) {
+                    showToast('יש להפעיל קודם את ההתראות הראשיות');
+                    return;
+                }
+                navigateTo('hilanReminder');
+            });
+        }
         if (notifOpenShift) notifOpenShift.addEventListener('change', persistNotif);
         if (notifNalt) notifNalt.addEventListener('change', persistNotif);
     }
@@ -1120,6 +1229,140 @@ function renderProfileSettingsView(root) {
     }
 
     bindAccountActionBtn();
+}
+
+function renderHilanReminderView(root) {
+    const prefs = loadNotifPrefs();
+    const hilan = prefs.hilanReminder;
+
+    const timeOptions = [];
+    for (let h = 0; h < 24; h++) {
+        for (const m of ['00', '30']) {
+            const val = `${String(h).padStart(2, '0')}:${m}`;
+            timeOptions.push(`<option value="${val}" ${hilan.time === val ? 'selected' : ''}>${val}</option>`);
+        }
+    }
+
+    const dayPillsHtml = DAY_LABELS_HE.map((label, idx) => {
+        const active = hilan.days.includes(idx);
+        return `<button type="button" class="day-pill ${active ? 'is-active' : ''}" data-day-idx="${idx}" aria-pressed="${active}">${label}</button>`;
+    }).join('');
+
+    root.innerHTML = `
+        <section class="view-section">
+            <div class="subpage-header">
+                <button type="button" class="icon-btn" id="btnHilanBack" aria-label="חזרה">
+                    <span class="icon icon-md">${ICONS.arrowRight}</span>
+                </button>
+                <h1 class="subpage-title">תזכורת למילוי חילן</h1>
+            </div>
+
+            <div class="card">
+                <div class="toggle-row" style="padding-top: 2px; padding-bottom: 2px;">
+                    <div class="list-row-main">
+                        <span class="list-row-icon"><span class="icon icon-md">${ICONS.bell}</span></span>
+                        <div>
+                            <div class="list-row-title">הפעל תזכורת חילן</div>
+                            <div class="list-row-sub" id="hilanSubpageSummary">${escapeReportHtml(formatHilanSummary(hilan))}</div>
+                        </div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="hilanSubEnabled" ${hilan.enabled ? 'checked' : ''}>
+                        <span class="toggle-track"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="card ${hilan.enabled ? '' : 'is-disabled'}" id="hilanScheduleCard">
+                <div class="hilan-field-block">
+                    <div class="hilan-field-label">ימים לתזכורת</div>
+                    <div class="day-pills-grid" id="hilanDaysGrid">${dayPillsHtml}</div>
+                </div>
+                <div class="hilan-field-block admin-divider-row" style="margin-top: 14px; padding-top: 14px;">
+                    <label class="hilan-field-label" for="hilanTimeSelect">שעת ההתראה</label>
+                    <select id="hilanTimeSelect" class="input num" ${hilan.enabled ? '' : 'disabled'}>
+                        ${timeOptions.join('')}
+                    </select>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="hilan-field-label" style="margin-bottom: 8px;">תצוגה מקדימה של ההתראה</div>
+                <div class="notif-preview-card">
+                    <div class="notif-preview-title">תזכורת למילוי חילן</div>
+                    <div class="notif-preview-body">כדאי לוודא שכל המשמרות והשעות הוזנו בחילן</div>
+                </div>
+                <button type="button" class="btn btn-secondary" id="btnHilanTestNotif" style="width:100%; margin-top: 12px;">
+                    <span class="icon icon-sm">${ICONS.bell}</span>
+                    <span>שלח התראת ניסיון</span>
+                </button>
+            </div>
+        </section>
+    `;
+
+    root.querySelector('#btnHilanBack').addEventListener('click', () => navigateTo('profile', 'settings'));
+
+    const enabledEl = root.querySelector('#hilanSubEnabled');
+    const scheduleCard = root.querySelector('#hilanScheduleCard');
+    const timeSelect = root.querySelector('#hilanTimeSelect');
+    const summaryEl = root.querySelector('#hilanSubpageSummary');
+
+    const saveHilanState = (updater) => {
+        const cur = loadNotifPrefs();
+        const updatedHilan = normalizeHilanReminder(updater(cur.hilanReminder));
+        const next = { ...cur, hilanReminder: updatedHilan };
+        saveNotifPrefs(next);
+        if (summaryEl) summaryEl.textContent = formatHilanSummary(updatedHilan);
+        if (scheduleCard) scheduleCard.classList.toggle('is-disabled', !updatedHilan.enabled);
+        if (timeSelect) timeSelect.disabled = !updatedHilan.enabled;
+        syncNotifPrefsToCloud(next);
+    };
+
+    enabledEl.addEventListener('change', () => {
+        saveHilanState(h => ({ ...h, enabled: enabledEl.checked }));
+    });
+
+    root.querySelectorAll('#hilanDaysGrid .day-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.dayIdx);
+            const cur = loadNotifPrefs().hilanReminder;
+            const exists = cur.days.includes(idx);
+            if (exists && cur.days.length <= 1) {
+                showToast('יש לבחור לפחות יום אחד');
+                return;
+            }
+            const nextDays = exists ? cur.days.filter(d => d !== idx) : [...cur.days, idx].sort((a, b) => a - b);
+            btn.classList.toggle('is-active', !exists);
+            btn.setAttribute('aria-pressed', String(!exists));
+            saveHilanState(h => ({ ...h, days: nextDays }));
+        });
+    });
+
+    timeSelect.addEventListener('change', () => {
+        saveHilanState(h => ({ ...h, time: timeSelect.value }));
+    });
+
+    root.querySelector('#btnHilanTestNotif').addEventListener('click', async () => {
+        if (!('Notification' in window) || Notification.permission !== 'granted') {
+            const res = await registerPushToken();
+            if (!res.ok) {
+                showToast('יש לאשר הרשאת התראות במכשיר');
+                return;
+            }
+        }
+        try {
+            const reg = await navigator.serviceWorker.ready;
+            await reg.showNotification('תזכורת למילוי חילן', {
+                body: 'כדאי לוודא שכל המשמרות והשעות הוזנו בחילן',
+                dir: 'rtl',
+                lang: 'he',
+                tag: 'railshift-hilan-test'
+            });
+            showToast('התראת ניסיון נשלחה');
+        } catch {
+            showToast('לא ניתן לשלוח התראה במכשיר זה');
+        }
+    });
 }
 
 function renderAdminSettingsView(root) {
@@ -1237,7 +1480,7 @@ function renderAppShell() {
     authContainer.innerHTML = '';
     shell.classList.remove('hidden');
 
-    const isSubpage = state.currentView === 'profile' || state.currentView === 'admin' || state.currentView === 'adminSettings';
+    const isSubpage = state.currentView === 'profile' || state.currentView === 'admin' || state.currentView === 'adminSettings' || state.currentView === 'hilanReminder';
     shell.classList.toggle('subpage-mode', isSubpage);
     shell.classList.toggle('calendar-mode', state.currentView === 'calendar');
     tabBar.classList.toggle('hidden', isSubpage);
@@ -1245,6 +1488,7 @@ function renderAppShell() {
     if (state.currentView === 'home') renderHomeView(main);
     else if (state.currentView === 'calendar') renderCalendarView(main);
     else if (state.currentView === 'profile') renderProfileSettingsView(main);
+    else if (state.currentView === 'hilanReminder') renderHilanReminderView(main);
     else if (state.currentView === 'adminSettings') renderAdminSettingsView(main);
     else if (state.currentView === 'admin') {
         renderAdminView(main, {
@@ -1471,7 +1715,7 @@ function bootstrap() {
                 if (!alreadyBootedSameUser) {
                     await waitForInitialReady(resolveAvatarSrc(user, state.profile));
                     state.initialized = true;
-                    if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings') {
+                    if (state.currentView !== 'profile' && state.currentView !== 'admin' && state.currentView !== 'adminSettings' && state.currentView !== 'hilanReminder') {
                         state.currentView = 'home';
                     }
                     renderAppShell();

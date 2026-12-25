@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishmarot-v295';
+const CACHE_NAME = 'mishmarot-v296';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -120,5 +120,48 @@ self.addEventListener('fetch', (event) => {
         }
         return Response.error();
       })
+  );
+});
+
+// Web Push Notifications (FCM / Background Reminders)
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { notification: { title: 'תזכורת למילוי חילן', body: event.data ? event.data.text() : '' } };
+  }
+  const notif = payload.notification || {};
+  const data = payload.data || {};
+  const title = notif.title || data.title || 'תזכורת למילוי חילן';
+  const body = notif.body || data.body || 'כדאי לוודא שכל המשמרות והשעות הוזנו בחילן';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      dir: 'rtl',
+      lang: 'he',
+      tag: data.tag || 'railshift-hilan-reminder',
+      renotify: true,
+      data: { url: data.url || '/' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
   );
 });

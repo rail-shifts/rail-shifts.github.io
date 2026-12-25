@@ -1125,11 +1125,6 @@
     opacity: 0;
 }
 
-.home-time-wrap.has-value .home-pre-time,
-.home-pre-time:focus {
-    color: var(--text-primary);
-}
-
 .home-pre-input:focus {
     border-color: var(--brand);
 }
@@ -4078,6 +4073,89 @@
 
 .notif-sub-rows.is-disabled {
     opacity: 0.48;
+}
+
+.notif-nav-row {
+    cursor: pointer;
+}
+
+.notif-row-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.notif-chevron {
+    color: var(--text-muted);
+}
+
+#hilanScheduleCard.is-disabled {
+    opacity: 0.48;
+    pointer-events: none;
+}
+
+.hilan-field-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.hilan-field-label {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.day-pills-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+}
+
+.day-pill {
+    height: 40px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.day-pill:active {
+    transform: scale(0.95);
+}
+
+.day-pill.is-active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+}
+
+.notif-preview-card {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.notif-preview-title {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.notif-preview-body {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
 }
 
 .notif-preview-note {

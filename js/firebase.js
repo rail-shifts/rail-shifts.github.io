@@ -26,6 +26,11 @@ import {
     getDoc,
     enableIndexedDbPersistence
 } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+import {
+    getMessaging,
+    getToken,
+    isSupported as isMessagingSupported
+} from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js';
 
 export const OWNER_UID = 'ShasTZArs9Uqddy973BmlW4oP7T2';
 export const isTestEnvironment = window.location.hostname.includes('vercel.app') || window.location.hostname === 'localhost';
@@ -291,4 +296,47 @@ export async function setUserHiddenFromAdmin(uid, hidden) {
 
 export async function setUserInstructorPermission(uid, active) {
     await setDoc(doc(db, 'instructors', uid), { active: Boolean(active) }, { merge: true });
+}
+
+// Paste the Web Push VAPID public key from Firebase Console -> Project Settings -> Cloud Messaging
+export const FCM_VAPID_KEY = '';
+
+export async function registerPushToken() {
+    if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
+        return { ok: false, reason: 'unsupported' };
+    }
+    const supported = await isMessagingSupported().catch(() => false);
+    if (!supported) {
+        return { ok: false, reason: 'unsupported' };
+    }
+
+    let permission = Notification.permission;
+    if (permission === 'default') {
+        permission = await Notification.requestPermission();
+    }
+    if (permission !== 'granted') {
+        return { ok: false, reason: 'denied' };
+    }
+
+    if (!FCM_VAPID_KEY) {
+        return { ok: true, token: '', needsVapidKey: true };
+    }
+
+    const swReg = await navigator.serviceWorker.ready;
+    const messaging = getMessaging(app);
+    const token = await getToken(messaging, {
+        vapidKey: FCM_VAPID_KEY,
+        serviceWorkerRegistration: swReg
+    });
+    return { ok: true, token: token || '' };
+}
+
+export async function saveUserNotificationSettings(uid, payload) {
+    if (!uid) return;
+    await setDoc(doc(db, 'app_users', uid), {
+        notifications: {
+            ...payload,
+            updatedAt: Date.now()
+        }
+    }, { merge: true });
 }
