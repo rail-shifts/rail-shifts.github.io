@@ -747,16 +747,13 @@ function renderProfileSettingsView(root) {
                             <div class="list-row-main">
                                 <div>
                                     <div class="list-row-title">תזכורת למילוי חילן</div>
-                                    <div class="list-row-sub" id="hilanSummarySub">${escapeReportHtml(formatHilanSummary(notifPrefs.hilanReminder))}</div>
+                                    <div class="list-row-sub notif-nav-sub ${notifPrefs.hilanReminder.enabled ? 'is-active' : ''}" id="hilanSummarySub">${escapeReportHtml(formatHilanSummary(notifPrefs.hilanReminder))}</div>
                                 </div>
                             </div>
-                            <div class="notif-row-controls">
-                                <label class="toggle-switch" data-stop-nav="true">
-                                    <input type="checkbox" id="toggleNotifHilan" ${notifPrefs.hilanReminder.enabled ? 'checked' : ''} ${notifPrefs.enabled ? '' : 'disabled'}>
-                                    <span class="toggle-track"></span>
-                                </label>
-                                <span class="icon icon-sm notif-chevron">${ICONS.chevronLeft}</span>
-                            </div>
+                            <label class="toggle-switch" data-stop-nav="true">
+                                <input type="checkbox" id="toggleNotifHilan" ${notifPrefs.hilanReminder.enabled ? 'checked' : ''} ${notifPrefs.enabled ? '' : 'disabled'}>
+                                <span class="toggle-track"></span>
+                            </label>
                         </div>
                         <div class="toggle-row">
                             <div class="list-row-main">
@@ -1152,7 +1149,10 @@ function renderProfileSettingsView(root) {
             if (notifHilan) notifHilan.disabled = !next.enabled;
             if (notifOpenShift) notifOpenShift.disabled = !next.enabled;
             if (notifNalt) notifNalt.disabled = !next.enabled;
-            if (hilanSummarySub) hilanSummarySub.textContent = formatHilanSummary(next.hilanReminder);
+            if (hilanSummarySub) {
+                hilanSummarySub.textContent = formatHilanSummary(next.hilanReminder);
+                hilanSummarySub.classList.toggle('is-active', Boolean(next.hilanReminder.enabled));
+            }
             return next;
         };
 
@@ -1286,8 +1286,12 @@ function renderHilanReminderView(root) {
                 </div>
             </div>
 
+            ${isTestEnvironment ? `
             <div class="card">
-                <div class="hilan-field-label" style="margin-bottom: 8px;">תצוגה מקדימה של ההתראה</div>
+                <div class="section-label-row" style="margin-bottom: 8px; padding-inline: 0;">
+                    <div class="hilan-field-label">תצוגה מקדימה של ההתראה</div>
+                    <span class="mini-chip chip-test-only">TEST ONLY</span>
+                </div>
                 <div class="notif-preview-card">
                     <div class="notif-preview-title">תזכורת למילוי חילן</div>
                     <div class="notif-preview-body">כדאי לוודא שכל המשמרות והשעות הוזנו בחילן</div>
@@ -1297,6 +1301,7 @@ function renderHilanReminderView(root) {
                     <span>שלח התראת ניסיון</span>
                 </button>
             </div>
+            ` : ''}
         </section>
     `;
 
@@ -1342,27 +1347,30 @@ function renderHilanReminderView(root) {
         saveHilanState(h => ({ ...h, time: timeSelect.value }));
     });
 
-    root.querySelector('#btnHilanTestNotif').addEventListener('click', async () => {
-        if (!('Notification' in window) || Notification.permission !== 'granted') {
-            const res = await registerPushToken();
-            if (!res.ok) {
-                showToast('יש לאשר הרשאת התראות במכשיר');
-                return;
+    const testNotifBtn = root.querySelector('#btnHilanTestNotif');
+    if (testNotifBtn) {
+        testNotifBtn.addEventListener('click', async () => {
+            if (!('Notification' in window) || Notification.permission !== 'granted') {
+                const res = await registerPushToken();
+                if (!res.ok) {
+                    showToast('יש לאשר הרשאת התראות במכשיר');
+                    return;
+                }
             }
-        }
-        try {
-            const reg = await navigator.serviceWorker.ready;
-            await reg.showNotification('תזכורת למילוי חילן', {
-                body: 'כדאי לוודא שכל המשמרות והשעות הוזנו בחילן',
-                dir: 'rtl',
-                lang: 'he',
-                tag: 'railshift-hilan-test'
-            });
-            showToast('התראת ניסיון נשלחה');
-        } catch {
-            showToast('לא ניתן לשלוח התראה במכשיר זה');
-        }
-    });
+            try {
+                const reg = await navigator.serviceWorker.ready;
+                await reg.showNotification('תזכורת למילוי חילן', {
+                    body: 'כדאי לוודא שכל המשמרות והשעות הוזנו בחילן',
+                    dir: 'rtl',
+                    lang: 'he',
+                    tag: 'railshift-hilan-test'
+                });
+                showToast('התראת ניסיון נשלחה');
+            } catch {
+                showToast('לא ניתן לשלוח התראה במכשיר זה');
+            }
+        });
+    }
 }
 
 function renderAdminSettingsView(root) {

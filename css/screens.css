@@ -4079,15 +4079,16 @@
     cursor: pointer;
 }
 
-.notif-row-controls {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
+.notif-nav-sub.is-active {
+    color: var(--brand);
+    font-weight: 600;
 }
 
-.notif-chevron {
-    color: var(--text-muted);
+.chip-test-only {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+    font-weight: 800;
+    letter-spacing: 0.03em;
 }
 
 #hilanScheduleCard.is-disabled {
