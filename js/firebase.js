@@ -299,7 +299,7 @@ export async function setUserInstructorPermission(uid, active) {
 }
 
 // Paste the Web Push VAPID public key from Firebase Console -> Project Settings -> Cloud Messaging
-export const FCM_VAPID_KEY = '';
+export const FCM_VAPID_KEY = 'BIudt1MzRsZp2EbEHNFFMqqui7igCUflzE_5U9f5vGKh03oUiNQ45b3HcRUS_X4Zuf7GH9JykMrxi32UMNektXg';
 
 export async function registerPushToken() {
     if (typeof window === 'undefined' || !('Notification' in window) || !('serviceWorker' in navigator)) {
