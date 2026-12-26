@@ -1,6 +1,6 @@
 {
-  "name": "יומן משמרות",
-  "short_name": "יומן משמרות",
+  "name": "RailShift",
+  "short_name": "RailShift",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
