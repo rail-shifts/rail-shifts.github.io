@@ -1,8 +1,14 @@
-const CACHE_NAME = 'mishmarot-v302';
+const CACHE_NAME = 'mishmarot-v303';
 const urlsToCache = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/assets/icons/favicon.svg',
+  '/assets/icons/favicon-32.png',
+  '/assets/icons/apple-touch-icon.png',
+  '/assets/icons/icon-192.png',
+  '/assets/icons/icon-512.png',
+  '/assets/icons/icon-maskable-512.png',
   '/css/tokens.css',
   '/css/base.css',
   '/css/components.css',
@@ -86,8 +92,8 @@ self.addEventListener('fetch', (event) => {
   const isCacheableExternal = CACHEABLE_EXTERNAL_HOSTS.has(url.hostname);
   if (!isSameOrigin && !isCacheableExternal) return;
 
-  // Cache-First for static avatar images so navigating back to Home/Profile never flickers
-  if (isSameOrigin && url.pathname.startsWith('/assets/avatars/')) {
+  // Cache-First for static avatar & brand icon images so navigating back never flickers
+  if (isSameOrigin && (url.pathname.startsWith('/assets/avatars/') || url.pathname.startsWith('/assets/icons/'))) {
     event.respondWith(
       caches.match(req, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
@@ -139,6 +145,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
+      icon: '/assets/icons/icon-192.png',
       dir: 'rtl',
       lang: 'he',
       tag: data.tag || 'railshift-hilan-reminder',

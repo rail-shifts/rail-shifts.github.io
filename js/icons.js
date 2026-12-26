@@ -1,49 +1,74 @@
-// Uniform SVG icon set (24x24 viewBox, 2px stroke) + preserved RailShift brand emblem
+// Uniform SVG icon set (24x24 viewBox, 2px stroke) + RailShift v2 3-Shift Chrono Brand Marks
 
+/**
+ * Full rounded-square sapphire app icon (used in Auth screens and app-icon badges).
+ */
 export function getRailShiftLogoSvg(prefix = 'logo') {
     return `
 <svg viewBox="0 0 512 512" aria-hidden="true">
     <defs>
         <linearGradient id="${prefix}Bg" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#132247"/>
-            <stop offset="100%" stop-color="#060b16"/>
+            <stop offset="0%" stop-color="#1E3A7A"/>
+            <stop offset="55%" stop-color="#132552"/>
+            <stop offset="100%" stop-color="#0C1736"/>
         </linearGradient>
-        <linearGradient id="${prefix}Rail" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#00e5ff"/>
-            <stop offset="100%" stop-color="#0077ff"/>
+        <radialGradient id="${prefix}Glow" cx="28%" cy="22%" r="70%">
+            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.18"/>
+            <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="${prefix}Morn" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FDE047"/>
+            <stop offset="100%" stop-color="#F97316"/>
         </linearGradient>
-        <linearGradient id="${prefix}TieTop" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#3a558a"/>
-            <stop offset="100%" stop-color="#2c426f"/>
+        <linearGradient id="${prefix}Noon" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#0066FF"/>
         </linearGradient>
-        <linearGradient id="${prefix}TieFront" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#1e2e4e"/>
-            <stop offset="100%" stop-color="#141f36"/>
+        <linearGradient id="${prefix}Night" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#6366F1"/>
+            <stop offset="100%" stop-color="#D8B4FE"/>
         </linearGradient>
     </defs>
-    <rect width="512" height="512" rx="115" fill="url(#${prefix}Bg)"/>
-    <rect x="16" y="16" width="480" height="480" rx="100" fill="none" stroke="rgba(0, 229, 255, 0.18)" stroke-width="4"/>
-    <polygon points="186,306 326,306 332,314 180,314" fill="url(#${prefix}TieTop)" stroke="rgba(0,229,255,0.4)" stroke-width="1.5"/>
-    <polygon points="180,314 332,314 332,320 180,320" fill="url(#${prefix}TieFront)"/>
-    <polygon points="164,338 348,338 356,348 156,348" fill="url(#${prefix}TieTop)" stroke="rgba(0,229,255,0.45)" stroke-width="1.8"/>
-    <polygon points="156,348 356,348 356,356 156,356" fill="url(#${prefix}TieFront)"/>
-    <polygon points="136,378 376,378 388,392 124,392" fill="url(#${prefix}TieTop)" stroke="rgba(0,229,255,0.55)" stroke-width="2.2"/>
-    <polygon points="124,392 388,392 388,402 124,402" fill="url(#${prefix}TieFront)"/>
-    <polygon points="98,428 414,428 430,446 82,446" fill="url(#${prefix}TieTop)" stroke="rgba(0,229,255,0.7)" stroke-width="2.6"/>
-    <polygon points="82,446 430,446 430,460 82,460" fill="url(#${prefix}TieFront)"/>
-    <polygon points="194,290 206,290 120,465 102,465" fill="url(#${prefix}Rail)"/>
-    <line x1="194" y1="290" x2="102" y2="465" stroke="#ffffff" stroke-width="2" opacity="0.65"/>
-    <polygon points="306,290 318,290 410,465 392,465" fill="url(#${prefix}Rail)"/>
-    <line x1="318" y1="290" x2="410" y2="465" stroke="#ffffff" stroke-width="2" opacity="0.65"/>
-    <path d="M165 110 C165 65 200 50 256 50 C312 50 347 65 347 110 L360 250 C360 278 335 292 256 292 C177 292 152 278 152 250 Z" fill="#132247" stroke="#00d2ff" stroke-width="12" stroke-linejoin="round"/>
-    <path d="M188 115 C188 95 210 82 256 82 C302 82 324 95 324 115 L332 172 L180 172 Z" fill="#080e1d" stroke="#00d2ff" stroke-width="5" stroke-linejoin="round"/>
-    <circle cx="202" cy="242" r="14" fill="#00d2ff"/>
-    <circle cx="310" cy="242" r="14" fill="#00d2ff"/>
-    <rect x="230" y="233" width="52" height="18" rx="6" fill="#10b981"/>
-    <circle cx="365" cy="365" r="76" fill="#080e1d" stroke="#00d2ff" stroke-width="9"/>
-    <circle cx="365" cy="365" r="66" fill="rgba(0, 210, 255, 0.08)"/>
-    <polyline points="365,315 365,365 408,365" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="365" cy="365" r="6.5" fill="#00d2ff"/>
+    <rect width="512" height="512" rx="116" fill="url(#${prefix}Bg)"/>
+    <rect width="512" height="512" rx="116" fill="url(#${prefix}Glow)"/>
+    <rect x="8" y="8" width="496" height="496" rx="108" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="5"/>
+    <g transform="translate(256,256) scale(0.84) translate(-256,-256)">
+        <path d="M 290.1 95.6 A 164 164 0 0 1 419.9 250.3" fill="none" stroke="url(#${prefix}Morn)" stroke-width="50" stroke-linecap="round"/>
+        <path d="M 377.9 365.7 A 164 164 0 0 1 179.0 400.8" fill="none" stroke="url(#${prefix}Noon)" stroke-width="50" stroke-linecap="round"/>
+        <path d="M 100.0 306.7 A 164 164 0 0 1 169.1 116.9" fill="none" stroke="url(#${prefix}Night)" stroke-width="50" stroke-linecap="round"/>
+        <path d="M 256 184 L 256 256 L 308 286" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="256" cy="256" r="17" fill="#FFFFFF"/>
+        <circle cx="256" cy="256" r="7" fill="#132552"/>
+    </g>
+</svg>`;
+}
+
+/**
+ * Standalone adaptive 3-shift chrono emblem (no square box — adapts via CSS to Light/Dark themes).
+ */
+export function getRailShiftMarkSvg(prefix = 'mark') {
+    return `
+<svg class="rs-mark-svg" viewBox="0 0 512 512" aria-hidden="true">
+    <defs>
+        <linearGradient id="${prefix}Morn" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" class="rs-stop-morn-1"/>
+            <stop offset="100%" class="rs-stop-morn-2"/>
+        </linearGradient>
+        <linearGradient id="${prefix}Noon" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" class="rs-stop-noon-1"/>
+            <stop offset="100%" class="rs-stop-noon-2"/>
+        </linearGradient>
+        <linearGradient id="${prefix}Night" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" class="rs-stop-night-1"/>
+            <stop offset="100%" class="rs-stop-night-2"/>
+        </linearGradient>
+    </defs>
+    <path d="M 290.1 95.6 A 164 164 0 0 1 419.9 250.3" fill="none" stroke="url(#${prefix}Morn)" stroke-width="52" stroke-linecap="round"/>
+    <path d="M 377.9 365.7 A 164 164 0 0 1 179.0 400.8" fill="none" stroke="url(#${prefix}Noon)" stroke-width="52" stroke-linecap="round"/>
+    <path d="M 100.0 306.7 A 164 164 0 0 1 169.1 116.9" fill="none" stroke="url(#${prefix}Night)" stroke-width="52" stroke-linecap="round"/>
+    <path class="rs-mark-hand" d="M 256 184 L 256 256 L 308 286" fill="none" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="rs-mark-hub" cx="256" cy="256" r="18"/>
+    <circle class="rs-mark-hole" cx="256" cy="256" r="7"/>
 </svg>`;
 }
 

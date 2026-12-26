@@ -20,8 +20,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="יומן משמרות">
-    <link id="dynamic-touch-icon" rel="apple-touch-icon" href="">
-    <link id="dynamic-favicon" rel="icon" type="image/png" href="">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,20 +30,55 @@
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- RailShift v2 Design System -->
-    <link rel="stylesheet" href="css/tokens.css?v=2.0.8">
-    <link rel="stylesheet" href="css/base.css?v=2.0.8">
-    <link rel="stylesheet" href="css/components.css?v=2.0.8">
-    <link rel="stylesheet" href="css/screens.css?v=2.0.8">
-    <link rel="stylesheet" href="css/print.css?v=2.0.8">
+    <link rel="stylesheet" href="css/tokens.css?v=2.0.9">
+    <link rel="stylesheet" href="css/base.css?v=2.0.9">
+    <link rel="stylesheet" href="css/components.css?v=2.0.9">
+    <link rel="stylesheet" href="css/screens.css?v=2.0.9">
+    <link rel="stylesheet" href="css/print.css?v=2.0.9">
 </head>
 <body>
-    <!-- 1. Splash Screen (Blocks interaction until Auth & initial data settle) -->
-    <div id="splashScreen" class="splash-screen" role="status" aria-live="polite">
-        <div id="splashLogo" class="splash-logo"></div>
-        <div class="splash-title">RailShift</div>
-        <div class="splash-loader">
-            <span class="spinner"></span>
-            <span>טוען נתונים...</span>
+    <!-- 1. Splash Screen (Full-screen atmospheric adaptive launch experience, renders at 0ms) -->
+    <div id="splashScreen" class="splash-screen" role="status" aria-live="polite" aria-label="טוען את RailShift">
+        <div class="splash-halo" aria-hidden="true"></div>
+        <div class="splash-atmo-ring r1" aria-hidden="true"></div>
+        <div class="splash-atmo-ring r2" aria-hidden="true"></div>
+        <div class="splash-atmo-ring r3" aria-hidden="true"></div>
+
+        <div class="splash-spacer" aria-hidden="true"></div>
+
+        <div class="splash-center">
+            <div id="splashLogo" class="splash-emblem">
+                <svg class="rs-mark-svg splash-mark-svg" viewBox="0 0 512 512" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="splashMorn" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" class="rs-stop-morn-1"/>
+                            <stop offset="100%" class="rs-stop-morn-2"/>
+                        </linearGradient>
+                        <linearGradient id="splashNoon" x1="100%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" class="rs-stop-noon-1"/>
+                            <stop offset="100%" class="rs-stop-noon-2"/>
+                        </linearGradient>
+                        <linearGradient id="splashNight" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" class="rs-stop-night-1"/>
+                            <stop offset="100%" class="rs-stop-night-2"/>
+                        </linearGradient>
+                    </defs>
+                    <path class="splash-arc arc-1" d="M 290.1 95.6 A 164 164 0 0 1 419.9 250.3" fill="none" stroke="url(#splashMorn)" stroke-width="46" stroke-linecap="round"/>
+                    <path class="splash-arc arc-2" d="M 377.9 365.7 A 164 164 0 0 1 179.0 400.8" fill="none" stroke="url(#splashNoon)" stroke-width="46" stroke-linecap="round"/>
+                    <path class="splash-arc arc-3" d="M 100.0 306.7 A 164 164 0 0 1 169.1 116.9" fill="none" stroke="url(#splashNight)" stroke-width="46" stroke-linecap="round"/>
+                    <path class="rs-mark-hand splash-hand" d="M 256 184 L 256 256 L 308 286" fill="none" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle class="rs-mark-hub splash-hub" cx="256" cy="256" r="16"/>
+                    <circle class="rs-mark-hole splash-hub" cx="256" cy="256" r="6.5"/>
+                </svg>
+            </div>
+            <div class="splash-brand-lockup">
+                <div class="splash-title" dir="ltr"><span class="brand-word-rail">Rail</span><span class="brand-word-shift">Shift</span></div>
+                <div class="splash-sub">יומן משמרות חכם</div>
+            </div>
+        </div>
+
+        <div class="splash-footer">
+            <div class="splash-progress-track" aria-hidden="true"></div>
         </div>
     </div>
 
@@ -90,7 +126,7 @@
     <div id="printArea"></div>
 
     <!-- App Module -->
-    <script type="module" src="js/app.js?v=2.0.8"></script>
+    <script type="module" src="js/app.js?v=2.0.9"></script>
 
     <!-- Test Environment Tools (Loaded strictly in Test environment, never in production) -->
     <script>

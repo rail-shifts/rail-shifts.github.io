@@ -1,5 +1,5 @@
 // RailShift v2 — Home Dashboard View (Modern Check-in Card, Journal Health, Recent Shift)
-import { ICONS, getRailShiftLogoSvg } from '../icons.js';
+import { ICONS, getRailShiftMarkSvg } from '../icons.js';
 import { playSound } from '../sound.js';
 import { showDialog } from '../dialog.js';
 import {
@@ -399,18 +399,22 @@ export function renderHomeView(root, ctx) {
     } else {
         root.innerHTML = `
             <section class="view-section">
-                <div class="home-topbar">
-                    <div class="home-greeting-wrap">
-                        <div class="home-mini-logo">${getRailShiftLogoSvg('top')}</div>
-                        <div>
-                            <div class="home-greeting-title">${escapeReportHtml(greeting)}, ${escapeReportHtml(displayName)}</div>
-                            <div class="home-greeting-sub">${escapeReportHtml(todayStr)}</div>
+                <div class="home-header">
+                    <div class="home-nav-row">
+                        <div class="home-nav-spacer" aria-hidden="true"></div>
+                        <div class="home-brand-lockup" dir="ltr">
+                            <span class="home-brand-mark">${getRailShiftMarkSvg('homeBrand')}</span>
+                            <span class="home-brand-wordmark"><span class="brand-word-rail">Rail</span><span class="brand-word-shift">Shift</span></span>
                         </div>
+                        <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
+                            ${avatarHtml}
+                            <span class="avatar-status-dot is-${isLoggedIn ? connectionStatus : 'offline'}" id="homeConnDot" aria-hidden="true"></span>
+                        </button>
                     </div>
-                    <button type="button" class="avatar-btn" id="btnOpenProfile" aria-label="פרופיל והגדרות" title="פרופיל והגדרות">
-                        ${avatarHtml}
-                        <span class="avatar-status-dot is-${isLoggedIn ? connectionStatus : 'offline'}" id="homeConnDot" aria-hidden="true"></span>
-                    </button>
+                    <div class="home-greeting-bar">
+                        <div class="home-greeting-title">${escapeReportHtml(greeting)}, ${escapeReportHtml(displayName)}</div>
+                        <div class="home-greeting-sub">${escapeReportHtml(todayStr)}</div>
+                    </div>
                 </div>
 
                 ${shiftCardHtml}

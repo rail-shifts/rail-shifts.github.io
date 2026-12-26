@@ -2,7 +2,7 @@
 import { APP_VERSION_LABEL, APP_COPYRIGHT } from './version.js';
 import { initThemeListener, getSavedThemePreference, setThemePreference } from './theme.js';
 import { isSoundEnabled, setSoundEnabled, playSound } from './sound.js';
-import { ICONS, getRailShiftLogoSvg } from './icons.js';
+import { ICONS } from './icons.js';
 import { openTermsModal } from './terms.js';
 import { showDialog, attachSheetSwipeToClose } from './dialog.js';
 import {
@@ -1568,27 +1568,8 @@ function initTabBar() {
     }
 }
 
-function initDynamicFavicon() {
-    try {
-        const svgStr = getRailShiftLogoSvg('ico');
-        const blob = new Blob([svgStr], { type: 'image/svg+xml' });
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            canvas.getContext('2d').drawImage(img, 0, 0, 512, 512);
-            const pngUrl = canvas.toDataURL('image/png');
-            const touchIcon = document.getElementById('dynamic-touch-icon');
-            const favIcon = document.getElementById('dynamic-favicon');
-            if (touchIcon) touchIcon.href = pngUrl;
-            if (favIcon) favIcon.href = pngUrl;
-            URL.revokeObjectURL(url);
-        };
-        img.src = url;
-    } catch { /* noop */ }
-}
+const SPLASH_BOOT_TS = typeof performance !== 'undefined' ? performance.now() : Date.now();
+const MIN_SPLASH_MS = 950;
 
 function preloadImageWithTimeout(url, timeoutMs = 1500) {
     if (!url) return Promise.resolve();
@@ -1610,9 +1591,18 @@ function waitForInitialReady(photoURL) {
 }
 
 function hideSplashAfterPaint() {
-    requestAnimationFrame(() => {
-        requestAnimationFrame(() => hideSplash());
-    });
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const remaining = Math.max(0, MIN_SPLASH_MS - (now - SPLASH_BOOT_TS));
+    const triggerFade = () => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => hideSplash());
+        });
+    };
+    if (remaining > 0) {
+        setTimeout(triggerFade, remaining);
+    } else {
+        triggerFade();
+    }
 }
 
 function bootstrap() {
@@ -1632,12 +1622,7 @@ function bootstrap() {
     });
 
     initThemeListener();
-    initDynamicFavicon();
     initTabBar();
-
-    // Inject brand logo inside splash screen immediately
-    const splashLogo = document.getElementById('splashLogo');
-    if (splashLogo) splashLogo.innerHTML = getRailShiftLogoSvg('splash');
 
     // Register Service Worker
     if ('serviceWorker' in navigator) {
