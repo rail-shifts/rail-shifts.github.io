@@ -240,7 +240,7 @@ export function renderHomeView(root, ctx) {
         </div>
     `;
 
-    // 3. Recent Shift Card HTML
+    // 3. Recent Shift Card HTML (Fixed-Height 3-Tile Mini Metrics Grid)
     let recentHtml = '';
     if (latestShift) {
         const isLatestActive = activeShift && String(activeShift.id) === String(latestShift.id);
@@ -252,31 +252,72 @@ export function renderHomeView(root, ctx) {
         const premMins = (latestShift.premStartTime && latestShift.premEndTime)
             ? calculateDurationMinutes(latestShift.premStartTime, latestShift.premEndTime)
             : 0;
+        const instMins = (latestShift.instructorStartTime && latestShift.instructorEndTime)
+            ? calculateDurationMinutes(latestShift.instructorStartTime, latestShift.instructorEndTime)
+            : 0;
         const naltMins = (Number(latestShift.naltStartMinutes) || 0) + (Number(latestShift.naltEndMinutes) || 0);
+        const notesText = (latestShift.notes || '').trim();
 
-        const chips = [];
-        if (isLatestActive) chips.push(`<span class="mini-chip chip-success">פעילה כעת</span>`);
-        if (isIncomplete) chips.push(`<span class="mini-chip chip-danger">חסרה שעת יציאה</span>`);
-        if (premMins > 0) chips.push(`<span class="mini-chip chip-prem">פרמיה ${formatMinutesToDisplay(premMins)}</span>`);
-        if (naltMins > 0) chips.push(`<span class="mini-chip chip-nalt">נל״ת ${formatMinutesToDisplay(naltMins)}</span>`);
+        const extraIcons = [];
+        if (premMins > 0) {
+            const lbl = `פרמיה ${formatMinutesToDisplay(premMins)}`;
+            extraIcons.push(`<span class="recent-extra-ico is-prem" title="${escapeReportHtml(lbl)}" aria-label="${escapeReportHtml(lbl)}">${ICONS.star}</span>`);
+        }
+        if (instMins > 0) {
+            const lbl = `הדרכה ${formatMinutesToDisplay(instMins)}`;
+            extraIcons.push(`<span class="recent-extra-ico is-inst" title="${escapeReportHtml(lbl)}" aria-label="${escapeReportHtml(lbl)}">${ICONS.graduationCap}</span>`);
+        }
+        if (naltMins > 0) {
+            const lbl = `נל״ת ${formatMinutesToDisplay(naltMins)}`;
+            extraIcons.push(`<span class="recent-extra-ico is-nalt" title="${escapeReportHtml(lbl)}" aria-label="${escapeReportHtml(lbl)}">${ICONS.car}</span>`);
+        }
+        if (notesText) {
+            const lbl = `הערות: ${notesText.slice(0, 80)}`;
+            extraIcons.push(`<span class="recent-extra-ico is-note" title="${escapeReportHtml(lbl)}" aria-label="יש הערות למשמרת">${ICONS.messageSquare}</span>`);
+        }
+
+        const hoursText = `${latestShift.startTime || '--:--'} – ${latestShift.endTime || (isLatestActive ? 'פעילה' : '--:--')}`;
+        const totalText = isLatestActive
+            ? 'פעילה'
+            : (isIncomplete
+                ? 'חסרה יציאה'
+                : (latestShift.startTime && latestShift.endTime ? formatMinutesToDisplay(durMins) : '--:--'));
+        const totalCls = isLatestActive
+            ? 'is-success'
+            : (isIncomplete ? 'is-danger' : (durMins > 0 ? 'is-brand' : 'is-muted'));
 
         recentHtml = `
             <div>
                 <div class="section-label">המשמרת האחרונה</div>
-                <div class="card home-recent-card" id="homeRecentCard" role="button" tabindex="0">
-                    <div class="recent-icon-box ${period.cls}">
-                        <span class="icon icon-md">${period.icon}</span>
+                <div class="card home-recent-card${isIncomplete ? ' is-incomplete' : ''}" id="homeRecentCard" role="button" tabindex="0">
+                    <div class="recent-head">
+                        <div class="recent-head-main">
+                            <div class="recent-icon-box is-compact ${period.cls}">
+                                <span class="icon icon-sm">${period.icon}</span>
+                            </div>
+                            <div class="recent-title-line">
+                                <span class="recent-date num">${escapeReportHtml(formatDateDMY(latestShift.date))}</span>
+                                <span class="recent-dot" aria-hidden="true">·</span>
+                                <span class="recent-siddur">${escapeReportHtml(latestShift.siddur || 'ללא סידור')}</span>
+                            </div>
+                        </div>
+                        <span class="icon icon-xs recent-chevron" aria-hidden="true">${ICONS.chevronLeft}</span>
                     </div>
-                    <div class="recent-body">
-                        <div class="recent-top-row">
-                            <span class="recent-date num">${escapeReportHtml(formatDateDMY(latestShift.date))}</span>
-                            <span class="recent-hours num">${escapeReportHtml((latestShift.startTime || '--:--') + ' – ' + (latestShift.endTime || 'פעילה'))}</span>
+                    <div class="recent-metrics-grid">
+                        <div class="recent-metric-tile">
+                            <span class="recent-metric-label">שעות</span>
+                            <span class="recent-metric-val num${isIncomplete ? ' is-danger' : ''}">${escapeReportHtml(hoursText)}</span>
                         </div>
-                        <div class="recent-sub-row">
-                            <span class="recent-siddur">${escapeReportHtml(latestShift.siddur || 'ללא סידור')}</span>
-                            ${durMins > 0 ? `<span class="recent-dur num">${formatMinutesToDisplay(durMins)}</span>` : ''}
+                        <div class="recent-metric-tile">
+                            <span class="recent-metric-label">סה״כ</span>
+                            <span class="recent-metric-val ${totalCls}${!isIncomplete && !isLatestActive ? ' num' : ''}">${escapeReportHtml(totalText)}</span>
                         </div>
-                        ${chips.length > 0 ? `<div class="recent-chips">${chips.join('')}</div>` : ''}
+                        <div class="recent-metric-tile">
+                            <span class="recent-metric-label">תוספות</span>
+                            ${extraIcons.length > 0
+                                ? `<div class="recent-extras-row">${extraIcons.join('')}</div>`
+                                : `<span class="recent-metric-val is-muted">—</span>`}
+                        </div>
                     </div>
                 </div>
             </div>

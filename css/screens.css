@@ -1320,17 +1320,37 @@
 .dot-prem { background: var(--prem); }
 .dot-nalt { background: var(--nalt); }
 
-/* Recent Shift Card */
+/* Recent Shift Card (Fixed-Height 3-Tile Mini Metrics Grid) */
 .home-recent-card {
     display: flex;
-    align-items: flex-start;
+    flex-direction: column;
     gap: 12px;
+    padding: 14px 16px;
     cursor: pointer;
-    transition: transform 0.12s ease;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.home-recent-card:hover {
+    border-color: var(--border-strong);
 }
 
 .home-recent-card:active {
     transform: scale(0.99);
+}
+
+.recent-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 30px;
+}
+
+.recent-head-main {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
 }
 
 .recent-icon-box {
@@ -1343,54 +1363,164 @@
     flex-shrink: 0;
 }
 
+.recent-icon-box.is-compact {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+}
+
 .recent-icon-box.period-morning { background: var(--nalt-soft); color: var(--shift-morning); }
 .recent-icon-box.period-noon { background: var(--instructor-soft); color: var(--shift-noon); }
 .recent-icon-box.period-night { background: var(--prem-soft); color: var(--shift-night); }
 .recent-icon-box.period-default { background: var(--surface-subtle); color: var(--text-muted); }
 
-.recent-body {
-    flex: 1;
+.recent-title-line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.recent-top-row,
-.recent-sub-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    white-space: nowrap;
+    overflow: hidden;
 }
 
 .recent-date {
     font-size: 0.94rem;
     font-weight: 800;
     color: var(--text-primary);
+    flex-shrink: 0;
 }
 
-.recent-hours {
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--text-secondary);
+.recent-dot {
+    color: var(--text-muted);
+    opacity: 0.5;
+    flex-shrink: 0;
 }
 
 .recent-siddur {
-    font-size: 0.88rem;
+    font-size: 0.86rem;
+    font-weight: 500;
     color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.recent-dur {
-    font-size: 0.84rem;
-    font-weight: 700;
-    color: var(--brand);
+.recent-chevron {
+    color: var(--text-muted);
+    opacity: 0.65;
+    flex-shrink: 0;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.home-recent-card:hover .recent-chevron {
+    opacity: 1;
+    transform: translateX(-2px);
+}
+
+.recent-metrics-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.72fr 1.13fr;
+    gap: 8px;
+}
+
+.recent-metric-tile {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 7px 8px;
+    height: 58px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.recent-metric-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.1;
+}
+
+.recent-metric-val {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.recent-metric-val.is-brand { color: var(--brand); }
+.recent-metric-val.is-success { color: var(--success); }
+.recent-metric-val.is-danger { color: var(--danger); }
+.recent-metric-val.is-danger:not(.num) { font-size: 0.78rem; }
+.recent-metric-val.is-muted { color: var(--text-muted); font-weight: 600; }
+
+.recent-extras-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     flex-shrink: 0;
 }
 
+.recent-extra-ico {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.recent-extra-ico svg {
+    width: 13px;
+    height: 13px;
+}
+
+.recent-extra-ico.is-prem { background: var(--prem-soft); color: var(--prem); }
+.recent-extra-ico.is-inst { background: var(--instructor-soft); color: var(--instructor); }
+.recent-extra-ico.is-nalt { background: var(--nalt-soft); color: var(--nalt); }
+.recent-extra-ico.is-note { background: var(--surface-pressed); color: var(--text-secondary); }
+
+@media (max-width: 420px) {
+    .recent-metrics-grid {
+        grid-template-columns: 1.18fr 0.66fr 1.16fr;
+        gap: 6px;
+    }
+
+    .recent-metric-tile {
+        padding: 6px 5px;
+    }
+
+    .recent-metric-val {
+        font-size: 0.8rem;
+    }
+
+    .recent-metric-val.is-danger:not(.num) {
+        font-size: 0.73rem;
+    }
+
+    .recent-extras-row {
+        gap: 3px;
+    }
+
+    .recent-extra-ico {
+        width: 21px;
+        height: 21px;
+        border-radius: 6px;
+    }
+
+    .recent-extra-ico svg {
+        width: 11px;
+        height: 11px;
+    }
+}
+
+/* Shared Day-Sheet Chips (used in calendar.js) */
 .recent-chips {
     display: flex;
     align-items: center;
