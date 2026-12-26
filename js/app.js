@@ -1428,6 +1428,16 @@ function renderAdminSettingsView(root) {
                             <span class="toggle-track"></span>
                         </label>
                     </div>
+                    <button type="button" class="list-row admin-divider-row" id="btnPreviewSplash">
+                        <div class="list-row-main">
+                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.play}</span></span>
+                            <div>
+                                <div class="list-row-title">תצוגת מסך טעינה</div>
+                                <div class="list-row-sub">פתיחת מסך הפתיחה והפעלת האנימציה מחדש</div>
+                            </div>
+                        </div>
+                        <span class="icon icon-sm" style="color:var(--text-muted)">${ICONS.chevronLeft}</span>
+                    </button>
                     <div id="testSyncMount"></div>
                 </div>
             </div>
@@ -1472,9 +1482,74 @@ function renderAdminSettingsView(root) {
         });
     }
 
+    const previewSplashBtn = root.querySelector('#btnPreviewSplash');
+    if (previewSplashBtn) {
+        previewSplashBtn.addEventListener('click', () => openSplashPreview());
+    }
+
     if (typeof window.mountTestSyncCard === 'function') {
         window.mountTestSyncCard();
     }
+}
+
+let splashPreviewCleanupTimer = null;
+
+function replaySplashAnimation(splash) {
+    if (!splash) return;
+    splash.classList.add('is-replaying');
+    void splash.offsetWidth;
+    splash.classList.remove('is-replaying');
+}
+
+function closeSplashPreview() {
+    const splash = document.getElementById('splashScreen');
+    const bar = document.getElementById('splashPreviewBar');
+    if (!splash) return;
+    splash.classList.add('fade-out');
+    if (bar) bar.setAttribute('aria-hidden', 'true');
+    if (splashPreviewCleanupTimer) clearTimeout(splashPreviewCleanupTimer);
+    splashPreviewCleanupTimer = setTimeout(() => {
+        if (splash.classList.contains('fade-out')) {
+            splash.classList.remove('is-preview', 'is-replaying');
+        }
+    }, 360);
+}
+
+function openSplashPreview() {
+    const splash = document.getElementById('splashScreen');
+    const bar = document.getElementById('splashPreviewBar');
+    if (!splash) return;
+    if (splashPreviewCleanupTimer) {
+        clearTimeout(splashPreviewCleanupTimer);
+        splashPreviewCleanupTimer = null;
+    }
+    splash.classList.add('is-preview', 'is-replaying');
+    splash.classList.remove('fade-out');
+    if (bar) bar.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => {
+        replaySplashAnimation(splash);
+    });
+}
+
+function initSplashPreviewControls() {
+    const replayBtn = document.getElementById('btnSplashReplay');
+    const closeBtn = document.getElementById('btnSplashPreviewClose');
+    if (replayBtn) {
+        replayBtn.addEventListener('click', () => {
+            replaySplashAnimation(document.getElementById('splashScreen'));
+        });
+    }
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeSplashPreview);
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const splash = document.getElementById('splashScreen');
+            if (splash && splash.classList.contains('is-preview') && !splash.classList.contains('fade-out')) {
+                closeSplashPreview();
+            }
+        }
+    });
 }
 
 function renderAppShell() {
@@ -1623,6 +1698,7 @@ function bootstrap() {
 
     initThemeListener();
     initTabBar();
+    initSplashPreviewControls();
 
     // Register Service Worker
     if ('serviceWorker' in navigator) {
