@@ -595,22 +595,27 @@
     flex: 1;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: auto;
+}
+
+#appMain {
+    min-height: calc(100% + 1px);
     padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 18px);
 }
 
-.app-shell.subpage-mode .app-scroll-area {
+.app-shell.subpage-mode #appMain {
     padding-bottom: calc(var(--safe-bottom) + 24px);
 }
 
 .app-shell.calendar-mode .app-scroll-area {
     display: flex;
     flex-direction: column;
-    padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 14px);
 }
 
 .app-shell.calendar-mode #appMain {
     flex: 1;
     min-height: calc(100% + 1px);
+    padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 14px);
     display: flex;
     flex-direction: column;
     width: 100%;

@@ -1569,7 +1569,7 @@ function initTabBar() {
 }
 
 const SPLASH_BOOT_TS = typeof performance !== 'undefined' ? performance.now() : Date.now();
-const MIN_SPLASH_MS = 950;
+const MIN_SPLASH_MS = 1500;
 
 function preloadImageWithTimeout(url, timeoutMs = 1500) {
     if (!url) return Promise.resolve();
