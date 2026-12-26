@@ -30,11 +30,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- RailShift v2 Design System -->
-    <link rel="stylesheet" href="css/tokens.css?v=2.0.14">
-    <link rel="stylesheet" href="css/base.css?v=2.0.14">
-    <link rel="stylesheet" href="css/components.css?v=2.0.14">
-    <link rel="stylesheet" href="css/screens.css?v=2.0.14">
-    <link rel="stylesheet" href="css/print.css?v=2.0.14">
+    <link rel="stylesheet" href="css/tokens.css?v=2.0.15">
+    <link rel="stylesheet" href="css/base.css?v=2.0.15">
+    <link rel="stylesheet" href="css/components.css?v=2.0.15">
+    <link rel="stylesheet" href="css/screens.css?v=2.0.15">
+    <link rel="stylesheet" href="css/print.css?v=2.0.15">
 </head>
 <body>
     <!-- 1. Splash Screen (Full-screen atmospheric adaptive launch experience, renders at 0ms) -->
@@ -81,7 +81,8 @@
                     <path class="splash-arc arc-1" d="M 290.1 95.6 A 164 164 0 0 1 419.9 250.3" fill="none" stroke="url(#splashMorn)" stroke-width="46" stroke-linecap="round"/>
                     <path class="splash-arc arc-2" d="M 377.9 365.7 A 164 164 0 0 1 179.0 400.8" fill="none" stroke="url(#splashNoon)" stroke-width="46" stroke-linecap="round"/>
                     <path class="splash-arc arc-3" d="M 100.0 306.7 A 164 164 0 0 1 169.1 116.9" fill="none" stroke="url(#splashNight)" stroke-width="46" stroke-linecap="round"/>
-                    <path class="rs-mark-hand splash-hand" d="M 256 184 L 256 256 L 308 286" fill="none" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+                    <line class="rs-mark-hand splash-hand-min" x1="256" y1="256" x2="256" y2="184" stroke-width="24" stroke-linecap="round"/>
+                    <line class="rs-mark-hand splash-hand-hour" x1="256" y1="256" x2="308" y2="286" stroke-width="24" stroke-linecap="round"/>
                     <circle class="rs-mark-hub splash-hub" cx="256" cy="256" r="16"/>
                     <circle class="rs-mark-hole splash-hub" cx="256" cy="256" r="6.5"/>
                 </svg>
@@ -141,7 +142,7 @@
     <div id="printArea"></div>
 
     <!-- App Module -->
-    <script type="module" src="js/app.js?v=2.0.14"></script>
+    <script type="module" src="js/app.js?v=2.0.15"></script>
 
     <!-- Test Environment Tools (Loaded strictly in Test environment, never in production) -->
     <script>
