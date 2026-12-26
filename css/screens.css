@@ -233,7 +233,8 @@
 .splash-screen.is-replaying .splash-arc,
 .splash-screen.is-replaying .splash-hand,
 .splash-screen.is-replaying .splash-hub,
-.splash-screen.is-replaying .splash-brand-lockup {
+.splash-screen.is-replaying .splash-title,
+.splash-screen.is-replaying .splash-sub {
     animation: none !important;
 }
 
@@ -360,13 +361,12 @@
 }
 
 .splash-brand-lockup {
+    position: relative;
+    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    opacity: 0;
-    transform: translateY(10px);
-    animation: splashBrandReveal 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.38s forwards;
 }
 
 .splash-title {
@@ -375,12 +375,20 @@
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.05;
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(4px);
+    animation: splashTextRise 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.30s forwards;
 }
 
 .splash-sub {
     font-size: 0.92rem;
     font-weight: 600;
     color: var(--text-muted);
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(3px);
+    animation: splashTextRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.46s forwards;
 }
 
 :root[data-theme="dark"] .splash-sub {
@@ -434,8 +442,12 @@
     to { transform: scale(1); opacity: 1; }
 }
 
-@keyframes splashBrandReveal {
-    to { opacity: 1; transform: translateY(0); }
+@keyframes splashTextRise {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0);
+    }
 }
 
 @keyframes splashRingIn {
@@ -453,11 +465,13 @@
     .splash-arc,
     .splash-hand,
     .splash-hub,
-    .splash-brand-lockup {
+    .splash-title,
+    .splash-sub {
         animation: none !important;
         stroke-dashoffset: 0 !important;
         opacity: 1 !important;
         transform: none !important;
+        filter: none !important;
     }
     .splash-atmo-ring {
         transform: translate(-50%, -50%) !important;
