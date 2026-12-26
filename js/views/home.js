@@ -313,7 +313,7 @@ export function renderHomeView(root, ctx) {
                             <span class="recent-metric-val ${totalCls}${!isIncomplete && !isLatestActive ? ' num' : ''}">${escapeReportHtml(totalText)}</span>
                         </div>
                         <div class="recent-metric-tile">
-                            <span class="recent-metric-label">תוספות</span>
+                            <span class="recent-metric-label">פרטים</span>
                             ${extraIcons.length > 0
                                 ? `<div class="recent-extras-row">${extraIcons.join('')}</div>`
                                 : `<span class="recent-metric-val is-muted">—</span>`}
