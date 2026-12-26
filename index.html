@@ -30,22 +30,25 @@
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- RailShift v2 Design System -->
-    <link rel="stylesheet" href="css/tokens.css?v=2.0.11">
-    <link rel="stylesheet" href="css/base.css?v=2.0.11">
-    <link rel="stylesheet" href="css/components.css?v=2.0.11">
-    <link rel="stylesheet" href="css/screens.css?v=2.0.11">
-    <link rel="stylesheet" href="css/print.css?v=2.0.11">
+    <link rel="stylesheet" href="css/tokens.css?v=2.0.12">
+    <link rel="stylesheet" href="css/base.css?v=2.0.12">
+    <link rel="stylesheet" href="css/components.css?v=2.0.12">
+    <link rel="stylesheet" href="css/screens.css?v=2.0.12">
+    <link rel="stylesheet" href="css/print.css?v=2.0.12">
 </head>
 <body>
     <!-- 1. Splash Screen (Full-screen atmospheric adaptive launch experience, renders at 0ms) -->
     <div id="splashScreen" class="splash-screen" role="status" aria-live="polite" aria-label="טוען את RailShift">
         <div class="splash-preview-bar" id="splashPreviewBar" aria-hidden="true">
-            <button type="button" class="splash-preview-pill" id="btnSplashReplay" aria-label="הפעלת האנימציה מחדש">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
-                </svg>
-                <span>הפעל שוב</span>
-            </button>
+            <div class="splash-preview-actions">
+                <button type="button" class="splash-preview-pill" id="btnSplashReplay" aria-label="הפעלת האנימציה מחדש">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+                    </svg>
+                    <span>הפעל שוב</span>
+                </button>
+                <button type="button" class="splash-preview-theme" id="btnSplashThemeToggle" aria-label="החלפת מצב בהיר/כהה בתצוגה" title="החלפת מצב בהיר/כהה בתצוגה"></button>
+            </div>
             <button type="button" class="splash-preview-close" id="btnSplashPreviewClose" aria-label="סגירת תצוגה מקדימה">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -139,7 +142,7 @@
     <div id="printArea"></div>
 
     <!-- App Module -->
-    <script type="module" src="js/app.js?v=2.0.11"></script>
+    <script type="module" src="js/app.js?v=2.0.12"></script>
 
     <!-- Test Environment Tools (Loaded strictly in Test environment, never in production) -->
     <script>

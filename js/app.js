@@ -1494,6 +1494,15 @@ function renderAdminSettingsView(root) {
 
 let splashPreviewCleanupTimer = null;
 
+function syncSplashPreviewThemeBtn(theme) {
+    const btn = document.getElementById('btnSplashThemeToggle');
+    if (!btn) return;
+    const isDark = theme === 'dark';
+    btn.innerHTML = isDark ? ICONS.sun : ICONS.moon;
+    btn.setAttribute('aria-label', isDark ? 'הצג תצוגה במצב בהיר' : 'הצג תצוגה במצב כהה');
+    btn.setAttribute('title', isDark ? 'מצב בהיר בתצוגה' : 'מצב כהה בתצוגה');
+}
+
 function replaySplashAnimation(splash) {
     if (!splash) return;
     splash.classList.add('is-replaying');
@@ -1511,6 +1520,7 @@ function closeSplashPreview() {
     splashPreviewCleanupTimer = setTimeout(() => {
         if (splash.classList.contains('fade-out')) {
             splash.classList.remove('is-preview', 'is-replaying');
+            delete splash.dataset.previewTheme;
         }
     }, 360);
 }
@@ -1523,6 +1533,9 @@ function openSplashPreview() {
         clearTimeout(splashPreviewCleanupTimer);
         splashPreviewCleanupTimer = null;
     }
+    const appTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    splash.dataset.previewTheme = appTheme;
+    syncSplashPreviewThemeBtn(appTheme);
     splash.classList.add('is-preview', 'is-replaying');
     splash.classList.remove('fade-out');
     if (bar) bar.setAttribute('aria-hidden', 'false');
@@ -1533,10 +1546,21 @@ function openSplashPreview() {
 
 function initSplashPreviewControls() {
     const replayBtn = document.getElementById('btnSplashReplay');
+    const themeBtn = document.getElementById('btnSplashThemeToggle');
     const closeBtn = document.getElementById('btnSplashPreviewClose');
     if (replayBtn) {
         replayBtn.addEventListener('click', () => {
             replaySplashAnimation(document.getElementById('splashScreen'));
+        });
+    }
+    if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+            const splash = document.getElementById('splashScreen');
+            if (!splash) return;
+            const current = splash.dataset.previewTheme === 'dark' ? 'dark' : 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+            splash.dataset.previewTheme = next;
+            syncSplashPreviewThemeBtn(next);
         });
     }
     if (closeBtn) {
