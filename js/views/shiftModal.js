@@ -730,6 +730,31 @@ export function openShiftModal({
     syncTextClearBtns();
     syncIndicators();
 
+    // Measure actual rendered heights of sibling panes once so tab switches have 0px jump
+    const coreShiftEl = overlay.querySelector('#corePaneShift');
+    const coreCrewEl = overlay.querySelector('#corePaneCrew');
+    if (coreShiftEl && coreCrewEl) {
+        coreCrewEl.classList.remove('hidden');
+        const maxCoreH = Math.ceil(Math.max(coreShiftEl.offsetHeight, coreCrewEl.offsetHeight));
+        if (maxCoreH > 0) {
+            coreShiftEl.style.minHeight = `${maxCoreH}px`;
+            coreCrewEl.style.minHeight = `${maxCoreH}px`;
+        }
+        coreCrewEl.classList.add('hidden');
+    }
+
+    const optPanelEls = Array.from(overlay.querySelectorAll('[data-opt-panel]'));
+    if (optPanelEls.length > 1) {
+        optPanelEls.forEach(p => p.classList.remove('hidden'));
+        const maxOptH = Math.ceil(Math.max(...optPanelEls.map(p => p.offsetHeight)));
+        if (maxOptH > 0) {
+            optPanelEls.forEach(p => { p.style.minHeight = `${maxOptH}px`; });
+        }
+        optPanelEls.forEach(p => {
+            p.classList.toggle('hidden', p.dataset.optPanel !== activeOptTab);
+        });
+    }
+
     overlay.querySelector('#shiftModalForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = runValidation(true);

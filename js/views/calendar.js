@@ -898,6 +898,49 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                     `);
                 }
 
+                const trips = Array.isArray(s.trips)
+                    ? s.trips.filter(t => t && (
+                        String(t.driver || '').trim() ||
+                        String(t.helper || '').trim() ||
+                        String(t.length || '').trim() ||
+                        String(t.weight || '').trim() ||
+                        String(t.cars || '').trim()
+                    ))
+                    : [];
+                if (trips.length > 0) {
+                    const tripLines = trips.map((t, idx) => {
+                        const crewParts = [];
+                        if (String(t.driver || '').trim()) crewParts.push(`נהג: ${escapeReportHtml(String(t.driver).trim())}`);
+                        if (String(t.helper || '').trim()) crewParts.push(`עוזר: ${escapeReportHtml(String(t.helper).trim())}`);
+                        const specParts = [];
+                        if (String(t.length || '').trim()) specParts.push(`${escapeReportHtml(String(t.length).trim())} מ׳`);
+                        if (String(t.weight || '').trim()) specParts.push(`${escapeReportHtml(String(t.weight).trim())} טון`);
+                        if (String(t.cars || '').trim()) specParts.push(`${escapeReportHtml(String(t.cars).trim())} קרונות`);
+
+                        const dirPrefix = trips.length > 1
+                            ? `<span class="detail-trip-dir">כיוון ${idx + 1}:</span> `
+                            : '';
+                        const mainLine = crewParts.length > 0
+                            ? `<div>${dirPrefix}${crewParts.join(' · ')}</div>`
+                            : (trips.length > 1 ? `<div>${dirPrefix}</div>` : '');
+                        const specLine = specParts.length > 0
+                            ? `<div class="detail-trip-specs num">${specParts.join(' · ')}</div>`
+                            : '';
+                        return `<div class="detail-trip-item">${mainLine}${specLine}</div>`;
+                    }).join('');
+
+                    const tripTitle = trips.length > 1 ? `צוות ורכבת (${trips.length} כיוונים)` : 'צוות ורכבת';
+                    detailRows.push(`
+                        <div class="detail-row">
+                            <span class="detail-icon is-train"><span class="icon icon-md">${ICONS.train}</span></span>
+                            <div class="detail-text">
+                                <span class="detail-label">${tripTitle}</span>
+                                <div class="detail-val detail-trip-lines">${tripLines}</div>
+                            </div>
+                        </div>
+                    `);
+                }
+
                 if (s.notes && s.notes.trim()) {
                     detailRows.push(`
                         <div class="detail-row">

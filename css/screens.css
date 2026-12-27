@@ -3085,6 +3085,30 @@
 .detail-icon.is-prem { background: var(--prem-soft); color: var(--prem); }
 .detail-icon.is-nalt { background: var(--nalt-soft); color: var(--nalt); }
 .detail-icon.is-inst { background: var(--instructor-soft); color: var(--instructor); }
+.detail-icon.is-train { background: var(--brand-soft); color: var(--brand); }
+
+.detail-trip-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.detail-trip-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.detail-trip-dir {
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.detail-trip-specs {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
 .detail-icon.is-muted { background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
 
 .detail-text {
