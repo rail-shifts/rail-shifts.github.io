@@ -183,7 +183,7 @@ export function openShiftModal({
 
                     <div class="trip-specs-row">
                         <div class="field">
-                            <label class="field-label" for="sfTripLen">אורך (מ׳)</label>
+                            <label class="field-label" for="sfTripLen">אורך (מטר)</label>
                             <input type="text" id="sfTripLen" class="input num trip-spec-input" inputmode="numeric">
                         </div>
                         <div class="field">
