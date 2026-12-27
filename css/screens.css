@@ -1573,8 +1573,17 @@
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    gap: 14px;
+}
+
+.home-pre-optional-wrap {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin: 4px 0;
+    padding-right: 12px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
 }
 
 .home-pre-optional {
@@ -1582,7 +1591,6 @@
     font-weight: 500;
     color: var(--text-muted);
     white-space: nowrap;
-    flex-shrink: 0;
 }
 
 .home-pre-fields {

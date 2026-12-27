@@ -212,7 +212,9 @@ export function renderHomeView(root, ctx) {
                             </div>
                         </div>
                     </div>
-                    <span class="home-pre-optional">אופציונלי</span>
+                    <div class="home-pre-optional-wrap">
+                        <span class="home-pre-optional">אופציונלי</span>
+                    </div>
                 </div>
             </div>
         </div>
