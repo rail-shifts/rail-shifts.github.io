@@ -136,7 +136,7 @@ function syncStatusPillWidth(cardEl, isActive) {
 
 function getActiveTimerSubLabel(active) {
     const siddur = active && typeof active.siddur === 'string' ? active.siddur.trim() : '';
-    return siddur ? `סידור: ${siddur}` : 'זמן משמרת נוכחי';
+    return siddur || 'זמן משמרת נוכחי';
 }
 
 export function renderHomeView(root, ctx) {
@@ -163,7 +163,7 @@ export function renderHomeView(root, ctx) {
     const health = computeJournalHealth(shifts, activeShift);
     const healthSubTitle = health.scannedCount === 0
         ? 'אין משמרות עדיין'
-        : (health.scannedCount === 1 ? 'משמרת אחת נסרקה' : `${health.scannedCount} משמרות נסרקו`);
+        : 'בדיקת תקינות אוטומטית';
     const latestShift = (shifts || []).find(s => !activeId || String(s.id) !== activeId) || null;
 
     // 1. Check-in / Active Shift Card + Attached Pre-Shift Sub-Drawer
