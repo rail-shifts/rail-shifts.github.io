@@ -202,7 +202,7 @@ export function renderHomeView(root, ctx) {
                     <div class="home-pre-fields">
                         <div class="home-pre-row">
                             <label class="home-pre-label" for="homePreSiddur">סידור</label>
-                            <input type="text" class="home-pre-input home-pre-siddur" id="homePreSiddur" placeholder="אופציונלי" maxlength="24" autocomplete="off">
+                            <input type="text" class="home-pre-input home-pre-siddur" id="homePreSiddur" placeholder="מספר / שם" maxlength="24" autocomplete="off">
                         </div>
                         <div class="home-pre-row">
                             <label class="home-pre-label" for="homePreStartTime">שעת כניסה ידנית</label>
@@ -212,6 +212,7 @@ export function renderHomeView(root, ctx) {
                             </div>
                         </div>
                     </div>
+                    <span class="home-pre-optional">אופציונלי</span>
                 </div>
             </div>
         </div>
