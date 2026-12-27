@@ -36,7 +36,7 @@ import { renderHomeView as mountHomeDashboard, stopHomeClock } from './views/hom
 import { renderCalendarView as mountCalendarView } from './views/calendar.js';
 import { openShiftModal } from './views/shiftModal.js';
 import { renderAdminView } from './views/admin.js';
-import { isAdminLockEnabled, requestAdminUnlock } from './views/adminLock.js';
+import { isAdminLockEnabled, isAdminSettingsLockEnabled, requestAdminUnlock } from './views/adminLock.js';
 import { openAvatarPickerModal, openAvatarLightbox, resolveAvatarSrc } from './views/avatarModal.js';
 
 const GUEST_MODE_KEY = 'railshift_guest_mode';
@@ -1225,7 +1225,17 @@ function renderProfileSettingsView(root) {
 
     const openAdminSettingsBtn = root.querySelector('#btnOpenAdminSettings');
     if (openAdminSettingsBtn) {
-        openAdminSettingsBtn.addEventListener('click', () => navigateTo('adminSettings'));
+        openAdminSettingsBtn.addEventListener('click', async () => {
+            if (isAdminSettingsLockEnabled()) {
+                const ok = await requestAdminUnlock({
+                    lockType: 'settings',
+                    title: 'הגדרות מנהל',
+                    subtitle: 'הזן קוד PIN לכניסה'
+                });
+                if (!ok) return;
+            }
+            navigateTo('adminSettings');
+        });
     }
 
     bindAccountActionBtn();
@@ -1451,6 +1461,7 @@ function renderAdminSettingsView(root) {
         adminBtn.addEventListener('click', async () => {
             if (isAdminLockEnabled()) {
                 const ok = await requestAdminUnlock({
+                    lockType: 'permissions',
                     title: 'ניהול מערכת הרשאות',
                     subtitle: 'הזן קוד PIN לכניסה'
                 });

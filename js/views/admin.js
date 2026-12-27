@@ -10,8 +10,15 @@ import {
     setUserHiddenFromAdmin
 } from '../firebase.js';
 import {
+    hasPinConfigured,
+    hasBiometricEnrolled,
     isAdminLockEnabled,
+    isAdminSettingsLockEnabled,
+    enableAdminLockStorage,
     disableAdminLockStorage,
+    enableAdminSettingsLockStorage,
+    disableAdminSettingsLockStorage,
+    enrollBiometricCredential,
     openAdminLockSetupModal
 } from './adminLock.js';
 
@@ -330,54 +337,126 @@ export async function renderAdminView(root, { userId = 'owner', onBack, onNotify
             setTimeout(() => overlay.remove(), 200);
         };
 
-        overlay.innerHTML = `
-            <div class="dialog-card admin-archive-dialog" role="dialog" aria-modal="true" aria-labelledby="adminLockSettingsTitle">
-                <div class="modal-head">
-                    <h3 class="modal-head-title" id="adminLockSettingsTitle">הגדרות הרשאות</h3>
-                    <button type="button" class="icon-btn" id="btnCloseAdminLockSettings" aria-label="סגירה">
-                        <span class="icon icon-md">${ICONS.x}</span>
-                    </button>
-                </div>
-                <div class="admin-lock-settings-body">
-                    <div class="toggle-row" style="padding: 4px 0;">
-                        <div class="list-row-main">
-                            <span class="list-row-icon"><span class="icon icon-md">${ICONS.lock}</span></span>
-                            <div>
-                                <div class="list-row-title">נעילת כניסה</div>
-                                <div class="list-row-sub">זיהוי פנים (Face ID) או קוד PIN</div>
+        const renderBody = () => {
+            const bioReady = hasBiometricEnrolled();
+            const pinReady = hasPinConfigured();
+
+            overlay.innerHTML = `
+                <div class="dialog-card admin-archive-dialog" role="dialog" aria-modal="true" aria-labelledby="adminLockSettingsTitle">
+                    <div class="modal-head">
+                        <h3 class="modal-head-title" id="adminLockSettingsTitle">הגדרות נעילה</h3>
+                        <button type="button" class="icon-btn" id="btnCloseAdminLockSettings" aria-label="סגירה">
+                            <span class="icon icon-md">${ICONS.x}</span>
+                        </button>
+                    </div>
+                    <div class="admin-lock-settings-body">
+                        <div class="toggle-row" style="padding: 6px 0;">
+                            <div class="list-row-main">
+                                <span class="list-row-icon"><span class="icon icon-md">${ICONS.settings}</span></span>
+                                <div>
+                                    <div class="list-row-title">נעילת הגדרות מנהל</div>
+                                    <div class="list-row-sub">Face ID או PIN בכניסה להגדרות מנהל</div>
+                                </div>
                             </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="toggleAdminSettingsLockInModal" ${isAdminSettingsLockEnabled() ? 'checked' : ''}>
+                                <span class="toggle-track"></span>
+                            </label>
                         </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="toggleAdminLockInModal" ${isAdminLockEnabled() ? 'checked' : ''}>
-                            <span class="toggle-track"></span>
-                        </label>
+                        <div class="toggle-row admin-divider-row" style="padding: 12px 0 6px; margin-top: 6px;">
+                            <div class="list-row-main">
+                                <span class="list-row-icon"><span class="icon icon-md">${ICONS.lock}</span></span>
+                                <div>
+                                    <div class="list-row-title">נעילת ניהול הרשאות</div>
+                                    <div class="list-row-sub">שכבה שנייה בכניסה לפאנל הרשאות</div>
+                                </div>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="toggleAdminLockInModal" ${isAdminLockEnabled() ? 'checked' : ''}>
+                                <span class="toggle-track"></span>
+                            </label>
+                        </div>
+                        ${pinReady ? `
+                        <div class="toggle-row admin-divider-row" style="padding: 12px 0 2px; margin-top: 6px;">
+                            <div class="list-row-main">
+                                <span class="list-row-icon"><span class="icon icon-md">${ICONS.shield}</span></span>
+                                <div>
+                                    <div class="list-row-title">זיהוי פנים (Face ID)</div>
+                                    <div class="list-row-sub">${bioReady ? 'מחובר — קוד PIN יופיע רק אם יכשל' : 'לא מופעל — כרגע מבקש PIN בלבד'}</div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-secondary" id="btnReconnectFaceId" style="height: 32px; padding: 0 12px; font-size: 0.78rem;">
+                                ${bioReady ? 'חבר מחדש' : 'הפעל'}
+                            </button>
+                        </div>
+                        ` : ''}
                     </div>
                 </div>
-            </div>
-        `;
+            `;
+
+            overlay.querySelector('#btnCloseAdminLockSettings').addEventListener('click', close);
+
+            const settingsLockToggle = overlay.querySelector('#toggleAdminSettingsLockInModal');
+            if (settingsLockToggle) {
+                settingsLockToggle.addEventListener('change', async (e) => {
+                    const wantEnable = e.target.checked;
+                    if (wantEnable) {
+                        if (hasPinConfigured()) {
+                            enableAdminSettingsLockStorage();
+                            onNotify('נעילת הגדרות מנהל הופעלה');
+                        } else {
+                            close();
+                            await openAdminLockSetupModal({ userId, targetLock: 'settings', onNotify });
+                        }
+                    } else {
+                        disableAdminSettingsLockStorage();
+                        onNotify('נעילת הגדרות מנהל כובתה');
+                    }
+                });
+            }
+
+            const permLockToggle = overlay.querySelector('#toggleAdminLockInModal');
+            if (permLockToggle) {
+                permLockToggle.addEventListener('change', async (e) => {
+                    const wantEnable = e.target.checked;
+                    if (wantEnable) {
+                        if (hasPinConfigured()) {
+                            enableAdminLockStorage();
+                            onNotify('נעילת ניהול הרשאות הופעלה');
+                        } else {
+                            close();
+                            await openAdminLockSetupModal({ userId, targetLock: 'permissions', onNotify });
+                        }
+                    } else {
+                        disableAdminLockStorage();
+                        onNotify('נעילת ניהול הרשאות כובתה');
+                    }
+                });
+            }
+
+            const bioReconnectBtn = overlay.querySelector('#btnReconnectFaceId');
+            if (bioReconnectBtn) {
+                bioReconnectBtn.addEventListener('click', async () => {
+                    bioReconnectBtn.disabled = true;
+                    const ok = await enrollBiometricCredential(userId);
+                    if (ok) {
+                        onNotify('Face ID חובר בהצלחה');
+                        renderBody();
+                    } else {
+                        bioReconnectBtn.disabled = false;
+                        onNotify('הפעלת Face ID בוטלה או נכשלה');
+                    }
+                });
+            }
+        };
 
         document.body.appendChild(overlay);
         document.body.classList.add('no-scroll');
-
-        overlay.querySelector('#btnCloseAdminLockSettings').addEventListener('click', close);
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay) close();
         });
 
-        const lockToggle = overlay.querySelector('#toggleAdminLockInModal');
-        if (lockToggle) {
-            lockToggle.addEventListener('change', async (e) => {
-                const wantEnable = e.target.checked;
-                if (wantEnable) {
-                    close();
-                    await openAdminLockSetupModal({ userId, onNotify });
-                } else {
-                    disableAdminLockStorage();
-                    onNotify('נעילת ניהול הרשאות כובתה');
-                }
-            });
-        }
-
+        renderBody();
         requestAnimationFrame(() => overlay.classList.add('open'));
     };
 

@@ -2,8 +2,11 @@
 import { ICONS } from '../icons.js';
 
 const LOCK_ENABLED_KEY = 'railshift_admin_lock_enabled';
+const SETTINGS_LOCK_ENABLED_KEY = 'railshift_admin_settings_lock_enabled';
 const PIN_HASH_KEY = 'railshift_admin_pin_hash';
 const BIOMETRIC_CRED_KEY = 'railshift_admin_bio_cred_id';
+
+let unlockInFlight = false;
 
 const FACE_ID_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2-2v-2"/><path d="M9 10v1"/><path d="M15 10v1"/><path d="M12 10v3h-1"/><path d="M9 15.5c.8.8 1.9 1.2 3 1.2s2.2-.4 3-1.2"/></svg>`;
 const BACKSPACE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>`;
@@ -39,16 +42,36 @@ async function hashPin(pin) {
     return String(h >>> 0);
 }
 
+export function hasPinConfigured() {
+    return Boolean(localStorage.getItem(PIN_HASH_KEY));
+}
+
 export function isAdminLockEnabled() {
-    return localStorage.getItem(LOCK_ENABLED_KEY) === 'true' && Boolean(localStorage.getItem(PIN_HASH_KEY));
+    return localStorage.getItem(LOCK_ENABLED_KEY) === 'true' && hasPinConfigured();
+}
+
+export function isAdminSettingsLockEnabled() {
+    return localStorage.getItem(SETTINGS_LOCK_ENABLED_KEY) === 'true' && hasPinConfigured();
 }
 
 export function hasBiometricEnrolled() {
     return Boolean(localStorage.getItem(BIOMETRIC_CRED_KEY));
 }
 
+export function enableAdminLockStorage() {
+    localStorage.setItem(LOCK_ENABLED_KEY, 'true');
+}
+
 export function disableAdminLockStorage() {
     localStorage.setItem(LOCK_ENABLED_KEY, 'false');
+}
+
+export function enableAdminSettingsLockStorage() {
+    localStorage.setItem(SETTINGS_LOCK_ENABLED_KEY, 'true');
+}
+
+export function disableAdminSettingsLockStorage() {
+    localStorage.setItem(SETTINGS_LOCK_ENABLED_KEY, 'false');
 }
 
 export async function isPlatformBiometricAvailable() {
@@ -166,10 +189,13 @@ function buildKeypadHtml(showBioBtn) {
 
 /**
  * Interactive setup modal: creates a 4-digit PIN (with confirmation) + optional Face ID enrollment.
+ * targetLock: 'permissions' | 'settings'
  * Resolves to true if lock was enabled, false if cancelled.
  */
-export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
+export function openAdminLockSetupModal({ userId = 'owner', targetLock = 'permissions', onNotify } = {}) {
     return new Promise((resolve) => {
+        const lockKey = targetLock === 'settings' ? SETTINGS_LOCK_ENABLED_KEY : LOCK_ENABLED_KEY;
+        const lockLabel = targetLock === 'settings' ? 'הגדרות מנהל' : 'ניהול הרשאות';
         const existing = document.getElementById('adminLockModal');
         if (existing) existing.remove();
 
@@ -204,7 +230,7 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
                         <div class="pin-bio-step-body">
                             <div class="pin-bio-hero-ico">${FACE_ID_ICON}</div>
                             <div class="pin-bio-step-title">פתיחה מהירה עם Face ID</div>
-                            <div class="pin-bio-step-sub">הפעל זיהוי ביומטרי של המכשיר לפתיחה מיידית. קוד ה-PIN שהגדרת ישמש תמיד כגיבוי.</div>
+                            <div class="pin-bio-step-sub">הפעל זיהוי ביומטרי של המכשיר לפתיחה מיידית. קוד ה-PIN שהגדרת ישמש כגיבוי בלבד אם הזיהוי נכשל.</div>
                             <div class="pin-bio-step-actions">
                                 <button type="button" class="btn btn-primary" id="btnEnrollBio">הפעלת Face ID</button>
                                 <button type="button" class="btn btn-secondary" id="btnSkipBio">השתמש ב-PIN בלבד</button>
@@ -214,7 +240,7 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
                 `;
                 overlay.querySelector('#btnClosePinModal').addEventListener('click', () => finish(true));
                 overlay.querySelector('#btnSkipBio').addEventListener('click', () => {
-                    if (typeof onNotify === 'function') onNotify('נעילת PIN הופעלה');
+                    if (typeof onNotify === 'function') onNotify(`נעילת PIN הופעלה ל${lockLabel}`);
                     finish(true);
                 });
                 overlay.querySelector('#btnEnrollBio').addEventListener('click', async (e) => {
@@ -233,7 +259,7 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
             }
 
             const title = step === 'create' ? 'הגדרת קוד PIN' : 'אימות קוד PIN';
-            const subtitle = step === 'create' ? 'בחר קוד בן 4 ספרות לנעילת ניהול הרשאות' : 'הזן שוב את אותו הקוד לאימות';
+            const subtitle = step === 'create' ? `בחר קוד בן 4 ספרות לגיבוי נעילת ${lockLabel}` : 'הזן שוב את אותו הקוד לאימות';
 
             overlay.innerHTML = `
                 <div class="dialog-card pin-dialog-card" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
@@ -297,14 +323,14 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
                             }
                             const hashed = await hashPin(currentPin);
                             localStorage.setItem(PIN_HASH_KEY, hashed);
-                            localStorage.setItem(LOCK_ENABLED_KEY, 'true');
+                            localStorage.setItem(lockKey, 'true');
 
                             const bioAvailable = await isPlatformBiometricAvailable();
-                            if (bioAvailable) {
+                            if (bioAvailable && !hasBiometricEnrolled()) {
                                 step = 'bio';
                                 renderStep();
                             } else {
-                                if (typeof onNotify === 'function') onNotify('נעילת PIN הופעלה');
+                                if (typeof onNotify === 'function') onNotify(`נעילת ${lockLabel} הופעלה`);
                                 finish(true);
                             }
                         }
@@ -335,123 +361,140 @@ export function openAdminLockSetupModal({ userId = 'owner', onNotify } = {}) {
 
 /**
  * Unlock gate: attempts Face ID first with NO background PIN modal; only opens the 4-digit PIN modal on cancel/failure.
+ * lockType: 'permissions' | 'settings'
  * Resolves to true if unlocked, false if cancelled.
  */
-export async function requestAdminUnlock({ title = 'נעילת ניהול הרשאות', subtitle = 'הזן קוד PIN להמשך' } = {}) {
-    if (!isAdminLockEnabled()) {
+export async function requestAdminUnlock({ title = 'נעילת ניהול הרשאות', subtitle = 'הזן קוד PIN להמשך', lockType = 'permissions' } = {}) {
+    const enabled = lockType === 'settings' ? isAdminSettingsLockEnabled() : isAdminLockEnabled();
+    if (!enabled) {
         return true;
     }
 
-    const bioEnrolled = hasBiometricEnrolled();
-    if (bioEnrolled) {
-        const bioOk = await verifyBiometricCredential();
-        if (bioOk) return true;
+    if (unlockInFlight) {
+        return false;
     }
+    unlockInFlight = true;
 
-    return new Promise((resolve) => {
-        const existing = document.getElementById('adminLockModal');
-        if (existing) existing.remove();
-
-        const overlay = document.createElement('div');
-        overlay.id = 'adminLockModal';
-        overlay.className = 'modal-backdrop center-modal';
-
-        let closed = false;
-        const finish = (ok) => {
-            if (closed) return;
-            closed = true;
-            overlay.classList.remove('open');
-            document.body.classList.remove('no-scroll');
-            setTimeout(() => overlay.remove(), 200);
-            resolve(ok);
-        };
-
-        overlay.innerHTML = `
-            <div class="dialog-card pin-dialog-card" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
-                <div class="modal-head">
-                    <h3 class="modal-head-title" id="pinModalTitle">${title}</h3>
-                    <button type="button" class="icon-btn" id="btnClosePinModal" aria-label="סגירה">
-                        <span class="icon icon-md">${ICONS.x}</span>
-                    </button>
-                </div>
-                <div class="pin-modal-body">
-                    <div class="pin-subtitle" id="pinSubtitle">${subtitle}</div>
-                    ${buildPinDotsHtml()}
-                    <div class="pin-error-msg" id="pinErrorMsg"></div>
-                    ${buildKeypadHtml(bioEnrolled)}
-                </div>
-            </div>
-        `;
-
-        document.body.appendChild(overlay);
-        document.body.classList.add('no-scroll');
-
-        let currentPin = '';
-        let bioBusy = false;
-
-        const syncDots = () => {
-            overlay.querySelectorAll('#pinDots .pin-dot').forEach((dot, idx) => {
-                dot.classList.toggle('is-filled', idx < currentPin.length);
-            });
-        };
-
-        const runBiometric = async () => {
-            if (!bioEnrolled || bioBusy || closed) return;
-            bioBusy = true;
-            const ok = await verifyBiometricCredential();
-            bioBusy = false;
-            if (ok && !closed) {
-                finish(true);
-            }
-        };
-
-        overlay.querySelector('#btnClosePinModal').addEventListener('click', () => finish(false));
-        overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) finish(false);
-        });
-
-        const bioBtn = overlay.querySelector('#btnPinTryBio');
-        if (bioBtn) {
-            bioBtn.addEventListener('click', runBiometric);
+    try {
+        const bioEnrolled = hasBiometricEnrolled();
+        if (bioEnrolled) {
+            const bioOk = await verifyBiometricCredential();
+            if (bioOk) return true;
         }
 
-        overlay.querySelectorAll('.pin-key[data-digit]').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                if (currentPin.length >= 4) return;
-                const errEl = overlay.querySelector('#pinErrorMsg');
-                if (errEl) errEl.textContent = '';
-                currentPin += btn.dataset.digit;
-                syncDots();
+        return await new Promise((resolve) => {
+            const existing = document.getElementById('adminLockModal');
+            if (existing) existing.remove();
 
-                if (currentPin.length === 4) {
-                    const storedHash = localStorage.getItem(PIN_HASH_KEY) || '';
-                    const enteredHash = await hashPin(currentPin);
-                    if (enteredHash === storedHash) {
-                        setTimeout(() => finish(true), 100);
-                    } else {
-                        const dotsEl = overlay.querySelector('#pinDots');
-                        if (errEl) errEl.textContent = 'קוד שגוי — נסה שוב';
-                        if (dotsEl) {
-                            dotsEl.classList.remove('is-shake');
-                            void dotsEl.offsetWidth;
-                            dotsEl.classList.add('is-shake');
-                        }
-                        currentPin = '';
-                        setTimeout(syncDots, 240);
-                    }
+            const overlay = document.createElement('div');
+            overlay.id = 'adminLockModal';
+            overlay.className = 'modal-backdrop center-modal';
+
+            let closed = false;
+            const finish = (ok) => {
+                if (closed) return;
+                closed = true;
+                overlay.classList.remove('open');
+                document.body.classList.remove('no-scroll');
+                setTimeout(() => overlay.remove(), 200);
+                resolve(ok);
+            };
+
+            overlay.innerHTML = `
+                <div class="dialog-card pin-dialog-card" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+                    <div class="modal-head">
+                        <h3 class="modal-head-title" id="pinModalTitle">${title}</h3>
+                        <button type="button" class="icon-btn" id="btnClosePinModal" aria-label="סגירה">
+                            <span class="icon icon-md">${ICONS.x}</span>
+                        </button>
+                    </div>
+                    <div class="pin-modal-body">
+                        <div class="pin-subtitle" id="pinSubtitle">${subtitle}</div>
+                        ${buildPinDotsHtml()}
+                        <div class="pin-error-msg" id="pinErrorMsg"></div>
+                        ${buildKeypadHtml(bioEnrolled)}
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+            document.body.classList.add('no-scroll');
+
+            let currentPin = '';
+            let bioBusy = false;
+
+            const syncDots = () => {
+                overlay.querySelectorAll('#pinDots .pin-dot').forEach((dot, idx) => {
+                    dot.classList.toggle('is-filled', idx < currentPin.length);
+                });
+            };
+
+            const runBiometric = async () => {
+                if (!bioEnrolled || bioBusy || closed) return;
+                bioBusy = true;
+                // Hide PIN overlay while Face ID sheet is active so the keypad never shows behind it
+                overlay.classList.remove('open');
+                overlay.style.visibility = 'hidden';
+                const ok = await verifyBiometricCredential();
+                bioBusy = false;
+                if (ok && !closed) {
+                    finish(true);
+                } else if (!closed) {
+                    overlay.style.visibility = '';
+                    requestAnimationFrame(() => overlay.classList.add('open'));
                 }
+            };
+
+            overlay.querySelector('#btnClosePinModal').addEventListener('click', () => finish(false));
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) finish(false);
             });
+
+            const bioBtn = overlay.querySelector('#btnPinTryBio');
+            if (bioBtn) {
+                bioBtn.addEventListener('click', runBiometric);
+            }
+
+            overlay.querySelectorAll('.pin-key[data-digit]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (currentPin.length >= 4) return;
+                    const errEl = overlay.querySelector('#pinErrorMsg');
+                    if (errEl) errEl.textContent = '';
+                    currentPin += btn.dataset.digit;
+                    syncDots();
+
+                    if (currentPin.length === 4) {
+                        const storedHash = localStorage.getItem(PIN_HASH_KEY) || '';
+                        const enteredHash = await hashPin(currentPin);
+                        if (enteredHash === storedHash) {
+                            setTimeout(() => finish(true), 100);
+                        } else {
+                            const dotsEl = overlay.querySelector('#pinDots');
+                            if (errEl) errEl.textContent = 'קוד שגוי — נסה שוב';
+                            if (dotsEl) {
+                                dotsEl.classList.remove('is-shake');
+                                void dotsEl.offsetWidth;
+                                dotsEl.classList.add('is-shake');
+                            }
+                            currentPin = '';
+                            setTimeout(syncDots, 240);
+                        }
+                    }
+                });
+            });
+
+            const backBtn = overlay.querySelector('#btnPinBackspace');
+            if (backBtn) {
+                backBtn.addEventListener('click', () => {
+                    if (!currentPin.length) return;
+                    currentPin = currentPin.slice(0, -1);
+                    syncDots();
+                });
+            }
+
+            requestAnimationFrame(() => overlay.classList.add('open'));
         });
-
-        const backBtn = overlay.querySelector('#btnPinBackspace');
-        if (backBtn) {
-            backBtn.addEventListener('click', () => {
-                if (!currentPin.length) return;
-                currentPin = currentPin.slice(0, -1);
-                syncDots();
-            });
-        }
-
-        requestAnimationFrame(() => overlay.classList.add('open'));
-    });
+    } finally {
+        unlockInFlight = false;
+    }
 }
