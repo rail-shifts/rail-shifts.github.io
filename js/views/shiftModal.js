@@ -28,12 +28,10 @@ function getTodayYMD() {
 
 function buildNaltOptionsHtml(currentMins) {
     const mins = Number(currentMins) || 0;
-    const isPreset = PRESET_NALT_MINUTES.includes(mins);
-    const placeholderOpt = `<option value="0" hidden ${!isPreset ? 'selected' : ''}></option>`;
     const presetOpts = NALT_PRESETS.map(p =>
         `<option value="${p.v}" ${mins === p.v ? 'selected' : ''}>${p.l}</option>`
     ).join('');
-    return `${placeholderOpt}${presetOpts}<option value="custom">הזנה ידנית</option>`;
+    return `${presetOpts}<option value="custom">הזנה ידנית</option>`;
 }
 
 function formatLiveNaltInput(raw) {
@@ -41,6 +39,7 @@ function formatLiveNaltInput(raw) {
     if (/^\d:\d{0,2}$/.test(str)) return str;
     const digits = str.replace(/\D/g, '').slice(0, 4);
     if (digits.length <= 2) return digits;
+    if (digits.length === 3) return `${digits.slice(0, 1)}:${digits.slice(1)}`;
     return `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
 
@@ -159,21 +158,24 @@ export function openShiftModal({
 
                         <!-- Premium -->
                         <div class="optional-subblock">
-                            <div class="optional-subhead-row">
-                                <div class="optional-subhead">
-                                    <span class="detail-icon is-prem" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.star}</span></span>
-                                    <span>פרמיה</span>
-                                </div>
-                                <button type="button" class="auth-link-btn" id="btnClearPrem">נקה פרמיה</button>
+                            <div class="optional-subhead">
+                                <span class="detail-icon is-prem" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.star}</span></span>
+                                <span>פרמיה</span>
                             </div>
                             <div class="form-two-col">
                                 <div class="field">
                                     <label class="field-label" for="sfPremStart">משעה</label>
-                                    <input type="time" id="sfPremStart" class="input num" value="${escapeReportHtml((shift && shift.premStartTime) || '')}">
+                                    <div class="time-clear-wrap">
+                                        <input type="time" id="sfPremStart" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.premStartTime) || '')}">
+                                        <button type="button" class="nalt-clear-btn ${(shift && shift.premStartTime) ? '' : 'hidden'}" data-clear-time="sfPremStart" aria-label="נקה שעת התחלת פרמיה">${ICONS.x}</button>
+                                    </div>
                                 </div>
                                 <div class="field">
                                     <label class="field-label" for="sfPremEnd">עד שעה</label>
-                                    <input type="time" id="sfPremEnd" class="input num" value="${escapeReportHtml((shift && shift.premEndTime) || '')}">
+                                    <div class="time-clear-wrap">
+                                        <input type="time" id="sfPremEnd" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.premEndTime) || '')}">
+                                        <button type="button" class="nalt-clear-btn ${(shift && shift.premEndTime) ? '' : 'hidden'}" data-clear-time="sfPremEnd" aria-label="נקה שעת סיום פרמיה">${ICONS.x}</button>
+                                    </div>
                                 </div>
                             </div>
                             <div id="sfPremError" class="field-error"></div>
@@ -207,17 +209,20 @@ export function openShiftModal({
                         <div class="form-two-col">
                             <div class="field">
                                 <label class="field-label" for="sfInstStart">משעה</label>
-                                <input type="time" id="sfInstStart" class="input num" value="${escapeReportHtml((shift && shift.instructorStartTime) || '')}">
+                                <div class="time-clear-wrap">
+                                    <input type="time" id="sfInstStart" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.instructorStartTime) || '')}">
+                                    <button type="button" class="nalt-clear-btn ${(shift && shift.instructorStartTime) ? '' : 'hidden'}" data-clear-time="sfInstStart" aria-label="נקה שעת התחלת הדרכה">${ICONS.x}</button>
+                                </div>
                             </div>
                             <div class="field">
                                 <label class="field-label" for="sfInstEnd">עד שעה</label>
-                                <input type="time" id="sfInstEnd" class="input num" value="${escapeReportHtml((shift && shift.instructorEndTime) || '')}">
+                                <div class="time-clear-wrap">
+                                    <input type="time" id="sfInstEnd" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.instructorEndTime) || '')}">
+                                    <button type="button" class="nalt-clear-btn ${(shift && shift.instructorEndTime) ? '' : 'hidden'}" data-clear-time="sfInstEnd" aria-label="נקה שעת סיום הדרכה">${ICONS.x}</button>
+                                </div>
                             </div>
                         </div>
-                        <div class="form-sub-footer">
-                            <div id="sfInstError" class="field-error"></div>
-                            <button type="button" class="auth-link-btn" id="btnClearInst">נקה הדרכה</button>
-                        </div>
+                        <div id="sfInstError" class="field-error"></div>
                     </div>
                 </div>
                 ` : ''}
@@ -278,18 +283,23 @@ export function openShiftModal({
         if (customEl && !customEl.classList.contains('hidden')) {
             return parseInputToMinutes(customEl.value);
         }
-        return sel ? (Number(sel.value) || 0) : 0;
+        return (sel && sel.selectedIndex >= 0) ? (Number(sel.value) || 0) : 0;
     }
 
-    function wireNaltField(wrapId, sel, customEl) {
+    function wireNaltField(wrapId, sel, customEl, initialMins) {
         const wrap = overlay.querySelector('#' + wrapId);
         if (!wrap || !sel || !customEl) return;
         const arrowsEl = wrap.querySelector('.nalt-arrows-icon');
         const clearBtn = wrap.querySelector('.nalt-clear-btn');
 
+        // Keep select genuinely unselected (no blank option with checkmark on iOS)
+        if (!PRESET_NALT_MINUTES.includes(Number(initialMins) || 0)) {
+            sel.selectedIndex = -1;
+        }
+
         const syncAffordance = () => {
             const isManual = !customEl.classList.contains('hidden');
-            const hasVal = isManual || (Number(sel.value) || 0) > 0;
+            const hasVal = isManual || (sel.selectedIndex >= 0 && (Number(sel.value) || 0) > 0);
             if (arrowsEl) arrowsEl.classList.toggle('hidden', hasVal);
             if (clearBtn) clearBtn.classList.toggle('hidden', !hasVal);
         };
@@ -297,7 +307,7 @@ export function openShiftModal({
         const resetToSelect = () => {
             customEl.value = '';
             customEl.classList.add('hidden');
-            sel.value = '0';
+            sel.selectedIndex = -1;
             sel.classList.remove('hidden');
             syncAffordance();
         };
@@ -349,8 +359,8 @@ export function openShiftModal({
 
         syncAffordance();
     }
-    wireNaltField('naltStartWrap', elNaltStart, elNaltStartCustom);
-    wireNaltField('naltEndWrap', elNaltEnd, elNaltEndCustom);
+    wireNaltField('naltStartWrap', elNaltStart, elNaltStartCustom, naltStartMins);
+    wireNaltField('naltEndWrap', elNaltEnd, elNaltEndCustom, naltEndMins);
 
     function runValidation(showAll = false) {
         const res = validateShiftInput({
@@ -381,11 +391,19 @@ export function openShiftModal({
         return res;
     }
 
+    function syncTimeClearBtns() {
+        overlay.querySelectorAll('[data-clear-time]').forEach(btn => {
+            const target = overlay.querySelector('#' + btn.dataset.clearTime);
+            btn.classList.toggle('hidden', !target || !target.value);
+        });
+    }
+
     function syncFullPremFromShift() {
         if (!elFullPrem.checked) return;
         const times = calculateFullPremTimes(elStart.value, elEnd.value);
         elPremStart.value = times.start;
         elPremEnd.value = times.end;
+        syncTimeClearBtns();
     }
 
     elFullPrem.addEventListener('change', () => {
@@ -396,6 +414,7 @@ export function openShiftModal({
         } else {
             elPremStart.value = '';
             elPremEnd.value = '';
+            syncTimeClearBtns();
         }
         runValidation(false);
     });
@@ -408,31 +427,43 @@ export function openShiftModal({
     });
 
     [elPremStart, elPremEnd].forEach(el => {
-        el.addEventListener('input', () => {
+        const onPremChange = () => {
             if (elFullPrem.checked) elFullPrem.checked = false;
+            syncTimeClearBtns();
             runValidation(false);
-        });
-    });
-
-    overlay.querySelector('#btnClearPrem').addEventListener('click', () => {
-        elFullPrem.checked = false;
-        elPremStart.value = '';
-        elPremEnd.value = '';
-        runValidation(false);
+        };
+        el.addEventListener('input', onPremChange);
+        el.addEventListener('change', onPremChange);
     });
 
     if (elInstStart && elInstEnd) {
         [elInstStart, elInstEnd].forEach(el => {
-            el.addEventListener('input', () => {
+            const onInstChange = () => {
+                syncTimeClearBtns();
                 runValidation(false);
-            });
-        });
-        overlay.querySelector('#btnClearInst').addEventListener('click', () => {
-            elInstStart.value = '';
-            elInstEnd.value = '';
-            runValidation(false);
+            };
+            el.addEventListener('input', onInstChange);
+            el.addEventListener('change', onInstChange);
         });
     }
+
+    overlay.querySelectorAll('[data-clear-time]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetId = btn.dataset.clearTime;
+            const target = overlay.querySelector('#' + targetId);
+            if (!target) return;
+            target.value = '';
+            if ((targetId === 'sfPremStart' || targetId === 'sfPremEnd') && elFullPrem.checked) {
+                elFullPrem.checked = false;
+            }
+            syncTimeClearBtns();
+            runValidation(false);
+        });
+    });
+
+    syncTimeClearBtns();
 
     overlay.querySelector('#shiftModalForm').addEventListener('submit', async (e) => {
         e.preventDefault();

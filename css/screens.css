@@ -3380,9 +3380,14 @@
     color: var(--text-primary);
 }
 
-/* Unified NALT Select / In-Place Manual Input Control */
-.nalt-control-wrap {
+/* Unified NALT Select / In-Place Manual Input Control & Clearable Time Inputs */
+.nalt-control-wrap,
+.time-clear-wrap {
     position: relative;
+    width: 100%;
+}
+
+.time-clear-input {
     width: 100%;
 }
 
