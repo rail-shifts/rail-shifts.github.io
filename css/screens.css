@@ -3178,10 +3178,15 @@
     background: var(--text-on-brand);
 }
 
-/* ---------- 11. Shift Form Modal & Collapsible Sections (Stage 4) ---------- */
+/* ---------- 11. Shift Form Modal & Compact Optional Tiles (Stage 4) ---------- */
 .shift-form-sheet {
     max-height: 90vh;
+    max-height: 92dvh;
     padding-bottom: 0;
+}
+
+.shift-modal-head {
+    padding: 10px 16px;
 }
 
 .shift-form-body {
@@ -3189,7 +3194,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+    padding: 10px 16px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
 }
@@ -3198,24 +3204,282 @@
     flex-shrink: 0;
 }
 
+.shift-form-body .field {
+    gap: 4px;
+}
+
+.shift-form-body .input {
+    height: 41px;
+    font-size: 0.94rem;
+}
+
+.shift-form-body .field-error:empty {
+    display: none;
+}
+
 .shift-form-foot {
-    padding: 12px 18px calc(14px + var(--safe-bottom));
+    padding: 10px 16px calc(12px + var(--safe-bottom));
     background: var(--surface);
+}
+
+.shift-form-foot .btn {
+    height: 46px;
+}
+
+/* Top Core Switcher (Shift Details <-> Crew & Train) */
+.shift-core-seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.shift-core-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.shift-core-seg-btn.active {
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-sm);
+}
+
+.shift-inline-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-full);
+    background: var(--success);
+    flex-shrink: 0;
 }
 
 .form-card {
     background: var(--surface-subtle);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-    padding: 14px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
 .form-card .input,
+.shift-opt-panel .input,
 .collapsible-body .input {
     background: var(--surface);
+}
+
+/* Dynamic Trips Bar inside Crew & Train */
+.trip-dir-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+
+.trip-dir-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.trip-dir-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.trip-dir-tab.active {
+    background: var(--brand);
+    color: var(--text-on-brand);
+    border-color: var(--brand);
+}
+
+.trip-dir-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-full);
+    background: var(--success);
+    flex-shrink: 0;
+}
+
+.trip-dir-tab.active .trip-dir-dot {
+    background: var(--text-on-brand);
+}
+
+.trip-dir-add {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--brand);
+    background: transparent;
+    color: var(--brand);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.trip-dir-del {
+    margin-right: auto;
+    padding: 4px 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--danger);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.trip-specs-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.trip-spec-input {
+    text-align: center;
+}
+
+/* Optional Extras Single-Row Tiles */
+.shift-opt-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.shift-opt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: 2px;
+}
+
+.shift-opt-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.shift-opt-hint {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.shift-opt-tiles {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 6px;
+    width: 100%;
+}
+
+.shift-opt-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 48px;
+    padding: 4px 4px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+    min-width: 0;
+}
+
+.shift-opt-tile:active {
+    transform: scale(0.96);
+}
+
+.shift-tile-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+}
+
+.shift-opt-tile.is-nalt .shift-tile-ico { color: var(--nalt); }
+.shift-opt-tile.is-prem .shift-tile-ico { color: var(--prem); }
+.shift-opt-tile.is-inst .shift-tile-ico { color: var(--instructor); }
+.shift-opt-tile.is-notes .shift-tile-ico { color: var(--text-secondary); }
+
+.shift-tile-lbl {
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.shift-tile-dot {
+    position: absolute;
+    top: 5px;
+    left: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-full);
+    background: var(--success);
+}
+
+.shift-opt-tile.active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: var(--text-on-brand);
+    box-shadow: var(--shadow-sm);
+}
+
+.shift-opt-tile.active .shift-tile-ico {
+    color: var(--text-on-brand);
+}
+
+.shift-opt-tile.active .shift-tile-dot {
+    background: var(--text-on-brand);
+}
+
+.shift-opt-panel {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.shift-opt-panel .shift-notes-area {
+    height: auto;
+    min-height: 58px;
+    padding: 8px 10px;
 }
 
 .field-label-row {

@@ -1,4 +1,6 @@
-// RailShift v2 — Add / Edit Shift Bottom Sheet with Collapsible Optional Sections
+// RailShift v2 — Compact Add / Edit Shift Bottom Sheet
+// Features: Top switcher (Shift Details <-> Crew & Train with dynamic directions)
+// + Single-row optional tiles (NALT, Premium, Instructor [if eligible], Notes)
 import { ICONS } from '../icons.js';
 import { playSound } from '../sound.js';
 import { attachSheetSwipeToClose } from '../dialog.js';
@@ -18,6 +20,7 @@ const NALT_PRESETS = [
     { v: 270, l: 'חיפה · 4:30' }
 ];
 const PRESET_NALT_MINUTES = NALT_PRESETS.map(p => p.v);
+const MAX_TRIP_DIRECTIONS = 4;
 
 const CHEVRONS_UP_DOWN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>`;
 
@@ -43,6 +46,21 @@ function formatLiveNaltInput(raw) {
     return `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
 
+function createEmptyTrip() {
+    return { driver: '', helper: '', length: '', weight: '', cars: '' };
+}
+
+function isTripNonEmpty(t) {
+    if (!t) return false;
+    return Boolean(
+        String(t.driver || '').trim() ||
+        String(t.helper || '').trim() ||
+        String(t.length || '').trim() ||
+        String(t.weight || '').trim() ||
+        String(t.cars || '').trim()
+    );
+}
+
 let isShiftModalClosing = false;
 
 export function openShiftModal({
@@ -63,11 +81,19 @@ export function openShiftModal({
     const isNaltStartCustom = naltStartMins > 0 && !PRESET_NALT_MINUTES.includes(naltStartMins);
     const isNaltEndCustom = naltEndMins > 0 && !PRESET_NALT_MINUTES.includes(naltEndMins);
 
-    const hasNalt = naltStartMins > 0 || naltEndMins > 0;
-    const hasPrem = Boolean(shift && (shift.premStartTime || shift.premEndTime || shift.fullPrem));
-    const hasInst = Boolean(shift && (shift.instructorStartTime || shift.instructorEndTime));
-    const hasNotes = Boolean(shift && shift.notes && shift.notes.trim());
-    const hasAnyOptional = hasNalt || hasPrem || hasNotes;
+    const trips = (shift && Array.isArray(shift.trips) && shift.trips.length > 0)
+        ? shift.trips.slice(0, MAX_TRIP_DIRECTIONS).map(t => ({
+            driver: String(t.driver || ''),
+            helper: String(t.helper || ''),
+            length: String(t.length || ''),
+            weight: String(t.weight || ''),
+            cars: String(t.cars || '')
+        }))
+        : [createEmptyTrip()];
+
+    let activeCoreTab = 'shift'; // 'shift' | 'crew'
+    let activeOptTab = null;     // 'nalt' | 'prem' | 'inst' | 'notes' | null
+    let activeTripIdx = 0;
 
     const overlay = document.createElement('div');
     overlay.id = 'shiftFormModal';
@@ -76,16 +102,29 @@ export function openShiftModal({
     overlay.innerHTML = `
         <div class="sheet-panel shift-form-sheet" role="dialog" aria-modal="true" aria-labelledby="shiftModalTitle">
             <div class="sheet-handle-zone"><div class="sheet-handle"></div></div>
-            <div class="modal-head">
+            <div class="modal-head shift-modal-head">
                 <h2 class="modal-head-title" id="shiftModalTitle">${isEdit ? 'עריכת משמרת' : 'הוספת משמרת'}</h2>
-                <button type="button" class="icon-btn" id="btnCloseShiftModal" aria-label="סגירה" style="width:36px; height:36px;">
+                <button type="button" class="icon-btn" id="btnCloseShiftModal" aria-label="סגירה" style="width:34px; height:34px;">
                     <span class="icon icon-md">${ICONS.x}</span>
                 </button>
             </div>
 
             <form id="shiftModalForm" class="modal-body shift-form-body" novalidate>
-                <!-- Core Fields (Always visible) -->
-                <div class="form-card">
+                <!-- Top Core Switcher: Shift Details <-> Crew & Train -->
+                <div class="shift-core-seg" role="tablist" aria-label="פרטי המשמרת">
+                    <button type="button" class="shift-core-seg-btn active" data-core-tab="shift" role="tab" aria-selected="true">
+                        <span class="icon icon-xs">${ICONS.clock}</span>
+                        <span>פרטי משמרת</span>
+                    </button>
+                    <button type="button" class="shift-core-seg-btn" data-core-tab="crew" role="tab" aria-selected="false">
+                        <span class="icon icon-xs">${ICONS.train}</span>
+                        <span>צוות ורכבת</span>
+                        <span class="shift-inline-dot hidden" id="dotCoreCrew" aria-hidden="true"></span>
+                    </button>
+                </div>
+
+                <!-- Core Pane 1: Shift Details -->
+                <div class="form-card shift-core-card" id="corePaneShift">
                     <div class="field">
                         <div class="field-label-row">
                             <label class="field-label" for="sfSiddur">סידור / רכבת</label>
@@ -115,117 +154,141 @@ export function openShiftModal({
                     <div id="sfShiftError" class="field-error"></div>
                 </div>
 
-                <!-- Unified Optional Section: NALT, Premium, Notes -->
-                <div class="collapsible-card ${hasAnyOptional ? 'is-open' : ''}" id="secOptional">
-                    <button type="button" class="collapsible-head" data-toggle-sec="secOptional">
-                        <span class="collapsible-title">
-                            <span class="detail-icon is-optional" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.plus}</span></span>
-                            <span class="collapsible-title-text">נל״ת, פרמיה והערות</span>
-                        </span>
-                        <span class="collapsible-meta">
-                            <span class="collapsible-optional">אופציונלי</span>
-                            <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
-                        </span>
-                    </button>
-                    <div class="collapsible-body optional-group-body">
-                        <!-- NALT -->
-                        <div class="optional-subblock">
-                            <div class="optional-subhead">
-                                <span class="detail-icon is-nalt" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.car}</span></span>
-                                <span>נל״ת</span>
-                            </div>
-                            <div class="form-two-col">
-                                <div class="field">
-                                    <label class="field-label" for="sfNaltStart">נל״ת הלוך</label>
-                                    <div class="nalt-control-wrap" id="naltStartWrap">
-                                        <select id="sfNaltStart" class="input nalt-select ${isNaltStartCustom ? 'hidden' : ''}">${buildNaltOptionsHtml(naltStartMins)}</select>
-                                        <input type="text" id="sfNaltStartCustom" class="input num nalt-custom-input ${isNaltStartCustom ? '' : 'hidden'}" placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" value="${isNaltStartCustom ? formatMinutesToDisplay(naltStartMins) : ''}">
-                                        <span class="nalt-arrows-icon ${naltStartMins > 0 ? 'hidden' : ''}" aria-hidden="true">${CHEVRONS_UP_DOWN_SVG}</span>
-                                        <button type="button" class="nalt-clear-btn ${naltStartMins > 0 ? '' : 'hidden'}" id="btnClearNaltStart" aria-label="נקה נל״ת הלוך">${ICONS.x}</button>
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label class="field-label" for="sfNaltEnd">נל״ת חזור</label>
-                                    <div class="nalt-control-wrap" id="naltEndWrap">
-                                        <select id="sfNaltEnd" class="input nalt-select ${isNaltEndCustom ? 'hidden' : ''}">${buildNaltOptionsHtml(naltEndMins)}</select>
-                                        <input type="text" id="sfNaltEndCustom" class="input num nalt-custom-input ${isNaltEndCustom ? '' : 'hidden'}" placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" value="${isNaltEndCustom ? formatMinutesToDisplay(naltEndMins) : ''}">
-                                        <span class="nalt-arrows-icon ${naltEndMins > 0 ? 'hidden' : ''}" aria-hidden="true">${CHEVRONS_UP_DOWN_SVG}</span>
-                                        <button type="button" class="nalt-clear-btn ${naltEndMins > 0 ? '' : 'hidden'}" id="btnClearNaltEnd" aria-label="נקה נל״ת חזור">${ICONS.x}</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                <!-- Core Pane 2: Crew & Train (Dynamic Directions 1..4) -->
+                <div class="form-card shift-core-card hidden" id="corePaneCrew">
+                    <div class="trip-dir-bar" id="tripDirBar"></div>
 
-                        <!-- Premium -->
-                        <div class="optional-subblock">
-                            <div class="optional-subhead">
-                                <span class="detail-icon is-prem" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.star}</span></span>
-                                <span>פרמיה</span>
-                            </div>
-                            <div class="form-two-col">
-                                <div class="field">
-                                    <label class="field-label" for="sfPremStart">משעה</label>
-                                    <div class="time-clear-wrap">
-                                        <input type="time" id="sfPremStart" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.premStartTime) || '')}">
-                                        <button type="button" class="nalt-clear-btn ${(shift && shift.premStartTime) ? '' : 'hidden'}" data-clear-time="sfPremStart" aria-label="נקה שעת התחלת פרמיה">${ICONS.x}</button>
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label class="field-label" for="sfPremEnd">עד שעה</label>
-                                    <div class="time-clear-wrap">
-                                        <input type="time" id="sfPremEnd" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.premEndTime) || '')}">
-                                        <button type="button" class="nalt-clear-btn ${(shift && shift.premEndTime) ? '' : 'hidden'}" data-clear-time="sfPremEnd" aria-label="נקה שעת סיום פרמיה">${ICONS.x}</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div id="sfPremError" class="field-error"></div>
+                    <div class="form-two-col">
+                        <div class="field">
+                            <label class="field-label" for="sfTripDriver">שם הנהג</label>
+                            <input type="text" id="sfTripDriver" class="input" placeholder="לדוגמה: דני">
                         </div>
+                        <div class="field">
+                            <label class="field-label" for="sfTripHelper">שם העוזר</label>
+                            <input type="text" id="sfTripHelper" class="input" placeholder="לדוגמה: יוסי">
+                        </div>
+                    </div>
 
-                        <!-- Notes -->
-                        <div class="optional-subblock">
-                            <div class="optional-subhead">
-                                <span class="detail-icon is-muted" style="width:24px; height:24px;"><span class="icon icon-xs">${ICONS.messageSquare}</span></span>
-                                <span>הערות</span>
-                            </div>
-                            <textarea id="sfNotes" class="input shift-notes-area" rows="3" placeholder="לדוגמה: עיכוב בגלל תקלה, החלפת משמרת...">${escapeReportHtml((shift && shift.notes) || '')}</textarea>
+                    <div class="trip-specs-row">
+                        <div class="field">
+                            <label class="field-label" for="sfTripLen">אורך (מ׳)</label>
+                            <input type="text" id="sfTripLen" class="input num trip-spec-input" inputmode="numeric" placeholder="450">
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="sfTripWeight">משקל (טון)</label>
+                            <input type="text" id="sfTripWeight" class="input num trip-spec-input" inputmode="numeric" placeholder="1200">
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="sfTripCars">קרונות</label>
+                            <input type="text" id="sfTripCars" class="input num trip-spec-input" inputmode="numeric" placeholder="18">
                         </div>
                     </div>
                 </div>
 
-                <!-- Separate Optional: Instructor Premium (Instructors & Owner only) -->
-                ${isInstructor ? `
-                <div class="collapsible-card ${hasInst ? 'is-open' : ''}" id="secInst">
-                    <button type="button" class="collapsible-head" data-toggle-sec="secInst">
-                        <span class="collapsible-title">
-                            <span class="detail-icon is-inst" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.graduationCap}</span></span>
-                            <span class="collapsible-title-text">פרמיית הדרכה</span>
-                        </span>
-                        <span class="collapsible-meta">
-                            <span class="collapsible-optional">אופציונלי</span>
-                            <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
-                        </span>
-                    </button>
-                    <div class="collapsible-body">
-                        <div class="form-two-col">
-                            <div class="field">
-                                <label class="field-label" for="sfInstStart">משעה</label>
-                                <div class="time-clear-wrap">
-                                    <input type="time" id="sfInstStart" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.instructorStartTime) || '')}">
-                                    <button type="button" class="nalt-clear-btn ${(shift && shift.instructorStartTime) ? '' : 'hidden'}" data-clear-time="sfInstStart" aria-label="נקה שעת התחלת הדרכה">${ICONS.x}</button>
-                                </div>
-                            </div>
-                            <div class="field">
-                                <label class="field-label" for="sfInstEnd">עד שעה</label>
-                                <div class="time-clear-wrap">
-                                    <input type="time" id="sfInstEnd" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.instructorEndTime) || '')}">
-                                    <button type="button" class="nalt-clear-btn ${(shift && shift.instructorEndTime) ? '' : 'hidden'}" data-clear-time="sfInstEnd" aria-label="נקה שעת סיום הדרכה">${ICONS.x}</button>
-                                </div>
+                <!-- Optional Extras Single-Row Tiles: NALT, Premium, (Instructor), Notes -->
+                <div class="shift-opt-section">
+                    <div class="shift-opt-header">
+                        <span class="shift-opt-label">תוספות אופציונליות</span>
+                        <span class="shift-opt-hint" id="shiftOptHint">בחר להוספה</span>
+                    </div>
+                    <div class="shift-opt-tiles">
+                        <button type="button" class="shift-opt-tile is-nalt" data-opt-tab="nalt">
+                            <span class="shift-tile-dot hidden" data-opt-dot="nalt"></span>
+                            <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.car}</span></span>
+                            <span class="shift-tile-lbl">נל״ת</span>
+                        </button>
+                        <button type="button" class="shift-opt-tile is-prem" data-opt-tab="prem">
+                            <span class="shift-tile-dot hidden" data-opt-dot="prem"></span>
+                            <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.star}</span></span>
+                            <span class="shift-tile-lbl">פרמיה</span>
+                        </button>
+                        ${isInstructor ? `
+                        <button type="button" class="shift-opt-tile is-inst" data-opt-tab="inst">
+                            <span class="shift-tile-dot hidden" data-opt-dot="inst"></span>
+                            <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.graduationCap}</span></span>
+                            <span class="shift-tile-lbl">הדרכה</span>
+                        </button>
+                        ` : ''}
+                        <button type="button" class="shift-opt-tile is-notes" data-opt-tab="notes">
+                            <span class="shift-tile-dot hidden" data-opt-dot="notes"></span>
+                            <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.messageSquare}</span></span>
+                            <span class="shift-tile-lbl">הערות</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Optional Panel: NALT -->
+                <div class="shift-opt-panel hidden" data-opt-panel="nalt">
+                    <div class="form-two-col">
+                        <div class="field">
+                            <label class="field-label" for="sfNaltStart">נל״ת הלוך</label>
+                            <div class="nalt-control-wrap" id="naltStartWrap">
+                                <select id="sfNaltStart" class="input nalt-select ${isNaltStartCustom ? 'hidden' : ''}">${buildNaltOptionsHtml(naltStartMins)}</select>
+                                <input type="text" id="sfNaltStartCustom" class="input num nalt-custom-input ${isNaltStartCustom ? '' : 'hidden'}" placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" value="${isNaltStartCustom ? formatMinutesToDisplay(naltStartMins) : ''}">
+                                <span class="nalt-arrows-icon ${naltStartMins > 0 ? 'hidden' : ''}" aria-hidden="true">${CHEVRONS_UP_DOWN_SVG}</span>
+                                <button type="button" class="nalt-clear-btn ${naltStartMins > 0 ? '' : 'hidden'}" id="btnClearNaltStart" aria-label="נקה נל״ת הלוך">${ICONS.x}</button>
                             </div>
                         </div>
-                        <div id="sfInstError" class="field-error"></div>
+                        <div class="field">
+                            <label class="field-label" for="sfNaltEnd">נל״ת חזור</label>
+                            <div class="nalt-control-wrap" id="naltEndWrap">
+                                <select id="sfNaltEnd" class="input nalt-select ${isNaltEndCustom ? 'hidden' : ''}">${buildNaltOptionsHtml(naltEndMins)}</select>
+                                <input type="text" id="sfNaltEndCustom" class="input num nalt-custom-input ${isNaltEndCustom ? '' : 'hidden'}" placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" value="${isNaltEndCustom ? formatMinutesToDisplay(naltEndMins) : ''}">
+                                <span class="nalt-arrows-icon ${naltEndMins > 0 ? 'hidden' : ''}" aria-hidden="true">${CHEVRONS_UP_DOWN_SVG}</span>
+                                <button type="button" class="nalt-clear-btn ${naltEndMins > 0 ? '' : 'hidden'}" id="btnClearNaltEnd" aria-label="נקה נל״ת חזור">${ICONS.x}</button>
+                            </div>
+                        </div>
                     </div>
+                </div>
+
+                <!-- Optional Panel: Premium -->
+                <div class="shift-opt-panel hidden" data-opt-panel="prem">
+                    <div class="form-two-col">
+                        <div class="field">
+                            <label class="field-label" for="sfPremStart">פרמיה משעה</label>
+                            <div class="time-clear-wrap">
+                                <input type="time" id="sfPremStart" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.premStartTime) || '')}">
+                                <button type="button" class="nalt-clear-btn ${(shift && shift.premStartTime) ? '' : 'hidden'}" data-clear-time="sfPremStart" aria-label="נקה שעת התחלת פרמיה">${ICONS.x}</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="sfPremEnd">פרמיה עד שעה</label>
+                            <div class="time-clear-wrap">
+                                <input type="time" id="sfPremEnd" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.premEndTime) || '')}">
+                                <button type="button" class="nalt-clear-btn ${(shift && shift.premEndTime) ? '' : 'hidden'}" data-clear-time="sfPremEnd" aria-label="נקה שעת סיום פרמיה">${ICONS.x}</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="sfPremError" class="field-error"></div>
+                </div>
+
+                <!-- Optional Panel: Instructor (Instructors & Owner only) -->
+                ${isInstructor ? `
+                <div class="shift-opt-panel hidden" data-opt-panel="inst">
+                    <div class="form-two-col">
+                        <div class="field">
+                            <label class="field-label" for="sfInstStart">הדרכה משעה</label>
+                            <div class="time-clear-wrap">
+                                <input type="time" id="sfInstStart" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.instructorStartTime) || '')}">
+                                <button type="button" class="nalt-clear-btn ${(shift && shift.instructorStartTime) ? '' : 'hidden'}" data-clear-time="sfInstStart" aria-label="נקה שעת התחלת הדרכה">${ICONS.x}</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="sfInstEnd">הדרכה עד שעה</label>
+                            <div class="time-clear-wrap">
+                                <input type="time" id="sfInstEnd" class="input num time-clear-input" value="${escapeReportHtml((shift && shift.instructorEndTime) || '')}">
+                                <button type="button" class="nalt-clear-btn ${(shift && shift.instructorEndTime) ? '' : 'hidden'}" data-clear-time="sfInstEnd" aria-label="נקה שעת סיום הדרכה">${ICONS.x}</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="sfInstError" class="field-error"></div>
                 </div>
                 ` : ''}
+
+                <!-- Optional Panel: Notes -->
+                <div class="shift-opt-panel hidden" data-opt-panel="notes">
+                    <textarea id="sfNotes" class="input shift-notes-area" rows="2" placeholder="לדוגמה: עיכוב בגלל תקלה, החלפת משמרת...">${escapeReportHtml((shift && shift.notes) || '')}</textarea>
+                </div>
             </form>
 
             <div class="modal-foot shift-form-foot">
@@ -258,14 +321,6 @@ export function openShiftModal({
     overlay.querySelector('#btnCloseShiftModal').addEventListener('click', close);
     attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
 
-    // Collapsible toggles
-    overlay.querySelectorAll('[data-toggle-sec]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const card = overlay.querySelector('#' + btn.dataset.toggleSec);
-            if (card) card.classList.toggle('is-open');
-        });
-    });
-
     const elStart = overlay.querySelector('#sfStart');
     const elEnd = overlay.querySelector('#sfEnd');
     const elFullPrem = overlay.querySelector('#sfFullPrem');
@@ -279,6 +334,15 @@ export function openShiftModal({
     const elNaltEndCustom = overlay.querySelector('#sfNaltEndCustom');
     const elNotes = overlay.querySelector('#sfNotes');
 
+    const elTripDirBar = overlay.querySelector('#tripDirBar');
+    const elTripDriver = overlay.querySelector('#sfTripDriver');
+    const elTripHelper = overlay.querySelector('#sfTripHelper');
+    const elTripLen = overlay.querySelector('#sfTripLen');
+    const elTripWeight = overlay.querySelector('#sfTripWeight');
+    const elTripCars = overlay.querySelector('#sfTripCars');
+    const elDotCoreCrew = overlay.querySelector('#dotCoreCrew');
+    const elOptHint = overlay.querySelector('#shiftOptHint');
+
     function getNaltMinutes(sel, customEl) {
         if (customEl && !customEl.classList.contains('hidden')) {
             return parseInputToMinutes(customEl.value);
@@ -286,13 +350,145 @@ export function openShiftModal({
         return (sel && sel.selectedIndex >= 0) ? (Number(sel.value) || 0) : 0;
     }
 
+    function syncIndicators() {
+        const hasNalt = getNaltMinutes(elNaltStart, elNaltStartCustom) > 0 || getNaltMinutes(elNaltEnd, elNaltEndCustom) > 0;
+        const hasPrem = Boolean(elPremStart.value || elPremEnd.value || elFullPrem.checked);
+        const hasInst = Boolean(elInstStart && elInstEnd && (elInstStart.value || elInstEnd.value));
+        const hasNotes = Boolean(elNotes.value.trim());
+        const hasCrew = trips.some(isTripNonEmpty);
+
+        const setDot = (key, show) => {
+            const dot = overlay.querySelector(`[data-opt-dot="${key}"]`);
+            if (dot) dot.classList.toggle('hidden', !show);
+        };
+        setDot('nalt', hasNalt);
+        setDot('prem', hasPrem);
+        setDot('inst', hasInst);
+        setDot('notes', hasNotes);
+        if (elDotCoreCrew) elDotCoreCrew.classList.toggle('hidden', !hasCrew);
+    }
+
+    // Core tab switching (Shift Details <-> Crew & Train)
+    function setCoreTab(tab) {
+        activeCoreTab = tab;
+        overlay.querySelectorAll('[data-core-tab]').forEach(btn => {
+            const isAct = btn.dataset.coreTab === tab;
+            btn.classList.toggle('active', isAct);
+            btn.setAttribute('aria-selected', String(isAct));
+        });
+        overlay.querySelector('#corePaneShift').classList.toggle('hidden', tab !== 'shift');
+        overlay.querySelector('#corePaneCrew').classList.toggle('hidden', tab !== 'crew');
+    }
+
+    overlay.querySelectorAll('[data-core-tab]').forEach(btn => {
+        btn.addEventListener('click', () => setCoreTab(btn.dataset.coreTab));
+    });
+
+    // Optional tile switching (toggle open / switch / close)
+    function setOptTab(tab) {
+        activeOptTab = tab;
+        overlay.querySelectorAll('[data-opt-tab]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.optTab === tab);
+        });
+        overlay.querySelectorAll('[data-opt-panel]').forEach(panel => {
+            panel.classList.toggle('hidden', panel.dataset.optPanel !== tab);
+        });
+        if (elOptHint) {
+            elOptHint.textContent = tab ? 'לחץ שוב לסגירה' : 'בחר להוספה';
+        }
+    }
+
+    overlay.querySelectorAll('[data-opt-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.optTab;
+            setOptTab(activeOptTab === key ? null : key);
+        });
+    });
+
+    // Dynamic Trips (Crew & Train) rendering and binding
+    function renderTripBar() {
+        const tabsHtml = trips.map((t, idx) => `
+            <button type="button" class="trip-dir-tab ${idx === activeTripIdx ? 'active' : ''}" data-trip-idx="${idx}">
+                <span>כיוון ${idx + 1}</span>
+                ${isTripNonEmpty(t) ? '<span class="trip-dir-dot" aria-hidden="true"></span>' : ''}
+            </button>
+        `).join('');
+
+        const addHtml = trips.length < MAX_TRIP_DIRECTIONS
+            ? `<button type="button" class="trip-dir-add" id="btnAddTripDir">+ כיוון</button>`
+            : '';
+
+        const delHtml = trips.length > 1
+            ? `<button type="button" class="trip-dir-del" id="btnDelTripDir">מחק</button>`
+            : '';
+
+        elTripDirBar.innerHTML = `${tabsHtml}${addHtml}${delHtml}`;
+
+        elTripDirBar.querySelectorAll('[data-trip-idx]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeTripIdx = Number(btn.dataset.tripIdx);
+                syncTripInputs();
+                renderTripBar();
+            });
+        });
+
+        const addBtn = elTripDirBar.querySelector('#btnAddTripDir');
+        if (addBtn) {
+            addBtn.addEventListener('click', () => {
+                if (trips.length >= MAX_TRIP_DIRECTIONS) return;
+                trips.push(createEmptyTrip());
+                activeTripIdx = trips.length - 1;
+                syncTripInputs();
+                renderTripBar();
+                syncIndicators();
+            });
+        }
+
+        const delBtn = elTripDirBar.querySelector('#btnDelTripDir');
+        if (delBtn) {
+            delBtn.addEventListener('click', () => {
+                if (trips.length <= 1) return;
+                trips.splice(activeTripIdx, 1);
+                activeTripIdx = Math.max(0, activeTripIdx - 1);
+                syncTripInputs();
+                renderTripBar();
+                syncIndicators();
+            });
+        }
+    }
+
+    function syncTripInputs() {
+        const cur = trips[activeTripIdx] || trips[0];
+        elTripDriver.value = cur.driver || '';
+        elTripHelper.value = cur.helper || '';
+        elTripLen.value = cur.length || '';
+        elTripWeight.value = cur.weight || '';
+        elTripCars.value = cur.cars || '';
+    }
+
+    const bindTripField = (el, key) => {
+        el.addEventListener('input', () => {
+            trips[activeTripIdx][key] = el.value;
+            renderTripBar();
+            syncIndicators();
+        });
+    };
+    bindTripField(elTripDriver, 'driver');
+    bindTripField(elTripHelper, 'helper');
+    bindTripField(elTripLen, 'length');
+    bindTripField(elTripWeight, 'weight');
+    bindTripField(elTripCars, 'cars');
+
+    syncTripInputs();
+    renderTripBar();
+
+    // NALT controls (Preset select + in-place manual HH:MM entry)
     function wireNaltField(wrapId, sel, customEl, initialMins) {
         const wrap = overlay.querySelector('#' + wrapId);
         if (!wrap || !sel || !customEl) return;
         const arrowsEl = wrap.querySelector('.nalt-arrows-icon');
         const clearBtn = wrap.querySelector('.nalt-clear-btn');
 
-        // Keep select genuinely unselected (no blank option with checkmark on iOS)
         if (!PRESET_NALT_MINUTES.includes(Number(initialMins) || 0)) {
             sel.selectedIndex = -1;
         }
@@ -302,6 +498,7 @@ export function openShiftModal({
             const hasVal = isManual || (sel.selectedIndex >= 0 && (Number(sel.value) || 0) > 0);
             if (arrowsEl) arrowsEl.classList.toggle('hidden', hasVal);
             if (clearBtn) clearBtn.classList.toggle('hidden', !hasVal);
+            syncIndicators();
         };
 
         const resetToSelect = () => {
@@ -404,17 +601,18 @@ export function openShiftModal({
         elPremStart.value = times.start;
         elPremEnd.value = times.end;
         syncTimeClearBtns();
+        syncIndicators();
     }
 
     elFullPrem.addEventListener('change', () => {
         if (elFullPrem.checked) {
             syncFullPremFromShift();
-            const secOpt = overlay.querySelector('#secOptional');
-            if (secOpt) secOpt.classList.add('is-open');
+            setOptTab('prem');
         } else {
             elPremStart.value = '';
             elPremEnd.value = '';
             syncTimeClearBtns();
+            syncIndicators();
         }
         runValidation(false);
     });
@@ -430,6 +628,7 @@ export function openShiftModal({
         const onPremChange = () => {
             if (elFullPrem.checked) elFullPrem.checked = false;
             syncTimeClearBtns();
+            syncIndicators();
             runValidation(false);
         };
         el.addEventListener('input', onPremChange);
@@ -440,12 +639,15 @@ export function openShiftModal({
         [elInstStart, elInstEnd].forEach(el => {
             const onInstChange = () => {
                 syncTimeClearBtns();
+                syncIndicators();
                 runValidation(false);
             };
             el.addEventListener('input', onInstChange);
             el.addEventListener('change', onInstChange);
         });
     }
+
+    elNotes.addEventListener('input', syncIndicators);
 
     overlay.querySelectorAll('[data-clear-time]').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -459,22 +661,24 @@ export function openShiftModal({
                 elFullPrem.checked = false;
             }
             syncTimeClearBtns();
+            syncIndicators();
             runValidation(false);
         });
     });
 
     syncTimeClearBtns();
+    syncIndicators();
 
     overlay.querySelector('#shiftModalForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = runValidation(true);
         if (!res.valid) {
-            if (res.premStartInvalid || res.premEndInvalid) {
-                const secOpt = overlay.querySelector('#secOptional');
-                if (secOpt) secOpt.classList.add('is-open');
-            }
-            if ((res.instructorStartInvalid || res.instructorEndInvalid) && overlay.querySelector('#secInst')) {
-                overlay.querySelector('#secInst').classList.add('is-open');
+            if (res.startInvalid || res.endInvalid) {
+                setCoreTab('shift');
+            } else if (res.premStartInvalid || res.premEndInvalid) {
+                setOptTab('prem');
+            } else if ((res.instructorStartInvalid || res.instructorEndInvalid) && isInstructor) {
+                setOptTab('inst');
             }
             if (typeof onNotify === 'function') onNotify('יש לתקן את השדות המסומנים באדום');
             return;
@@ -502,6 +706,16 @@ export function openShiftModal({
             }
         }
 
+        const cleanedTrips = trips
+            .map(t => ({
+                driver: String(t.driver || '').trim(),
+                helper: String(t.helper || '').trim(),
+                length: String(t.length || '').trim(),
+                weight: String(t.weight || '').trim(),
+                cars: String(t.cars || '').trim()
+            }))
+            .filter(isTripNonEmpty);
+
         const savedObj = {
             ...(shift || {}),
             ...(nextStartTimestamp !== undefined ? { startTimestamp: nextStartTimestamp } : {}),
@@ -517,7 +731,8 @@ export function openShiftModal({
             premEndTime: premEndVal,
             instructorStartTime: isInstructor && elInstStart ? (elInstStart.value || '') : (shift ? (shift.instructorStartTime || '') : ''),
             instructorEndTime: isInstructor && elInstEnd ? (elInstEnd.value || '') : (shift ? (shift.instructorEndTime || '') : ''),
-            notes: elNotes.value.trim()
+            notes: elNotes.value.trim(),
+            ...(cleanedTrips.length > 0 || (shift && Array.isArray(shift.trips)) ? { trips: cleanedTrips } : {})
         };
 
         close();
