@@ -487,6 +487,7 @@ function openShiftForm(shiftId = null, prefillDate = '') {
 function renderCalendarView(root) {
     mountCalendarView(root, {
         calState: state.calendar,
+        isInstructor: state.isInstructor,
         getShifts: () => state.shifts,
         onOpenAddShift: (ymd) => openShiftForm(null, ymd),
         onEditShift: (id) => openShiftForm(id, ''),

@@ -99,23 +99,191 @@ function groupShiftsByDate(shifts, monthKey) {
     return map;
 }
 
-function computeMonthTotals(shifts, monthKey) {
+function computeMonthSummaryData(shifts, monthKey) {
     const list = (shifts || []).filter(s => s.date && s.date.startsWith(monthKey));
+    const weekWork = [0, 0, 0, 0, 0];
+    const weekPrem = [0, 0, 0, 0, 0];
+    const weekNalt = [0, 0, 0, 0, 0];
+    const weekInst = [0, 0, 0, 0, 0];
+    const naltDates = new Set();
+
     let workMins = 0, premMins = 0, naltMins = 0, instMins = 0;
-    list.forEach(s => {
-        if (s.startTime && s.endTime) workMins += calculateDurationMinutes(s.startTime, s.endTime);
+    let completedWorkCount = 0, instShifts = 0;
+    let lastActiveWeek = -1;
+
+    const perShiftSorted = [...list].sort((a, b) =>
+        (a.date || '').localeCompare(b.date || '') || (a.startTime || '').localeCompare(b.startTime || '')
+    );
+    const shiftSeries = { work: [], prem: [], nalt: [], inst: [] };
+
+    perShiftSorted.forEach(s => {
+        const dayNum = Number((s.date || '').split('-')[2]) || 1;
+        const wk = Math.min(4, Math.max(0, Math.floor((dayNum - 1) / 7)));
+        if (wk > lastActiveWeek) lastActiveWeek = wk;
+
+        const w = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
+        if (w > 0) {
+            workMins += w;
+            weekWork[wk] += w;
+            completedWorkCount++;
+        }
+
         const premSeg = getShiftPremSegments(s);
-        if (premSeg.current) premMins += premSeg.current.mins;
-        if (s.instructorStartTime && s.instructorEndTime) instMins += calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime);
-        naltMins += (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+        const p = premSeg.current ? premSeg.current.mins : 0;
+        if (p > 0) {
+            premMins += p;
+            weekPrem[wk] += p;
+        }
+
+        const inst = (s.instructorStartTime && s.instructorEndTime)
+            ? calculateDurationMinutes(s.instructorStartTime, s.instructorEndTime)
+            : 0;
+        if (inst > 0) {
+            instMins += inst;
+            weekInst[wk] += inst;
+            instShifts++;
+        }
+
+        const n = (Number(s.naltStartMinutes) || 0) + (Number(s.naltEndMinutes) || 0);
+        if (n > 0) {
+            naltMins += n;
+            weekNalt[wk] += n;
+            naltDates.add(s.date);
+        }
+
+        shiftSeries.work.push(w);
+        shiftSeries.prem.push(p);
+        shiftSeries.nalt.push(n);
+        shiftSeries.inst.push(inst);
     });
+
     const carryMap = getCarryOverPremMap(shifts);
     carryMap.forEach((carryList, date) => {
         if (date.startsWith(monthKey)) {
-            carryList.forEach(c => { premMins += c.mins; });
+            const dayNum = Number(date.split('-')[2]) || 1;
+            const wk = Math.min(4, Math.max(0, Math.floor((dayNum - 1) / 7)));
+            if (wk > lastActiveWeek) lastActiveWeek = wk;
+            carryList.forEach(c => {
+                premMins += c.mins;
+                weekPrem[wk] += c.mins;
+            });
         }
     });
-    return { count: list.length, workMins, premMins, naltMins, instMins };
+
+    const buildSeries = (weekArr, shiftArr, total) => {
+        if (!total || total <= 0) return [];
+        if (lastActiveWeek >= 1) {
+            return weekArr.slice(0, lastActiveWeek + 1);
+        }
+        // Only week 1 has shifts so far: use per-shift curve (or gentle ramp if single shift)
+        if (shiftArr.length >= 2 && shiftArr.some(v => v > 0)) {
+            return shiftArr.slice(-6);
+        }
+        return [0, Math.round(total * 0.55), total];
+    };
+
+    return {
+        count: list.length,
+        completedWorkCount,
+        workMins,
+        premMins,
+        naltMins,
+        naltDays: naltDates.size,
+        instMins,
+        instShifts,
+        series: {
+            work: buildSeries(weekWork, shiftSeries.work, workMins),
+            prem: buildSeries(weekPrem, shiftSeries.prem, premMins),
+            nalt: buildSeries(weekNalt, shiftSeries.nalt, naltMins),
+            inst: buildSeries(weekInst, shiftSeries.inst, instMins)
+        }
+    };
+}
+
+function buildSparklineSvg(points, key, { widthVb = 100, heightPx = 24, instant = false } = {}) {
+    const h = 30;
+    const padX = 4;
+    const padY = 4;
+
+    if (!points || points.length < 2) {
+        const y = h - 6;
+        return `
+            <svg class="cal-spark-svg is-empty" viewBox="0 0 ${widthVb} ${h}" style="height:${heightPx}px" preserveAspectRatio="none" aria-hidden="true">
+                <line class="cal-spark-empty-line" x1="${padX}" y1="${y}" x2="${widthVb - padX}" y2="${y}" />
+            </svg>
+        `;
+    }
+
+    const max = Math.max(...points, 1);
+    const step = (widthVb - padX * 2) / (points.length - 1);
+    const coords = points.map((v, i) => [
+        padX + i * step,
+        h - padY - (v / max) * (h - padY * 2 - 2)
+    ]);
+
+    let lineD = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`;
+    for (let i = 0; i < coords.length - 1; i++) {
+        const [x0, y0] = coords[i];
+        const [x1, y1] = coords[i + 1];
+        const cx = ((x0 + x1) / 2).toFixed(1);
+        lineD += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    }
+    const last = coords[coords.length - 1];
+    const areaD = `${lineD} L ${last[0].toFixed(1)} ${h} L ${coords[0][0].toFixed(1)} ${h} Z`;
+    const gradId = `calSparkGrad_${key}`;
+    const drawnCls = instant ? ' is-drawn' : '';
+
+    return `
+        <svg class="cal-spark-svg is-${key}" viewBox="0 0 ${widthVb} ${h}" style="height:${heightPx}px" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="currentColor" stop-opacity="0.34" />
+                    <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+                </linearGradient>
+            </defs>
+            <path class="cal-spark-area${drawnCls}" d="${areaD}" fill="url(#${gradId})" />
+            <path class="cal-spark-line" d="${lineD}" />
+            <circle class="cal-spark-halo${drawnCls}" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.2" />
+            <circle class="cal-spark-dot${drawnCls}" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.9" />
+        </svg>
+    `;
+}
+
+let summaryCounterRaf = null;
+let lastSummaryAnimKey = '';
+
+function stopSummaryCounterAnim() {
+    if (summaryCounterRaf) {
+        cancelAnimationFrame(summaryCounterRaf);
+        summaryCounterRaf = null;
+    }
+}
+
+function runSummaryCounterAnim(container) {
+    stopSummaryCounterAnim();
+    const els = Array.from(container.querySelectorAll('[data-count-mins]'));
+    if (!els.length) return;
+    const duration = 640;
+    const start = performance.now();
+
+    const step = (now) => {
+        if (!container.isConnected) {
+            summaryCounterRaf = null;
+            return;
+        }
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        els.forEach(el => {
+            const target = Number(el.dataset.countMins) || 0;
+            el.textContent = formatMinutesClock(Math.round(target * eased));
+        });
+        if (t < 1) {
+            summaryCounterRaf = requestAnimationFrame(step);
+        } else {
+            summaryCounterRaf = null;
+        }
+    };
+    summaryCounterRaf = requestAnimationFrame(step);
 }
 
 function attachSwipeToClose(sheetEl, closeFn) {
@@ -123,7 +291,9 @@ function attachSwipeToClose(sheetEl, closeFn) {
 }
 
 export function renderCalendarView(root, ctx) {
-    const { calState, getShifts, onOpenAddShift, onEditShift, onDeleteShift, onNotify } = ctx;
+    const { calState, isInstructor = false, getShifts, onOpenAddShift, onEditShift, onDeleteShift, onNotify } = ctx;
+    const isFreshMount = !root.querySelector('#calSummaryCard');
+    stopSummaryCounterAnim();
     const todayYmd = getTodayYMD();
 
     if (!calState.monthKey) {
@@ -231,46 +401,126 @@ export function renderCalendarView(root, ctx) {
     const isFutureMonth = calState.monthKey > todayMonthKey;
     const todayDayNum = Number(todayYmd.split('-')[2]);
 
-    const monthTotals = computeMonthTotals(shifts, calState.monthKey);
+    const monthTotals = computeMonthSummaryData(shifts, calState.monthKey);
     const countLabel = monthTotals.count === 0
         ? 'אין משמרות'
         : (monthTotals.count === 1 ? 'משמרת אחת' : `${monthTotals.count} משמרות`);
 
-    const ringRadius = 30;
-    const ringCirc = Number((2 * Math.PI * ringRadius).toFixed(2));
-    const calcRingPct = (mins, maxMins) => {
-        if (!mins || mins <= 0) return 0;
-        return Math.max(0.06, Math.min(1, mins / Math.max(1, maxMins)));
-    };
-    const workPct = calcRingPct(monthTotals.workMins, 182 * 60);
-    const premBase = monthTotals.workMins > 0 ? monthTotals.workMins : 60 * 60;
-    const premPct = calcRingPct(monthTotals.premMins, premBase);
-    const naltPct = calcRingPct(monthTotals.naltMins, 20 * 60);
+    const showInstructorTile = Boolean(isInstructor) || monthTotals.instMins > 0;
+    const summaryAnimKey = `${calState.monthKey}|${monthTotals.workMins}|${monthTotals.premMins}|${monthTotals.naltMins}|${monthTotals.instMins}|${showInstructorTile ? 1 : 0}`;
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimateSummary = !reducedMotion && (isFreshMount || summaryAnimKey !== lastSummaryAnimKey);
+    lastSummaryAnimKey = summaryAnimKey;
 
-    const buildRingItem = ({ key, label, mins, pct }) => {
-        const targetOffset = Number((ringCirc * (1 - pct)).toFixed(2));
-        return `
-            <div class="cal-ring-item is-${key} ${mins === 0 ? 'is-empty' : ''}">
-                <div class="cal-ring-wrap">
-                    <svg class="cal-ring-svg" viewBox="0 0 76 76" aria-hidden="true">
-                        <circle class="cal-ring-track" cx="38" cy="38" r="${ringRadius}" />
-                        <circle class="cal-ring-fill" cx="38" cy="38" r="${ringRadius}"
-                            stroke-dasharray="${ringCirc}"
-                            stroke-dashoffset="${ringCirc}"
-                            data-target-offset="${targetOffset}" />
-                    </svg>
-                    <span class="cal-ring-val num">${formatMinutesClock(mins)}</span>
+    // Build proportional segmented bar (avoid double-counting prem inside work)
+    const regularWorkMins = Math.max(0, monthTotals.workMins - monthTotals.premMins);
+    const rawSegs = [
+        { key: 'work', mins: regularWorkMins },
+        { key: 'prem', mins: monthTotals.premMins },
+        { key: 'nalt', mins: monthTotals.naltMins },
+        { key: 'inst', mins: monthTotals.instMins }
+    ].filter(seg => seg.mins > 0);
+    const totalSegMins = rawSegs.reduce((sum, seg) => sum + seg.mins, 0);
+    let segments = [];
+    if (totalSegMins > 0) {
+        const floored = rawSegs.map(seg => ({
+            key: seg.key,
+            val: Math.max(4, (seg.mins / totalSegMins) * 100)
+        }));
+        const flooredSum = floored.reduce((sum, s) => sum + s.val, 0);
+        segments = floored.map(s => ({
+            key: s.key,
+            pct: Number(((s.val / flooredSum) * 100).toFixed(2))
+        }));
+    }
+
+    const workSub = monthTotals.workMins === 0
+        ? 'אין שעות עבודה'
+        : (monthTotals.completedWorkCount > 0
+            ? `ממוצע ${formatMinutesClock(Math.round(monthTotals.workMins / monthTotals.completedWorkCount))} למשמרת`
+            : 'משמרת פעילה');
+
+    const premSub = monthTotals.premMins === 0
+        ? '—'
+        : (monthTotals.workMins > 0
+            ? `${Math.min(100, Math.round((monthTotals.premMins / monthTotals.workMins) * 100))}% מהעבודה`
+            : 'פרמיה המשכית');
+
+    const naltSub = monthTotals.naltMins === 0
+        ? '—'
+        : (monthTotals.naltDays === 1 ? 'ביום אחד' : `ב-${monthTotals.naltDays} ימים`);
+
+    const instSub = monthTotals.instMins === 0
+        ? '—'
+        : (monthTotals.instShifts === 1 ? 'במשמרת אחת' : `ב-${monthTotals.instShifts} משמרות`);
+
+    const renderCountVal = (mins) => {
+        if (!shouldAnimateSummary || mins <= 0) return formatMinutesClock(mins);
+        return '0:00';
+    };
+
+    const countAttr = (mins) => (shouldAnimateSummary && mins > 0 ? ` data-count-mins="${mins}"` : '');
+    const animTileCls = shouldAnimateSummary ? ' is-anim' : '';
+
+    const workEmpty = monthTotals.workMins === 0;
+    const heroWorkHtml = `
+        <div class="cal-sum-hero is-work${workEmpty ? ' is-empty' : ''}${animTileCls}" style="--tile-delay:0ms">
+            <div class="cal-sum-hero-info">
+                <div class="cal-sum-tile-head">
+                    <span class="cal-sum-dot"></span>
+                    <span class="cal-sum-label">עבודה</span>
                 </div>
-                <span class="cal-ring-label">${label}</span>
+                <div class="cal-sum-hero-val num"${countAttr(monthTotals.workMins)}>${renderCountVal(monthTotals.workMins)}</div>
+                <div class="cal-sum-sub">${escapeReportHtml(workSub)}</div>
+            </div>
+            <div class="cal-sum-hero-spark">
+                ${buildSparklineSvg(monthTotals.series.work, 'work', { widthVb: 150, heightPx: 34, instant: !shouldAnimateSummary })}
+            </div>
+        </div>
+    `;
+
+    const bottomMetrics = [
+        { key: 'prem', label: 'פרמיה', mins: monthTotals.premMins, sub: premSub, series: monthTotals.series.prem },
+        { key: 'nalt', label: 'נל״ת', mins: monthTotals.naltMins, sub: naltSub, series: monthTotals.series.nalt }
+    ];
+    if (showInstructorTile) {
+        bottomMetrics.push({
+            key: 'inst',
+            label: 'הדרכה',
+            mins: monthTotals.instMins,
+            sub: instSub,
+            series: monthTotals.series.inst
+        });
+    }
+
+    const bottomTilesHtml = bottomMetrics.map((m, idx) => {
+        const isEmpty = m.mins === 0;
+        return `
+            <div class="cal-sum-tile is-${m.key}${isEmpty ? ' is-empty' : ''}${animTileCls}" style="--tile-delay:${(idx + 1) * 65}ms">
+                <div class="cal-sum-tile-top">
+                    <div class="cal-sum-tile-head is-split">
+                        <span class="cal-sum-label">${m.label}</span>
+                        <span class="cal-sum-dot"></span>
+                    </div>
+                    <div class="cal-sum-val num"${countAttr(m.mins)}>${renderCountVal(m.mins)}</div>
+                    <div class="cal-sum-sub">${escapeReportHtml(m.sub)}</div>
+                </div>
+                <div class="cal-sum-spark-wrap">
+                    ${buildSparklineSvg(m.series, m.key, { widthVb: showInstructorTile ? 120 : 160, heightPx: 24, instant: !shouldAnimateSummary })}
+                </div>
             </div>
         `;
-    };
+    }).join('');
 
-    const ringsHtml = [
-        buildRingItem({ key: 'work', label: 'עבודה', mins: monthTotals.workMins, pct: workPct }),
-        buildRingItem({ key: 'prem', label: 'פרמיה', mins: monthTotals.premMins, pct: premPct }),
-        buildRingItem({ key: 'nalt', label: 'נל״ת', mins: monthTotals.naltMins, pct: naltPct })
-    ].join('');
+    const segBarHtml = `
+        <div class="cal-seg-bar${segments.length ? '' : ' is-empty'}${shouldAnimateSummary && segments.length ? ' is-sheen' : ''}" aria-hidden="true">
+            ${segments.map((seg, idx) => `
+                <div class="cal-seg-fill is-${seg.key}"
+                     data-target-w="${seg.pct}%"
+                     style="width:${shouldAnimateSummary ? '0%' : `${seg.pct}%`}; transition-delay:${idx * 70}ms;"></div>
+            `).join('')}
+        </div>
+    `;
 
     root.innerHTML = `
         <section class="calendar-screen">
@@ -337,18 +587,13 @@ export function renderCalendarView(root, ctx) {
                         <span>דוח PDF</span>
                     </button>
                 </div>
-                <div class="cal-rings-grid">
-                    ${ringsHtml}
+                ${segBarHtml}
+                <div class="cal-sum-body">
+                    ${heroWorkHtml}
+                    <div class="cal-sum-subgrid ${showInstructorTile ? 'cols-3' : 'cols-2'}">
+                        ${bottomTilesHtml}
+                    </div>
                 </div>
-                ${monthTotals.instMins > 0 ? `
-                <div class="cal-summary-inst-row">
-                    <span class="cal-summary-inst-label">
-                        <span class="icon icon-sm" style="color:var(--instructor)">${ICONS.graduationCap}</span>
-                        <span>פרמיית הדרכה</span>
-                    </span>
-                    <span class="cal-summary-inst-val num">${formatMinutesClock(monthTotals.instMins)}</span>
-                </div>
-                ` : ''}
             </div>
         </section>
     `;
@@ -411,12 +656,37 @@ export function renderCalendarView(root, ctx) {
         });
     }
 
-    // Animate SVG summary rings smoothly into place
-    requestAnimationFrame(() => {
-        root.querySelectorAll('.cal-ring-fill[data-target-offset]').forEach(circle => {
-            circle.style.strokeDashoffset = circle.dataset.targetOffset;
+    // Animate segmented bar, SVG sparklines, and counters smoothly into place
+    const summaryCard = root.querySelector('#calSummaryCard');
+    if (summaryCard && shouldAnimateSummary) {
+        const sparkLines = Array.from(summaryCard.querySelectorAll('.cal-spark-line'));
+        sparkLines.forEach((path, idx) => {
+            const len = Math.ceil(path.getTotalLength());
+            path.style.transition = 'none';
+            path.style.strokeDasharray = `${len}`;
+            path.style.strokeDashoffset = `${len}`;
+            path.dataset.idx = String(idx);
         });
-    });
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (!summaryCard.isConnected) return;
+                summaryCard.querySelectorAll('.cal-seg-fill[data-target-w]').forEach(el => {
+                    el.style.width = el.dataset.targetW;
+                });
+                sparkLines.forEach(path => {
+                    const delay = 90 + Number(path.dataset.idx) * 95;
+                    path.style.transition = `stroke-dashoffset 0.70s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`;
+                    path.style.strokeDashoffset = '0';
+                });
+                summaryCard.querySelectorAll('.cal-spark-area, .cal-spark-dot, .cal-spark-halo').forEach(el => {
+                    el.classList.add('is-drawn');
+                });
+            });
+        });
+
+        runSummaryCounterAnim(summaryCard);
+    }
 
     // Wire inline Monthly PDF export button
     const exportPdfBtn = root.querySelector('#btnCalExportPdf');
