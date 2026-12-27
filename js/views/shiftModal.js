@@ -20,7 +20,7 @@ const NALT_PRESETS = [
     { v: 270, l: 'חיפה · 4:30' }
 ];
 const PRESET_NALT_MINUTES = NALT_PRESETS.map(p => p.v);
-const MAX_TRIP_DIRECTIONS = 4;
+const MAX_TRIP_DIRECTIONS = 3;
 
 const CHEVRONS_UP_DOWN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>`;
 
@@ -119,6 +119,8 @@ export function openShiftModal({
                     <button type="button" class="shift-core-seg-btn" data-core-tab="crew" role="tab" aria-selected="false">
                         <span class="icon icon-xs">${ICONS.train}</span>
                         <span>צוות ורכבת</span>
+                        <span class="shift-seg-divider" aria-hidden="true"></span>
+                        <span class="shift-seg-opt">אופציונלי</span>
                         <span class="shift-inline-dot hidden" id="dotCoreCrew" aria-hidden="true"></span>
                     </button>
                 </div>
@@ -431,23 +433,20 @@ export function openShiftModal({
             </button>
         `).join('');
 
-        const addHtml = trips.length < MAX_TRIP_DIRECTIONS
-            ? `<button type="button" class="trip-dir-icon-btn is-add" id="btnAddTripDir" aria-label="הוסף כיוון">+</button>`
-            : '';
-
-        const delHtml = trips.length > 1
-            ? `<button type="button" class="trip-dir-icon-btn is-remove" id="btnDelTripDir" aria-label="מחק כיוון">−</button>`
-            : '';
-
-        const sideHtml = `
-            <span class="trip-dir-actions">
-                ${isTripNonEmpty(cur)
-                    ? `<button type="button" class="trip-dir-clear" id="btnClearTripDir">נקה</button>`
-                    : `<span class="trip-dir-optional">אופציונלי</span>`}
-            </span>
+        const canRemove = trips.length > 1;
+        const canAdd = trips.length < MAX_TRIP_DIRECTIONS;
+        const stepperHtml = `
+            <div class="trip-dir-stepper" role="group" aria-label="ניהול כיוונים">
+                <button type="button" class="trip-stepper-btn is-remove" id="btnDelTripDir" aria-label="מחק כיוון" ${canRemove ? '' : 'disabled'}>−</button>
+                <button type="button" class="trip-stepper-btn is-add" id="btnAddTripDir" aria-label="הוסף כיוון" ${canAdd ? '' : 'disabled'}>+</button>
+            </div>
         `;
 
-        elTripDirBar.innerHTML = `${tabsHtml}${addHtml}${delHtml}${sideHtml}`;
+        const sideHtml = isTripNonEmpty(cur)
+            ? `<span class="trip-dir-actions"><button type="button" class="trip-dir-clear" id="btnClearTripDir">נקה</button></span>`
+            : '';
+
+        elTripDirBar.innerHTML = `${tabsHtml}${stepperHtml}${sideHtml}`;
 
         elTripDirBar.querySelectorAll('[data-trip-idx]').forEach(btn => {
             btn.addEventListener('click', () => {

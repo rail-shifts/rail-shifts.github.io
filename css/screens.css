@@ -3265,14 +3265,31 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     height: 34px;
-    padding: 0 10px;
+    padding: 0 6px;
     border-radius: var(--radius-sm);
-    font-size: 0.86rem;
+    font-size: 0.83rem;
     font-weight: 700;
     color: var(--text-secondary);
+    white-space: nowrap;
+    min-width: 0;
     transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.shift-seg-divider {
+    width: 1px;
+    height: 12px;
+    background: var(--border-strong);
+    opacity: 0.7;
+    flex-shrink: 0;
+}
+
+.shift-seg-opt {
+    font-size: 0.69rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
 }
 
 .shift-core-seg-btn.active {
@@ -3378,34 +3395,42 @@
     background: var(--text-on-brand);
 }
 
-.trip-dir-icon-btn {
+.trip-dir-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.trip-stepper-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 30px;
-    height: 30px;
-    border-radius: var(--radius-sm);
+    height: 100%;
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1;
-    flex-shrink: 0;
-    transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.trip-dir-icon-btn:active {
-    transform: scale(0.92);
-}
-
-.trip-dir-icon-btn.is-add {
-    border: 1px dashed var(--brand);
+    color: var(--text-primary);
     background: transparent;
-    color: var(--brand);
+    transition: background-color 0.14s ease, opacity 0.14s ease;
 }
 
-.trip-dir-icon-btn.is-remove {
-    border: 1px solid var(--danger-soft);
-    background: var(--danger-soft);
-    color: var(--danger);
+.trip-stepper-btn.is-remove {
+    border-left: 1px solid var(--border);
+}
+
+.trip-stepper-btn:active:not(:disabled) {
+    background: var(--surface-pressed);
+}
+
+.trip-stepper-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
 }
 
 .trip-dir-actions {
@@ -3414,13 +3439,6 @@
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
-}
-
-.trip-dir-optional {
-    font-size: 0.74rem;
-    font-weight: 500;
-    color: var(--text-muted);
-    white-space: nowrap;
 }
 
 .trip-dir-clear {
