@@ -161,9 +161,7 @@ export function renderHomeView(root, ctx) {
     const activeShift = getActiveShift(shifts);
     const activeId = activeShift ? String(activeShift.id) : null;
     const health = computeJournalHealth(shifts, activeShift);
-    const healthSubTitle = health.scannedCount === 0
-        ? 'אין משמרות עדיין'
-        : 'בדיקת תקינות אוטומטית';
+    const healthSubTitle = 'בדיקת תקינות אוטומטית';
     const latestShift = (shifts || []).find(s => !activeId || String(s.id) !== activeId) || null;
 
     // 1. Check-in / Active Shift Card + Attached Pre-Shift Sub-Drawer
