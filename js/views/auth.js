@@ -24,7 +24,7 @@ export function renderAuthScreen(container, { onGuestContinue, initialAlert = ''
                 <div class="auth-screen">
                     <div class="auth-hero">
                         <div class="auth-logo">${getRailShiftLogoSvg('auth')}</div>
-                        <h1 class="auth-brand-title">התחברות ל-RailShift</h1>
+                        <h1 class="auth-brand-title">התחברות ל-<span class="brand-wordmark" dir="ltr"><span class="brand-word-rail">Rail</span><span class="brand-word-shift">Shift</span></span></h1>
                         <p class="auth-brand-sub">יומן משמרות חכם, נקי ונוח למעקב אחר שעות, פרמיה ונל״ת</p>
                     </div>
 
@@ -97,7 +97,7 @@ export function renderAuthScreen(container, { onGuestContinue, initialAlert = ''
                         </button>
                         <div class="auth-signup-brand">
                             <div class="auth-logo-sm">${getRailShiftLogoSvg('authSignup')}</div>
-                            <span class="auth-signup-brand-name">RailShift</span>
+                            <span class="auth-signup-brand-name" dir="ltr"><span class="brand-word-rail">Rail</span><span class="brand-word-shift">Shift</span></span>
                         </div>
                         <div class="auth-topbar-spacer" aria-hidden="true"></div>
                     </div>

@@ -14,8 +14,9 @@
 .rs-mark-hub { fill: #0F172A; }
 .rs-mark-hole { fill: var(--bg); }
 
+.brand-wordmark { display: inline-block; unicode-bidi: isolate; font-family: 'Inter', 'Assistant', sans-serif; }
 .brand-word-rail { color: #0F172A; }
-.brand-word-shift { color: #0066FF; }
+.brand-word-shift { color: #0066FF; display: inline-block; }
 
 :root[data-theme="dark"] .rs-stop-morn-1 { stop-color: #FDE047; }
 :root[data-theme="dark"] .rs-stop-morn-2 { stop-color: #F97316; }
@@ -546,7 +547,8 @@
 .auth-brand-sub {
     font-size: 0.9rem;
     color: var(--text-secondary);
-    max-width: 280px;
+    max-width: 310px;
+    text-wrap: balance;
 }
 
 .auth-card {
@@ -706,9 +708,10 @@
 }
 
 .auth-signup-brand-name {
+    font-family: 'Inter', 'Assistant', sans-serif;
     font-size: 1.05rem;
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     color: var(--text-primary);
 }
 
