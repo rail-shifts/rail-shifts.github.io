@@ -41,12 +41,13 @@
     --prem-soft: rgba(124, 58, 237, 0.10);
     --nalt: #D97706;
     --nalt-soft: rgba(217, 119, 6, 0.12);
-    --instructor: #0284C7;
-    --instructor-soft: rgba(2, 132, 199, 0.10);
+    --instructor: #0D9488;
+    --instructor-soft: rgba(13, 148, 136, 0.11);
 
     /* Shift Period Accents */
     --shift-morning: #D97706;
     --shift-noon: #0284C7;
+    --shift-noon-soft: rgba(2, 132, 199, 0.10);
     --shift-night: #4F46E5;
 
     /* Elevation & Overlays */
@@ -111,12 +112,13 @@
     --prem-soft: rgba(192, 132, 252, 0.16);
     --nalt: #FB923C;
     --nalt-soft: rgba(251, 146, 60, 0.16);
-    --instructor: #38BDF8;
-    --instructor-soft: rgba(56, 189, 248, 0.16);
+    --instructor: #2DD4BF;
+    --instructor-soft: rgba(45, 212, 191, 0.16);
 
     /* Shift Period Accents */
     --shift-morning: #FBBF24;
     --shift-noon: #38BDF8;
+    --shift-noon-soft: rgba(56, 189, 248, 0.16);
     --shift-night: #A5B4FC;
 
     /* Elevation & Overlays */

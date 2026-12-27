@@ -237,7 +237,7 @@ function buildSparklineSvg(points, key, { widthVb = 100, heightPx = 24, instant 
         <svg class="cal-spark-svg is-${key}" viewBox="0 0 ${widthVb} ${h}" style="height:${heightPx}px" preserveAspectRatio="none" aria-hidden="true">
             <defs>
                 <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="currentColor" stop-opacity="0.34" />
+                    <stop offset="0%" stop-color="currentColor" stop-opacity="1" />
                     <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
                 </linearGradient>
             </defs>

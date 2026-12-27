@@ -1916,7 +1916,7 @@
 }
 
 .recent-icon-box.period-morning { background: var(--nalt-soft); color: var(--shift-morning); }
-.recent-icon-box.period-noon { background: var(--instructor-soft); color: var(--shift-noon); }
+.recent-icon-box.period-noon { background: var(--shift-noon-soft); color: var(--shift-noon); }
 .recent-icon-box.period-night { background: var(--prem-soft); color: var(--shift-night); }
 .recent-icon-box.period-default { background: var(--surface-subtle); color: var(--text-muted); }
 
@@ -2557,26 +2557,28 @@
     --sum-brand-2: #3B82F6;
     --sum-prem-2: #A855F7;
     --sum-nalt-2: #F59E0B;
-    --sum-inst-2: #06B6D4;
+    --sum-inst-2: #14B8A6;
     --sum-glow-work: 0 0 10px rgba(0, 102, 255, 0.24);
     --sum-glow-prem: 0 0 10px rgba(124, 58, 237, 0.24);
     --sum-glow-nalt: 0 0 10px rgba(217, 119, 6, 0.24);
-    --sum-glow-inst: 0 0 10px rgba(2, 132, 199, 0.26);
+    --sum-glow-inst: 0 0 10px rgba(13, 148, 136, 0.28);
     --sum-shimmer: rgba(255, 255, 255, 0.58);
     --sum-empty-line: rgba(15, 23, 42, 0.14);
+    --sum-spark-alpha: 0.22;
 }
 
 :root[data-theme="dark"] .cal-summary-card {
     --sum-brand-2: #60A5FA;
     --sum-prem-2: #A855F7;
     --sum-nalt-2: #F59E0B;
-    --sum-inst-2: #22D3EE;
+    --sum-inst-2: #14B8A6;
     --sum-glow-work: 0 0 12px rgba(59, 130, 246, 0.50);
     --sum-glow-prem: 0 0 12px rgba(192, 132, 252, 0.50);
     --sum-glow-nalt: 0 0 12px rgba(251, 146, 60, 0.50);
-    --sum-glow-inst: 0 0 12px rgba(56, 189, 248, 0.50);
+    --sum-glow-inst: 0 0 12px rgba(45, 212, 191, 0.52);
     --sum-shimmer: rgba(255, 255, 255, 0.28);
     --sum-empty-line: rgba(255, 255, 255, 0.16);
+    --sum-spark-alpha: 0.34;
 }
 
 .cal-summary-head {
@@ -2742,6 +2744,7 @@
     color: var(--text-primary);
     letter-spacing: -0.02em;
     margin-top: 2px;
+    text-align: right;
 }
 
 .cal-sum-hero-spark {
@@ -2805,6 +2808,7 @@
     color: var(--text-primary);
     letter-spacing: -0.02em;
     margin-top: 2px;
+    text-align: right;
 }
 
 .cal-sum-sub {
@@ -2884,7 +2888,7 @@
 }
 
 .cal-spark-area.is-drawn {
-    opacity: 1;
+    opacity: var(--sum-spark-alpha, 0.22);
 }
 
 .cal-spark-dot {
