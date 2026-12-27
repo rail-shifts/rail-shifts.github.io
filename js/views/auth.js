@@ -95,7 +95,7 @@ export function renderAuthScreen(container, { onGuestContinue, initialAlert = ''
                         <button type="button" class="icon-btn" id="btnBackToSignIn" aria-label="חזרה להתחברות">
                             <span class="icon icon-md">${ICONS.arrowRight}</span>
                         </button>
-                        <div class="auth-signup-brand">
+                        <div class="auth-signup-brand" dir="ltr">
                             <div class="auth-logo-sm">${getRailShiftLogoSvg('authSignup')}</div>
                             <span class="auth-signup-brand-name" dir="ltr"><span class="brand-word-rail">Rail</span><span class="brand-word-shift">Shift</span></span>
                         </div>

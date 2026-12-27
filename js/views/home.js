@@ -134,6 +134,11 @@ function syncStatusPillWidth(cardEl, isActive) {
     }
 }
 
+function getActiveTimerSubLabel(active) {
+    const siddur = active && typeof active.siddur === 'string' ? active.siddur.trim() : '';
+    return siddur ? `סידור: ${siddur}` : 'זמן משמרת נוכחי';
+}
+
 export function renderHomeView(root, ctx) {
     stopHomeClock();
 
@@ -176,13 +181,14 @@ export function renderHomeView(root, ctx) {
                     <div class="home-shift-time-wrap">
                         <span class="home-shift-start-label">התחלה:</span>
                         <span class="home-clock-inline num" id="homeLiveClock">${activeShift ? escapeReportHtml(activeShift.startTime) : getNowHM(now)}</span>
+                        <span class="icon icon-xs home-shift-chevron" aria-hidden="true">${ICONS.chevronLeft}</span>
                     </div>
                 </div>
                 <div class="home-timer-collapse" aria-hidden="${activeShift ? 'false' : 'true'}">
                     <div class="home-timer-collapse-inner">
                         <div class="home-timer-block">
                             <div class="home-timer-value num" id="homeLiveTimer">${activeShift ? computeElapsedHMS(activeShift) : '00:00:00'}</div>
-                            <div class="home-timer-label">זמן משמרת נוכחי</div>
+                            <div class="home-timer-label" id="homeTimerLabel">${escapeReportHtml(getActiveTimerSubLabel(activeShift))}</div>
                         </div>
                     </div>
                 </div>
@@ -287,46 +293,48 @@ export function renderHomeView(root, ctx) {
             : (isIncomplete ? 'is-danger' : (durMins > 0 ? 'is-brand' : 'is-muted'));
 
         recentHtml = `
-            <div>
-                <div class="section-label">המשמרת האחרונה</div>
-                <div class="card home-recent-card${isIncomplete ? ' is-incomplete' : ''}" id="homeRecentCard" role="button" tabindex="0">
-                    <div class="recent-head">
-                        <div class="recent-head-main">
-                            <div class="recent-icon-box is-compact ${period.cls}">
-                                <span class="icon icon-sm">${period.icon}</span>
-                            </div>
-                            <div class="recent-title-line">
-                                <span class="recent-date num">${escapeReportHtml(formatDateDMY(latestShift.date))}</span>
-                                <span class="recent-dot" aria-hidden="true">·</span>
-                                <span class="recent-siddur">${escapeReportHtml(latestShift.siddur || 'ללא סידור')}</span>
-                            </div>
+            <div class="card home-recent-card${isIncomplete ? ' is-incomplete' : ''}" id="homeRecentCard" role="button" tabindex="0">
+                <div class="home-card-row-head">
+                    <div class="home-card-title">המשמרת האחרונה</div>
+                    <span class="icon icon-xs recent-chevron" aria-hidden="true">${ICONS.chevronLeft}</span>
+                </div>
+                <div class="recent-head">
+                    <div class="recent-head-main">
+                        <div class="recent-icon-box is-compact ${period.cls}">
+                            <span class="icon icon-sm">${period.icon}</span>
                         </div>
-                        <span class="icon icon-xs recent-chevron" aria-hidden="true">${ICONS.chevronLeft}</span>
+                        <div class="recent-title-line">
+                            <span class="recent-date num">${escapeReportHtml(formatDateDMY(latestShift.date))}</span>
+                            <span class="recent-dot" aria-hidden="true">·</span>
+                            <span class="recent-siddur">${escapeReportHtml(latestShift.siddur || 'ללא סידור')}</span>
+                        </div>
                     </div>
-                    <div class="recent-metrics-grid">
-                        <div class="recent-metric-tile">
-                            <span class="recent-metric-label">שעות</span>
-                            <span class="recent-metric-val num${isIncomplete ? ' is-danger' : ''}">${escapeReportHtml(hoursText)}</span>
-                        </div>
-                        <div class="recent-metric-tile">
-                            <span class="recent-metric-label">סה״כ</span>
-                            <span class="recent-metric-val ${totalCls}${!isIncomplete && !isLatestActive ? ' num' : ''}">${escapeReportHtml(totalText)}</span>
-                        </div>
-                        <div class="recent-metric-tile">
-                            <span class="recent-metric-label">פרטים</span>
-                            ${extraIcons.length > 0
-                                ? `<div class="recent-extras-row">${extraIcons.join('')}</div>`
-                                : `<span class="recent-metric-val is-muted">—</span>`}
-                        </div>
+                </div>
+                <div class="recent-metrics-grid">
+                    <div class="recent-metric-tile">
+                        <span class="recent-metric-label">שעות</span>
+                        <span class="recent-metric-val num${isIncomplete ? ' is-danger' : ''}">${escapeReportHtml(hoursText)}</span>
+                    </div>
+                    <div class="recent-metric-tile">
+                        <span class="recent-metric-label">סה״כ</span>
+                        <span class="recent-metric-val ${totalCls}${!isIncomplete && !isLatestActive ? ' num' : ''}">${escapeReportHtml(totalText)}</span>
+                    </div>
+                    <div class="recent-metric-tile">
+                        <span class="recent-metric-label">פרטים</span>
+                        ${extraIcons.length > 0
+                            ? `<div class="recent-extras-row">${extraIcons.join('')}</div>`
+                            : `<span class="recent-metric-val is-muted">—</span>`}
                     </div>
                 </div>
             </div>
         `;
     } else {
         recentHtml = `
-            <div>
-                <div class="section-label">המשמרת האחרונה</div>
-                <div class="card home-recent-empty">
+            <div class="card home-recent-empty-card">
+                <div class="home-card-row-head">
+                    <div class="home-card-title">המשמרת האחרונה</div>
+                </div>
+                <div class="home-recent-empty">
                     <span class="icon icon-md" style="color:var(--text-muted)">${ICONS.clock}</span>
                     <span>עדיין אין משמרות ביומן — לחץ על "כניסה למשמרת" או על + למטה כדי להתחיל.</span>
                 </div>
@@ -351,6 +359,7 @@ export function renderHomeView(root, ctx) {
         const groupEl = root.querySelector('#homeShiftGroup');
         const clockEl = existingCard.querySelector('#homeLiveClock');
         const timerEl = existingCard.querySelector('#homeLiveTimer');
+        const timerLabelEl = existingCard.querySelector('#homeTimerLabel');
         const collapseEl = existingCard.querySelector('.home-timer-collapse');
         const preDrawerEl = root.querySelector('#homePreDrawer');
         const btnIcon = existingCard.querySelector('#homeShiftBtnIcon');
@@ -358,6 +367,7 @@ export function renderHomeView(root, ctx) {
 
         if (clockEl) clockEl.textContent = activeShift ? activeShift.startTime : getNowHM(now);
         if (timerEl && activeShift) timerEl.textContent = computeElapsedHMS(activeShift);
+        if (timerLabelEl) timerLabelEl.textContent = getActiveTimerSubLabel(activeShift);
         if (collapseEl) collapseEl.setAttribute('aria-hidden', activeShift ? 'false' : 'true');
         if (preDrawerEl) preDrawerEl.setAttribute('aria-hidden', activeShift ? 'true' : 'false');
         if (btnIcon) btnIcon.innerHTML = activeShift ? ICONS.stop : ICONS.play;
@@ -426,6 +436,17 @@ export function renderHomeView(root, ctx) {
         // Set exact initial width on status pill without transition flicker
         const mountedCard = root.querySelector('#homeShiftCard');
         syncStatusPillWidth(mountedCard, Boolean(activeShift));
+
+        // Tap anywhere on the active shift card body (outside the exit button) to edit active shift details
+        if (mountedCard) {
+            mountedCard.addEventListener('click', (e) => {
+                if (e.target.closest('#btnShiftToggle')) return;
+                const currentActive = getActiveShift(ctx.getShifts());
+                if (currentActive && typeof ctx.onEditShift === 'function') {
+                    ctx.onEditShift(currentActive.id);
+                }
+            });
+        }
 
         // Wire static events on initial mount
         root.querySelector('#btnOpenProfile').addEventListener('click', onOpenProfile);

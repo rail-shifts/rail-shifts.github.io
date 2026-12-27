@@ -467,6 +467,7 @@ function renderHomeView(root) {
             navigateTo('calendar');
         },
         onSaveShift: upsertShift,
+        onEditShift: (id) => openShiftForm(id, ''),
         onDeleteShift: removeShiftById,
         onNotify: showToast
     });

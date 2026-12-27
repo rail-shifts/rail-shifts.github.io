@@ -416,11 +416,22 @@ export function openShiftModal({
             premEndVal = times.end;
         }
 
+        const savedDate = overlay.querySelector('#sfDate').value || getTodayYMD();
+        let nextStartTimestamp = shift ? shift.startTimestamp : undefined;
+        if (shift && shift.startTimestamp && startVal && (startVal !== shift.startTime || savedDate !== shift.date)) {
+            const [yy, mm, dd] = savedDate.split('-').map(Number);
+            const [hh, mi] = startVal.split(':').map(Number);
+            if (yy && mm && dd && !Number.isNaN(hh) && !Number.isNaN(mi)) {
+                nextStartTimestamp = new Date(yy, mm - 1, dd, hh, mi, 0).getTime();
+            }
+        }
+
         const savedObj = {
             ...(shift || {}),
+            ...(nextStartTimestamp !== undefined ? { startTimestamp: nextStartTimestamp } : {}),
             id: shift ? shift.id : ('shift_' + Date.now()),
             siddur: overlay.querySelector('#sfSiddur').value.trim(),
-            date: overlay.querySelector('#sfDate').value || getTodayYMD(),
+            date: savedDate,
             startTime: startVal,
             endTime: endVal,
             naltStartMinutes: getNaltMinutes(elNaltStart, elNaltStartCustom),

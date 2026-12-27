@@ -1311,12 +1311,23 @@
     flex-direction: column;
     gap: 0;
     padding: 18px;
-    transition: border-color 0.34s ease, background-color 0.34s ease;
+    transition: border-color 0.34s ease, background-color 0.34s ease, box-shadow 0.34s ease;
 }
 
 .home-shift-card.is-active {
-    border-color: var(--success);
+    border-color: rgba(16, 185, 129, 0.24);
     background: linear-gradient(180deg, var(--success-soft) 0%, var(--surface) 48%);
+    box-shadow: var(--shadow-sm), 0 0 0 1px rgba(16, 185, 129, 0.05);
+}
+
+:root[data-theme="dark"] .home-shift-card.is-active {
+    border-color: rgba(52, 211, 153, 0.28);
+    box-shadow: var(--shadow-sm), 0 0 0 1px rgba(52, 211, 153, 0.07);
+}
+
+.home-shift-card.is-active .home-shift-head,
+.home-shift-card.is-active .home-timer-collapse {
+    cursor: pointer;
 }
 
 .home-shift-head {
@@ -1439,6 +1450,27 @@
     color: var(--text-secondary);
 }
 
+.home-shift-chevron {
+    color: var(--text-muted);
+    max-width: 0;
+    opacity: 0;
+    margin-right: 0;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, margin-right 0.3s ease, transform 0.15s ease;
+}
+
+.home-shift-card.is-active .home-shift-chevron {
+    max-width: 18px;
+    opacity: 0.65;
+    margin-right: 4px;
+}
+
+.home-shift-card.is-active:hover .home-shift-chevron {
+    opacity: 1;
+    transform: translateX(-2px);
+}
+
 @keyframes rs-pulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.8); }
@@ -1480,6 +1512,10 @@
     font-weight: 600;
     color: var(--text-muted);
     margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: 10px;
 }
 
 /* Group wrapper for main shift card + frozen attached pre-shift sub-drawer */
@@ -1824,8 +1860,8 @@
 .home-recent-card {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 16px;
+    gap: 10px;
+    padding: 15px 16px;
     cursor: pointer;
     transition: transform 0.12s ease, border-color 0.15s ease;
 }
@@ -1843,7 +1879,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    height: 30px;
+    height: 28px;
 }
 
 .recent-head-main {
@@ -1925,10 +1961,10 @@
 
 .recent-metric-tile {
     background: var(--surface-subtle);
-    border: 1px solid var(--border);
+    border: none;
     border-radius: 13px;
     padding: 7px 8px;
-    height: 58px;
+    height: 56px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -2042,6 +2078,13 @@
 .chip-danger { background: var(--danger-soft); color: var(--danger); }
 .chip-prem { background: var(--prem-soft); color: var(--prem); }
 .chip-nalt { background: var(--nalt-soft); color: var(--nalt); }
+
+.home-recent-empty-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px 16px;
+}
 
 .home-recent-empty {
     display: flex;
