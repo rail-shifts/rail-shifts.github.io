@@ -112,10 +112,12 @@ export function openShiftModal({
                     <button type="button" class="collapsible-head" data-toggle-sec="secOptional">
                         <span class="collapsible-title">
                             <span class="detail-icon is-optional" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.plus}</span></span>
-                            <span class="collapsible-title-text">אופציונלי (נל״ת, פרמיה, הערות)</span>
-                            <span class="collapsible-badge" id="badgeOptional"></span>
+                            <span class="collapsible-title-text">נל״ת, פרמיה והערות</span>
                         </span>
-                        <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
+                        <span class="collapsible-meta">
+                            <span class="collapsible-optional">אופציונלי</span>
+                            <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
+                        </span>
                     </button>
                     <div class="collapsible-body optional-group-body">
                         <!-- NALT -->
@@ -177,10 +179,12 @@ export function openShiftModal({
                     <button type="button" class="collapsible-head" data-toggle-sec="secInst">
                         <span class="collapsible-title">
                             <span class="detail-icon is-inst" style="width:28px; height:28px;"><span class="icon icon-sm">${ICONS.graduationCap}</span></span>
-                            <span class="collapsible-title-text">פרמיית הדרכה (אופציונלי)</span>
-                            <span class="collapsible-badge" id="badgeInst"></span>
+                            <span class="collapsible-title-text">פרמיית הדרכה</span>
                         </span>
-                        <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
+                        <span class="collapsible-meta">
+                            <span class="collapsible-optional">אופציונלי</span>
+                            <span class="icon icon-sm collapsible-chevron">${ICONS.chevronDown}</span>
+                        </span>
                     </button>
                     <div class="collapsible-body">
                         <div class="form-two-col">
@@ -269,34 +273,10 @@ export function openShiftModal({
             } else {
                 customEl.classList.add('hidden');
             }
-            updateBadges();
         });
-        customEl.addEventListener('input', updateBadges);
     }
     wireNaltSelect(elNaltStart, elNaltStartCustom);
     wireNaltSelect(elNaltEnd, elNaltEndCustom);
-
-    function updateBadges() {
-        const ns = getNaltMinutes(elNaltStart, elNaltStartCustom);
-        const ne = getNaltMinutes(elNaltEnd, elNaltEndCustom);
-        const hasPremFilled = Boolean((elPremStart.value && elPremEnd.value) || elFullPrem.checked);
-        const hasNotesFilled = Boolean(elNotes.value.trim());
-
-        let optCount = 0;
-        if ((ns + ne) > 0) optCount++;
-        if (hasPremFilled) optCount++;
-        if (hasNotesFilled) optCount++;
-
-        const badgeOptional = overlay.querySelector('#badgeOptional');
-        if (badgeOptional) badgeOptional.textContent = optCount > 0 ? `${optCount} מלא` : '';
-
-        const badgeInst = overlay.querySelector('#badgeInst');
-        if (badgeInst && elInstStart && elInstEnd) {
-            badgeInst.textContent = (elInstStart.value && elInstEnd.value)
-                ? `${elInstStart.value}–${elInstEnd.value}`
-                : '';
-        }
-    }
 
     function runValidation(showAll = false) {
         const res = validateShiftInput({
@@ -343,14 +323,12 @@ export function openShiftModal({
             elPremStart.value = '';
             elPremEnd.value = '';
         }
-        updateBadges();
         runValidation(false);
     });
 
     [elStart, elEnd].forEach(el => {
         el.addEventListener('input', () => {
             syncFullPremFromShift();
-            updateBadges();
             runValidation(false);
         });
     });
@@ -358,7 +336,6 @@ export function openShiftModal({
     [elPremStart, elPremEnd].forEach(el => {
         el.addEventListener('input', () => {
             if (elFullPrem.checked) elFullPrem.checked = false;
-            updateBadges();
             runValidation(false);
         });
     });
@@ -367,27 +344,21 @@ export function openShiftModal({
         elFullPrem.checked = false;
         elPremStart.value = '';
         elPremEnd.value = '';
-        updateBadges();
         runValidation(false);
     });
 
     if (elInstStart && elInstEnd) {
         [elInstStart, elInstEnd].forEach(el => {
             el.addEventListener('input', () => {
-                updateBadges();
                 runValidation(false);
             });
         });
         overlay.querySelector('#btnClearInst').addEventListener('click', () => {
             elInstStart.value = '';
             elInstEnd.value = '';
-            updateBadges();
             runValidation(false);
         });
     }
-
-    elNotes.addEventListener('input', updateBadges);
-    updateBadges();
 
     overlay.querySelector('#shiftModalForm').addEventListener('submit', async (e) => {
         e.preventDefault();

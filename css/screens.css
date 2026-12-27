@@ -3286,18 +3286,18 @@
     text-overflow: ellipsis;
 }
 
-.collapsible-badge {
-    font-size: 0.75rem;
-    font-weight: 800;
-    color: var(--brand);
-    background: var(--brand-soft);
-    padding: 2px 8px;
-    border-radius: var(--radius-full);
+.collapsible-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     flex-shrink: 0;
 }
 
-.collapsible-badge:empty {
-    display: none;
+.collapsible-optional {
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
 }
 
 .collapsible-chevron {
