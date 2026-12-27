@@ -16,7 +16,13 @@
 
 .brand-wordmark { display: inline-block; unicode-bidi: isolate; font-family: 'Inter', 'Assistant', sans-serif; }
 .brand-word-rail { color: #0F172A; }
-.brand-word-shift { color: #0066FF; display: inline-block; }
+.brand-word-shift {
+    display: inline-block;
+    background: linear-gradient(90deg, #0066FF 0%, #38BDF8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
 
 :root[data-theme="dark"] .rs-stop-morn-1 { stop-color: #FDE047; }
 :root[data-theme="dark"] .rs-stop-morn-2 { stop-color: #F97316; }
@@ -169,10 +175,10 @@
 #splashScreen[data-preview-theme="light"] .rs-mark-hole { fill: #FFFFFF; }
 #splashScreen[data-preview-theme="light"] .brand-word-rail { color: #0F172A; }
 #splashScreen[data-preview-theme="light"] .brand-word-shift {
-    background: none;
-    -webkit-background-clip: border-box;
-    background-clip: border-box;
-    color: #0066FF;
+    background: linear-gradient(90deg, #0066FF 0%, #38BDF8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 #splashScreen[data-preview-theme="light"] .splash-sub { color: #64748B; }
 #splashScreen[data-preview-theme="light"] .splash-progress-track { background: rgba(15, 23, 42, 0.09); }
