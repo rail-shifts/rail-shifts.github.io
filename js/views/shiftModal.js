@@ -128,8 +128,9 @@ export function openShiftModal({
                     <div class="field">
                         <div class="field-label-row">
                             <label class="field-label" for="sfSiddur">סידור / רכבת</label>
-                            <label class="full-prem-check">
-                                <input type="checkbox" id="sfFullPrem" ${shift && shift.fullPrem ? 'checked' : ''}>
+                            <label class="full-prem-pill ${shift && shift.fullPrem ? 'is-checked' : ''}" id="lblFullPrem">
+                                <input type="checkbox" id="sfFullPrem" class="full-prem-native" ${shift && shift.fullPrem ? 'checked' : ''}>
+                                <span class="full-prem-pill-ico">${ICONS.star}</span>
                                 <span>פרמיה מלאה</span>
                             </label>
                         </div>
@@ -431,17 +432,22 @@ export function openShiftModal({
         `).join('');
 
         const addHtml = trips.length < MAX_TRIP_DIRECTIONS
-            ? `<button type="button" class="trip-dir-add" id="btnAddTripDir">+ כיוון</button>`
+            ? `<button type="button" class="trip-dir-icon-btn is-add" id="btnAddTripDir" aria-label="הוסף כיוון">+</button>`
             : '';
 
-        const actionsHtml = `
+        const delHtml = trips.length > 1
+            ? `<button type="button" class="trip-dir-icon-btn is-remove" id="btnDelTripDir" aria-label="מחק כיוון">−</button>`
+            : '';
+
+        const sideHtml = `
             <span class="trip-dir-actions">
-                ${isTripNonEmpty(cur) ? `<button type="button" class="trip-dir-clear" id="btnClearTripDir">נקה</button>` : ''}
-                ${trips.length > 1 ? `<button type="button" class="trip-dir-del" id="btnDelTripDir">מחק</button>` : ''}
+                ${isTripNonEmpty(cur)
+                    ? `<button type="button" class="trip-dir-clear" id="btnClearTripDir">נקה</button>`
+                    : `<span class="trip-dir-optional">אופציונלי</span>`}
             </span>
         `;
 
-        elTripDirBar.innerHTML = `${tabsHtml}${addHtml}${actionsHtml}`;
+        elTripDirBar.innerHTML = `${tabsHtml}${addHtml}${delHtml}${sideHtml}`;
 
         elTripDirBar.querySelectorAll('[data-trip-idx]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -652,7 +658,13 @@ export function openShiftModal({
         });
     }
 
+    const elFullPremPill = overlay.querySelector('#lblFullPrem');
+    function syncFullPremPillState() {
+        if (elFullPremPill) elFullPremPill.classList.toggle('is-checked', elFullPrem.checked);
+    }
+
     function syncFullPremFromShift() {
+        syncFullPremPillState();
         if (!elFullPrem.checked) return;
         const times = calculateFullPremTimes(elStart.value, elEnd.value);
         elPremStart.value = times.start;
@@ -662,6 +674,7 @@ export function openShiftModal({
     }
 
     elFullPrem.addEventListener('change', () => {
+        syncFullPremPillState();
         if (elFullPrem.checked) {
             syncFullPremFromShift();
             setOptTab('prem');
@@ -683,7 +696,10 @@ export function openShiftModal({
 
     [elPremStart, elPremEnd].forEach(el => {
         const onPremChange = () => {
-            if (elFullPrem.checked) elFullPrem.checked = false;
+            if (elFullPrem.checked) {
+                elFullPrem.checked = false;
+                syncFullPremPillState();
+            }
             syncTimeClearBtns();
             syncIndicators();
             runValidation(false);
@@ -719,6 +735,7 @@ export function openShiftModal({
             target.value = '';
             if ((targetId === 'sfPremStart' || targetId === 'sfPremEnd') && elFullPrem.checked) {
                 elFullPrem.checked = false;
+                syncFullPremPillState();
             }
             syncTimeClearBtns();
             syncIndicators();

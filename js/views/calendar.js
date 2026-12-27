@@ -913,7 +913,7 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                         if (String(t.driver || '').trim()) crewParts.push(`נהג: ${escapeReportHtml(String(t.driver).trim())}`);
                         if (String(t.helper || '').trim()) crewParts.push(`עוזר: ${escapeReportHtml(String(t.helper).trim())}`);
                         const specParts = [];
-                        if (String(t.length || '').trim()) specParts.push(`${escapeReportHtml(String(t.length).trim())} מ׳`);
+                        if (String(t.length || '').trim()) specParts.push(`${escapeReportHtml(String(t.length).trim())} מטר`);
                         if (String(t.weight || '').trim()) specParts.push(`${escapeReportHtml(String(t.weight).trim())} טון`);
                         if (String(t.cars || '').trim()) specParts.push(`${escapeReportHtml(String(t.cars).trim())} קרונות`);
 
@@ -924,7 +924,7 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                             ? `<div>${dirPrefix}${crewParts.join(' · ')}</div>`
                             : (trips.length > 1 ? `<div>${dirPrefix}</div>` : '');
                         const specLine = specParts.length > 0
-                            ? `<div class="detail-trip-specs num">${specParts.join(' · ')}</div>`
+                            ? `<div class="detail-trip-specs">${specParts.join(' · ')}</div>`
                             : '';
                         return `<div class="detail-trip-item">${mainLine}${specLine}</div>`;
                     }).join('');
