@@ -1,6 +1,6 @@
-// RailShift v2 — Compact Add / Edit Shift Bottom Sheet
+// RailShift v2 — Static-Height Add / Edit Shift Bottom Sheet
 // Features: Top switcher (Shift Details <-> Crew & Train with dynamic directions)
-// + Single-row optional tiles (NALT, Premium, Instructor [if eligible], Notes)
+// + Single-row optional tiles (Notes [default open], NALT, Premium, Instructor [if eligible])
 import { ICONS } from '../icons.js';
 import { playSound } from '../sound.js';
 import { attachSheetSwipeToClose } from '../dialog.js';
@@ -92,7 +92,7 @@ export function openShiftModal({
         : [createEmptyTrip()];
 
     let activeCoreTab = 'shift'; // 'shift' | 'crew'
-    let activeOptTab = null;     // 'nalt' | 'prem' | 'inst' | 'notes' | null
+    let activeOptTab = 'notes';  // 'notes' (default open) | 'nalt' | 'prem' | 'inst'
     let activeTripIdx = 0;
 
     const overlay = document.createElement('div');
@@ -133,7 +133,10 @@ export function openShiftModal({
                                 <span>פרמיה מלאה</span>
                             </label>
                         </div>
-                        <input type="text" id="sfSiddur" class="input" placeholder="לדוגמה: 4422 דימונה - בני ברק" value="${escapeReportHtml((shift && shift.siddur) || '')}">
+                        <div class="text-clear-wrap">
+                            <input type="text" id="sfSiddur" class="input text-clear-input" value="${escapeReportHtml((shift && shift.siddur) || '')}">
+                            <button type="button" class="nalt-clear-btn ${(shift && shift.siddur) ? '' : 'hidden'}" data-clear-text="sfSiddur" aria-label="נקה סידור">${ICONS.x}</button>
+                        </div>
                     </div>
 
                     <div class="field">
@@ -161,37 +164,44 @@ export function openShiftModal({
                     <div class="form-two-col">
                         <div class="field">
                             <label class="field-label" for="sfTripDriver">שם הנהג</label>
-                            <input type="text" id="sfTripDriver" class="input" placeholder="לדוגמה: דני">
+                            <div class="text-clear-wrap">
+                                <input type="text" id="sfTripDriver" class="input text-clear-input">
+                                <button type="button" class="nalt-clear-btn hidden" data-clear-trip="driver" aria-label="נקה שם נהג">${ICONS.x}</button>
+                            </div>
                         </div>
                         <div class="field">
                             <label class="field-label" for="sfTripHelper">שם העוזר</label>
-                            <input type="text" id="sfTripHelper" class="input" placeholder="לדוגמה: יוסי">
+                            <div class="text-clear-wrap">
+                                <input type="text" id="sfTripHelper" class="input text-clear-input">
+                                <button type="button" class="nalt-clear-btn hidden" data-clear-trip="helper" aria-label="נקה שם עוזר">${ICONS.x}</button>
+                            </div>
                         </div>
                     </div>
 
                     <div class="trip-specs-row">
                         <div class="field">
                             <label class="field-label" for="sfTripLen">אורך (מ׳)</label>
-                            <input type="text" id="sfTripLen" class="input num trip-spec-input" inputmode="numeric" placeholder="450">
+                            <input type="text" id="sfTripLen" class="input num trip-spec-input" inputmode="numeric">
                         </div>
                         <div class="field">
                             <label class="field-label" for="sfTripWeight">משקל (טון)</label>
-                            <input type="text" id="sfTripWeight" class="input num trip-spec-input" inputmode="numeric" placeholder="1200">
+                            <input type="text" id="sfTripWeight" class="input num trip-spec-input" inputmode="numeric">
                         </div>
                         <div class="field">
                             <label class="field-label" for="sfTripCars">קרונות</label>
-                            <input type="text" id="sfTripCars" class="input num trip-spec-input" inputmode="numeric" placeholder="18">
+                            <input type="text" id="sfTripCars" class="input num trip-spec-input" inputmode="numeric">
                         </div>
                     </div>
                 </div>
 
-                <!-- Optional Extras Single-Row Tiles: NALT, Premium, (Instructor), Notes -->
+                <!-- Optional Extras Single-Row Tiles: Notes (default open), NALT, Premium, (Instructor) -->
                 <div class="shift-opt-section">
-                    <div class="shift-opt-header">
-                        <span class="shift-opt-label">תוספות אופציונליות</span>
-                        <span class="shift-opt-hint" id="shiftOptHint">בחר להוספה</span>
-                    </div>
                     <div class="shift-opt-tiles">
+                        <button type="button" class="shift-opt-tile is-notes active" data-opt-tab="notes">
+                            <span class="shift-tile-dot hidden" data-opt-dot="notes"></span>
+                            <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.messageSquare}</span></span>
+                            <span class="shift-tile-lbl">הערות</span>
+                        </button>
                         <button type="button" class="shift-opt-tile is-nalt" data-opt-tab="nalt">
                             <span class="shift-tile-dot hidden" data-opt-dot="nalt"></span>
                             <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.car}</span></span>
@@ -209,11 +219,14 @@ export function openShiftModal({
                             <span class="shift-tile-lbl">הדרכה</span>
                         </button>
                         ` : ''}
-                        <button type="button" class="shift-opt-tile is-notes" data-opt-tab="notes">
-                            <span class="shift-tile-dot hidden" data-opt-dot="notes"></span>
-                            <span class="shift-tile-ico"><span class="icon icon-sm">${ICONS.messageSquare}</span></span>
-                            <span class="shift-tile-lbl">הערות</span>
-                        </button>
+                    </div>
+                </div>
+
+                <!-- Optional Panel: Notes (Default Open) -->
+                <div class="shift-opt-panel" data-opt-panel="notes">
+                    <div class="text-clear-wrap is-textarea">
+                        <textarea id="sfNotes" class="input shift-notes-area text-clear-input" rows="2">${escapeReportHtml((shift && shift.notes) || '')}</textarea>
+                        <button type="button" class="nalt-clear-btn is-textarea-clear ${(shift && shift.notes && shift.notes.trim()) ? '' : 'hidden'}" data-clear-text="sfNotes" aria-label="נקה הערות">${ICONS.x}</button>
                     </div>
                 </div>
 
@@ -284,11 +297,6 @@ export function openShiftModal({
                     <div id="sfInstError" class="field-error"></div>
                 </div>
                 ` : ''}
-
-                <!-- Optional Panel: Notes -->
-                <div class="shift-opt-panel hidden" data-opt-panel="notes">
-                    <textarea id="sfNotes" class="input shift-notes-area" rows="2" placeholder="לדוגמה: עיכוב בגלל תקלה, החלפת משמרת...">${escapeReportHtml((shift && shift.notes) || '')}</textarea>
-                </div>
             </form>
 
             <div class="modal-foot shift-form-foot">
@@ -321,6 +329,7 @@ export function openShiftModal({
     overlay.querySelector('#btnCloseShiftModal').addEventListener('click', close);
     attachSheetSwipeToClose(overlay.querySelector('.sheet-panel'), close, overlay);
 
+    const elSiddur = overlay.querySelector('#sfSiddur');
     const elStart = overlay.querySelector('#sfStart');
     const elEnd = overlay.querySelector('#sfEnd');
     const elFullPrem = overlay.querySelector('#sfFullPrem');
@@ -341,7 +350,6 @@ export function openShiftModal({
     const elTripWeight = overlay.querySelector('#sfTripWeight');
     const elTripCars = overlay.querySelector('#sfTripCars');
     const elDotCoreCrew = overlay.querySelector('#dotCoreCrew');
-    const elOptHint = overlay.querySelector('#shiftOptHint');
 
     function getNaltMinutes(sel, customEl) {
         if (customEl && !customEl.classList.contains('hidden')) {
@@ -368,6 +376,18 @@ export function openShiftModal({
         if (elDotCoreCrew) elDotCoreCrew.classList.toggle('hidden', !hasCrew);
     }
 
+    function syncTextClearBtns() {
+        overlay.querySelectorAll('[data-clear-text]').forEach(btn => {
+            const target = overlay.querySelector('#' + btn.dataset.clearText);
+            btn.classList.toggle('hidden', !target || !target.value.length);
+        });
+        const cur = trips[activeTripIdx] || trips[0];
+        const drvBtn = overlay.querySelector('[data-clear-trip="driver"]');
+        const hlpBtn = overlay.querySelector('[data-clear-trip="helper"]');
+        if (drvBtn) drvBtn.classList.toggle('hidden', !cur.driver);
+        if (hlpBtn) hlpBtn.classList.toggle('hidden', !cur.helper);
+    }
+
     // Core tab switching (Shift Details <-> Crew & Train)
     function setCoreTab(tab) {
         activeCoreTab = tab;
@@ -384,8 +404,9 @@ export function openShiftModal({
         btn.addEventListener('click', () => setCoreTab(btn.dataset.coreTab));
     });
 
-    // Optional tile switching (toggle open / switch / close)
+    // Optional tile switching (always 1 panel active -> zero height jumps!)
     function setOptTab(tab) {
+        if (!tab || tab === activeOptTab) return;
         activeOptTab = tab;
         overlay.querySelectorAll('[data-opt-tab]').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.optTab === tab);
@@ -393,20 +414,15 @@ export function openShiftModal({
         overlay.querySelectorAll('[data-opt-panel]').forEach(panel => {
             panel.classList.toggle('hidden', panel.dataset.optPanel !== tab);
         });
-        if (elOptHint) {
-            elOptHint.textContent = tab ? 'לחץ שוב לסגירה' : 'בחר להוספה';
-        }
     }
 
     overlay.querySelectorAll('[data-opt-tab]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const key = btn.dataset.optTab;
-            setOptTab(activeOptTab === key ? null : key);
-        });
+        btn.addEventListener('click', () => setOptTab(btn.dataset.optTab));
     });
 
     // Dynamic Trips (Crew & Train) rendering and binding
     function renderTripBar() {
+        const cur = trips[activeTripIdx] || trips[0];
         const tabsHtml = trips.map((t, idx) => `
             <button type="button" class="trip-dir-tab ${idx === activeTripIdx ? 'active' : ''}" data-trip-idx="${idx}">
                 <span>כיוון ${idx + 1}</span>
@@ -418,11 +434,14 @@ export function openShiftModal({
             ? `<button type="button" class="trip-dir-add" id="btnAddTripDir">+ כיוון</button>`
             : '';
 
-        const delHtml = trips.length > 1
-            ? `<button type="button" class="trip-dir-del" id="btnDelTripDir">מחק</button>`
-            : '';
+        const actionsHtml = `
+            <span class="trip-dir-actions">
+                ${isTripNonEmpty(cur) ? `<button type="button" class="trip-dir-clear" id="btnClearTripDir">נקה</button>` : ''}
+                ${trips.length > 1 ? `<button type="button" class="trip-dir-del" id="btnDelTripDir">מחק</button>` : ''}
+            </span>
+        `;
 
-        elTripDirBar.innerHTML = `${tabsHtml}${addHtml}${delHtml}`;
+        elTripDirBar.innerHTML = `${tabsHtml}${addHtml}${actionsHtml}`;
 
         elTripDirBar.querySelectorAll('[data-trip-idx]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -438,6 +457,16 @@ export function openShiftModal({
                 if (trips.length >= MAX_TRIP_DIRECTIONS) return;
                 trips.push(createEmptyTrip());
                 activeTripIdx = trips.length - 1;
+                syncTripInputs();
+                renderTripBar();
+                syncIndicators();
+            });
+        }
+
+        const clearDirBtn = elTripDirBar.querySelector('#btnClearTripDir');
+        if (clearDirBtn) {
+            clearDirBtn.addEventListener('click', () => {
+                trips[activeTripIdx] = createEmptyTrip();
                 syncTripInputs();
                 renderTripBar();
                 syncIndicators();
@@ -464,12 +493,14 @@ export function openShiftModal({
         elTripLen.value = cur.length || '';
         elTripWeight.value = cur.weight || '';
         elTripCars.value = cur.cars || '';
+        syncTextClearBtns();
     }
 
     const bindTripField = (el, key) => {
         el.addEventListener('input', () => {
             trips[activeTripIdx][key] = el.value;
             renderTripBar();
+            syncTextClearBtns();
             syncIndicators();
         });
     };
@@ -478,6 +509,32 @@ export function openShiftModal({
     bindTripField(elTripLen, 'length');
     bindTripField(elTripWeight, 'weight');
     bindTripField(elTripCars, 'cars');
+
+    overlay.querySelectorAll('[data-clear-trip]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const key = btn.dataset.clearTrip;
+            trips[activeTripIdx][key] = '';
+            syncTripInputs();
+            renderTripBar();
+            syncIndicators();
+        });
+    });
+
+    overlay.querySelectorAll('[data-clear-text]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const target = overlay.querySelector('#' + btn.dataset.clearText);
+            if (!target) return;
+            target.value = '';
+            syncTextClearBtns();
+            syncIndicators();
+        });
+    });
+
+    elSiddur.addEventListener('input', syncTextClearBtns);
 
     syncTripInputs();
     renderTripBar();
@@ -647,7 +704,10 @@ export function openShiftModal({
         });
     }
 
-    elNotes.addEventListener('input', syncIndicators);
+    elNotes.addEventListener('input', () => {
+        syncTextClearBtns();
+        syncIndicators();
+    });
 
     overlay.querySelectorAll('[data-clear-time]').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -667,6 +727,7 @@ export function openShiftModal({
     });
 
     syncTimeClearBtns();
+    syncTextClearBtns();
     syncIndicators();
 
     overlay.querySelector('#shiftModalForm').addEventListener('submit', async (e) => {
@@ -720,7 +781,7 @@ export function openShiftModal({
             ...(shift || {}),
             ...(nextStartTimestamp !== undefined ? { startTimestamp: nextStartTimestamp } : {}),
             id: shift ? shift.id : ('shift_' + Date.now()),
-            siddur: overlay.querySelector('#sfSiddur').value.trim(),
+            siddur: elSiddur.value.trim(),
             date: savedDate,
             startTime: startVal,
             endTime: endVal,

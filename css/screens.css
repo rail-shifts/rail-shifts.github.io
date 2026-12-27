@@ -3275,6 +3275,30 @@
     gap: 10px;
 }
 
+.shift-core-card {
+    min-height: 234px;
+    justify-content: space-between;
+}
+
+.text-clear-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.text-clear-input {
+    width: 100%;
+    padding-left: 34px;
+}
+
+.nalt-clear-btn.is-textarea-clear {
+    top: 8px;
+    transform: none;
+}
+
+.nalt-clear-btn.is-textarea-clear:active {
+    transform: scale(0.92);
+}
+
 .form-card .input,
 .shift-opt-panel .input,
 .collapsible-body .input {
@@ -3345,14 +3369,28 @@
     flex-shrink: 0;
 }
 
-.trip-dir-del {
+.trip-dir-actions {
     margin-right: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.trip-dir-clear {
+    padding: 4px 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.trip-dir-del {
     padding: 4px 6px;
     font-size: 0.78rem;
     font-weight: 700;
     color: var(--danger);
     white-space: nowrap;
-    flex-shrink: 0;
 }
 
 .trip-specs-row {
@@ -3471,15 +3509,17 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 11px 12px;
+    min-height: 86px;
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 8px;
 }
 
 .shift-opt-panel .shift-notes-area {
-    height: auto;
-    min-height: 58px;
-    padding: 8px 10px;
+    height: 62px;
+    min-height: 62px;
+    padding: 8px 10px 8px 34px;
 }
 
 .field-label-row {
