@@ -24,7 +24,8 @@ import {
     getDocs,
     deleteDoc,
     getDoc,
-    enableIndexedDbPersistence
+    enableIndexedDbPersistence,
+    waitForPendingWrites
 } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 import {
     getMessaging,
@@ -114,6 +115,22 @@ export async function sendResetEmail(email) {
 
 export async function signOutUser() {
     return signOut(auth);
+}
+
+export async function flushPendingCloudWrites(timeoutMs = 8000) {
+    if (isTestEnvironment) return true;
+    let timerId = null;
+    try {
+        await Promise.race([
+            waitForPendingWrites(db),
+            new Promise((_, reject) => {
+                timerId = setTimeout(() => reject(new Error('cloud-flush-timeout')), timeoutMs);
+            })
+        ]);
+        return true;
+    } finally {
+        if (timerId) clearTimeout(timerId);
+    }
 }
 
 export function translateAuthError(error) {

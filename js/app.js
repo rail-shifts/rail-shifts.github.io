@@ -17,6 +17,7 @@ import {
     waitForAuthReady,
     observeAuth,
     signOutUser,
+    flushPendingCloudWrites,
     sendVerificationEmail,
     reloadAuthUser,
     checkInstructorPermission,
@@ -255,6 +256,16 @@ function saveLocalShifts(list) {
     state.shifts = autoSortShiftsArray([...list]);
     window.shifts = state.shifts;
     localStorage.setItem(SHIFTS_STORAGE_KEY, JSON.stringify(state.shifts));
+}
+
+function clearLocalUserSessionData() {
+    saveLocalShifts([]);
+    try {
+        localStorage.removeItem(LAST_USER_KEY);
+    } catch (_) {}
+    state.calendar.pendingOpenDate = null;
+    state.calendar.filterKey = 'all';
+    state.calendar.query = '';
 }
 
 async function upsertShift(shiftObj, isNew = false) {
@@ -1004,16 +1015,60 @@ function renderProfileSettingsView(root) {
         const accActionBtn = root.querySelector('#btnAccountAction');
         if (!accActionBtn) return;
         accActionBtn.addEventListener('click', async () => {
+            if (accActionBtn.disabled) return;
             if (isLoggedIn) {
+                if (navigator.onLine === false || state.connectionStatus === 'offline') {
+                    await showDialog({
+                        title: 'אין חיבור לאינטרנט',
+                        message: 'לא ניתן להתנתק במצב אופליין. התחבר לאינטרנט כדי לוודא שכל המשמרות שלך מגובות בענן לפני ההתנתקות.',
+                        confirmText: 'הבנתי'
+                    });
+                    return;
+                }
+                if (state.user && state.user.isCachedSession) {
+                    showToast('ממתין להשלמת החיבור לענן — נסה שוב בעוד רגע');
+                    return;
+                }
+
+                const confirmed = await showDialog({
+                    title: 'התנתקות מהחשבון',
+                    message: 'המשמרות שלך מגובות בענן ויופיעו שוב בהתחברות הבאה. ההתנתקות תנקה את הנתונים המקומיים מהמכשיר.',
+                    confirmText: 'התנתקות',
+                    cancelText: 'ביטול',
+                    danger: true
+                });
+                if (!confirmed) return;
+
+                if (navigator.onLine === false || state.connectionStatus === 'offline') {
+                    await showDialog({
+                        title: 'אין חיבור לאינטרנט',
+                        message: 'החיבור לאינטרנט נותק. הנתונים שלך נשמרו במכשיר — נסה להתנתק שוב כשיש קליטה.',
+                        confirmText: 'הבנתי'
+                    });
+                    return;
+                }
+
+                const origHtml = accActionBtn.innerHTML;
+                accActionBtn.disabled = true;
+                accActionBtn.innerHTML = `<span class="spinner"></span><span>מוודא גיבוי...</span>`;
+
                 try {
+                    await flushPendingCloudWrites(8000);
+                    await signOutUser();
                     localStorage.removeItem(GUEST_MODE_KEY);
                     clearCachedUser();
                     state.isGuest = false;
-                    await signOutUser();
+                    clearLocalUserSessionData();
                     showToast('התנתקת מהחשבון');
                 } catch (e) {
-                    console.error(e);
-                    showToast('שגיאה בהתנתקות');
+                    console.error('[SignOut] Aborted to protect local data:', e);
+                    accActionBtn.disabled = false;
+                    accActionBtn.innerHTML = origHtml;
+                    await showDialog({
+                        title: 'ההתנתקות בוטלה',
+                        message: 'לא הצלחנו לוודא שכל המשמרות גובו לענן כרגע. הנתונים שלך נשמרו במכשיר — נסה שוב כשיש קליטה יציבה.',
+                        confirmText: 'הבנתי'
+                    });
                 }
             } else {
                 localStorage.removeItem(GUEST_MODE_KEY);
