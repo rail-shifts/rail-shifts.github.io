@@ -3380,6 +3380,75 @@
     color: var(--text-primary);
 }
 
+/* Unified NALT Select / In-Place Manual Input Control */
+.nalt-control-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.nalt-select,
+.nalt-custom-input {
+    width: 100%;
+    padding-left: 34px;
+    padding-right: 12px;
+}
+
+.nalt-select {
+    -webkit-appearance: none;
+    appearance: none;
+    text-overflow: ellipsis;
+}
+
+.nalt-custom-input {
+    text-align: right;
+}
+
+.nalt-arrows-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.nalt-arrows-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.nalt-clear-btn {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-full);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.nalt-clear-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.nalt-clear-btn:active {
+    background: var(--surface-pressed);
+    color: var(--text-primary);
+    transform: translateY(-50%) scale(0.92);
+}
+
 .icon-xs {
     width: 14px;
     height: 14px;

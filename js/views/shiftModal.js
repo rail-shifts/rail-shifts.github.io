@@ -10,7 +10,16 @@ import {
     escapeReportHtml
 } from '../logic.js';
 
-const PRESET_NALT_MINUTES = [0, 40, 45, 60, 90, 120, 270];
+const NALT_PRESETS = [
+    { v: 40, l: 'לוד · 0:40' },
+    { v: 60, l: 'בני ברק · 1:00' },
+    { v: 90, l: 'רמת חובב · 1:30' },
+    { v: 120, l: 'דימונה · 2:00' },
+    { v: 270, l: 'חיפה · 4:30' }
+];
+const PRESET_NALT_MINUTES = NALT_PRESETS.map(p => p.v);
+
+const CHEVRONS_UP_DOWN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>`;
 
 function getTodayYMD() {
     const now = new Date();
@@ -19,22 +28,20 @@ function getTodayYMD() {
 
 function buildNaltOptionsHtml(currentMins) {
     const mins = Number(currentMins) || 0;
-    const isCustom = mins > 0 && !PRESET_NALT_MINUTES.includes(mins);
-    const presets = [
-        { v: 0, l: 'ללא' },
-        { v: 40, l: '0:40 (40 דק׳)' },
-        { v: 45, l: '0:45 (45 דק׳)' },
-        { v: 60, l: '1:00 (60 דק׳)' },
-        { v: 90, l: '1:30 (90 דק׳)' },
-        { v: 120, l: '2:00 (120 דק׳)' },
-        { v: 270, l: '4:30 (270 דק׳)' }
-    ];
-    let html = presets.map(p => `<option value="${p.v}" ${!isCustom && mins === p.v ? 'selected' : ''}>${p.l}</option>`).join('');
-    if (isCustom) {
-        html += `<option value="custom_val" selected>${formatMinutesToDisplay(mins)} (${mins} דק׳)</option>`;
-    }
-    html += `<option value="custom">אחר...</option>`;
-    return html;
+    const isPreset = PRESET_NALT_MINUTES.includes(mins);
+    const placeholderOpt = `<option value="0" hidden ${!isPreset ? 'selected' : ''}></option>`;
+    const presetOpts = NALT_PRESETS.map(p =>
+        `<option value="${p.v}" ${mins === p.v ? 'selected' : ''}>${p.l}</option>`
+    ).join('');
+    return `${placeholderOpt}${presetOpts}<option value="custom">הזנה ידנית</option>`;
+}
+
+function formatLiveNaltInput(raw) {
+    const str = String(raw || '');
+    if (/^\d:\d{0,2}$/.test(str)) return str;
+    const digits = str.replace(/\D/g, '').slice(0, 4);
+    if (digits.length <= 2) return digits;
+    return `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
 
 let isShiftModalClosing = false;
@@ -54,6 +61,8 @@ export function openShiftModal({
     const dateVal = (shift && shift.date) ? shift.date : (prefillDate || getTodayYMD());
     const naltStartMins = shift ? (Number(shift.naltStartMinutes ?? (shift.naltStartHours ? shift.naltStartHours * 60 : 0)) || 0) : 0;
     const naltEndMins = shift ? (Number(shift.naltEndMinutes ?? (shift.naltEndHours ? shift.naltEndHours * 60 : 0)) || 0) : 0;
+    const isNaltStartCustom = naltStartMins > 0 && !PRESET_NALT_MINUTES.includes(naltStartMins);
+    const isNaltEndCustom = naltEndMins > 0 && !PRESET_NALT_MINUTES.includes(naltEndMins);
 
     const hasNalt = naltStartMins > 0 || naltEndMins > 0;
     const hasPrem = Boolean(shift && (shift.premStartTime || shift.premEndTime || shift.fullPrem));
@@ -129,13 +138,21 @@ export function openShiftModal({
                             <div class="form-two-col">
                                 <div class="field">
                                     <label class="field-label" for="sfNaltStart">נל״ת הלוך</label>
-                                    <select id="sfNaltStart" class="input">${buildNaltOptionsHtml(naltStartMins)}</select>
-                                    <input type="text" id="sfNaltStartCustom" class="input num hidden" placeholder="למשל 01:15" inputmode="numeric" value="${naltStartMins > 0 && !PRESET_NALT_MINUTES.includes(naltStartMins) ? formatMinutesToDisplay(naltStartMins) : ''}">
+                                    <div class="nalt-control-wrap" id="naltStartWrap">
+                                        <select id="sfNaltStart" class="input nalt-select ${isNaltStartCustom ? 'hidden' : ''}">${buildNaltOptionsHtml(naltStartMins)}</select>
+                                        <input type="text" id="sfNaltStartCustom" class="input num nalt-custom-input ${isNaltStartCustom ? '' : 'hidden'}" placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" value="${isNaltStartCustom ? formatMinutesToDisplay(naltStartMins) : ''}">
+                                        <span class="nalt-arrows-icon ${naltStartMins > 0 ? 'hidden' : ''}" aria-hidden="true">${CHEVRONS_UP_DOWN_SVG}</span>
+                                        <button type="button" class="nalt-clear-btn ${naltStartMins > 0 ? '' : 'hidden'}" id="btnClearNaltStart" aria-label="נקה נל״ת הלוך">${ICONS.x}</button>
+                                    </div>
                                 </div>
                                 <div class="field">
                                     <label class="field-label" for="sfNaltEnd">נל״ת חזור</label>
-                                    <select id="sfNaltEnd" class="input">${buildNaltOptionsHtml(naltEndMins)}</select>
-                                    <input type="text" id="sfNaltEndCustom" class="input num hidden" placeholder="למשל 01:15" inputmode="numeric" value="${naltEndMins > 0 && !PRESET_NALT_MINUTES.includes(naltEndMins) ? formatMinutesToDisplay(naltEndMins) : ''}">
+                                    <div class="nalt-control-wrap" id="naltEndWrap">
+                                        <select id="sfNaltEnd" class="input nalt-select ${isNaltEndCustom ? 'hidden' : ''}">${buildNaltOptionsHtml(naltEndMins)}</select>
+                                        <input type="text" id="sfNaltEndCustom" class="input num nalt-custom-input ${isNaltEndCustom ? '' : 'hidden'}" placeholder="00:00" inputmode="numeric" maxlength="5" autocomplete="off" value="${isNaltEndCustom ? formatMinutesToDisplay(naltEndMins) : ''}">
+                                        <span class="nalt-arrows-icon ${naltEndMins > 0 ? 'hidden' : ''}" aria-hidden="true">${CHEVRONS_UP_DOWN_SVG}</span>
+                                        <button type="button" class="nalt-clear-btn ${naltEndMins > 0 ? '' : 'hidden'}" id="btnClearNaltEnd" aria-label="נקה נל״ת חזור">${ICONS.x}</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -258,25 +275,82 @@ export function openShiftModal({
     const elNotes = overlay.querySelector('#sfNotes');
 
     function getNaltMinutes(sel, customEl) {
-        if (!sel) return 0;
-        if (sel.value === 'custom' || sel.value === 'custom_val') {
-            return parseInputToMinutes(customEl ? customEl.value : '');
+        if (customEl && !customEl.classList.contains('hidden')) {
+            return parseInputToMinutes(customEl.value);
         }
-        return Number(sel.value) || 0;
+        return sel ? (Number(sel.value) || 0) : 0;
     }
 
-    function wireNaltSelect(sel, customEl) {
+    function wireNaltField(wrapId, sel, customEl) {
+        const wrap = overlay.querySelector('#' + wrapId);
+        if (!wrap || !sel || !customEl) return;
+        const arrowsEl = wrap.querySelector('.nalt-arrows-icon');
+        const clearBtn = wrap.querySelector('.nalt-clear-btn');
+
+        const syncAffordance = () => {
+            const isManual = !customEl.classList.contains('hidden');
+            const hasVal = isManual || (Number(sel.value) || 0) > 0;
+            if (arrowsEl) arrowsEl.classList.toggle('hidden', hasVal);
+            if (clearBtn) clearBtn.classList.toggle('hidden', !hasVal);
+        };
+
+        const resetToSelect = () => {
+            customEl.value = '';
+            customEl.classList.add('hidden');
+            sel.value = '0';
+            sel.classList.remove('hidden');
+            syncAffordance();
+        };
+
         sel.addEventListener('change', () => {
             if (sel.value === 'custom') {
+                sel.classList.add('hidden');
+                customEl.value = '';
                 customEl.classList.remove('hidden');
+                syncAffordance();
                 customEl.focus();
             } else {
                 customEl.classList.add('hidden');
+                syncAffordance();
             }
         });
+
+        customEl.addEventListener('input', () => {
+            const formatted = formatLiveNaltInput(customEl.value);
+            if (customEl.value !== formatted) {
+                customEl.value = formatted;
+            }
+            syncAffordance();
+        });
+
+        customEl.addEventListener('blur', () => {
+            if (customEl.classList.contains('hidden')) return;
+            const raw = customEl.value.trim();
+            if (!raw) {
+                resetToSelect();
+                return;
+            }
+            const mins = parseInputToMinutes(raw);
+            if (mins <= 0) {
+                resetToSelect();
+                return;
+            }
+            customEl.value = formatMinutesToDisplay(mins);
+            syncAffordance();
+        });
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                resetToSelect();
+            });
+        }
+
+        syncAffordance();
     }
-    wireNaltSelect(elNaltStart, elNaltStartCustom);
-    wireNaltSelect(elNaltEnd, elNaltEndCustom);
+    wireNaltField('naltStartWrap', elNaltStart, elNaltStartCustom);
+    wireNaltField('naltEndWrap', elNaltEnd, elNaltEndCustom);
 
     function runValidation(showAll = false) {
         const res = validateShiftInput({
