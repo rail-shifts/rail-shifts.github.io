@@ -403,12 +403,26 @@ function timeToMinutes(timeStr) {
     return h * 60 + m;
 }
 
-function getShiftTypeByStart(startTime) {
+function getShiftTypeByStart(startTime, endTime = '') {
     if (!startTime || startTime.indexOf(':') === -1) return '';
-    const mins = timeToMinutes(startTime);
-    if (isNaN(mins)) return '';
-    if (mins >= 180 && mins < 600) return 'morning';
-    if (mins >= 600 && mins < 1080) return 'noon';
+    const sMins = timeToMinutes(startTime);
+    if (isNaN(sMins)) return '';
+
+    if (endTime && endTime.indexOf(':') !== -1) {
+        const eRaw = timeToMinutes(endTime);
+        if (!isNaN(eRaw) && eRaw !== sMins) {
+            const crossesMidnight = eRaw < sMins;
+            const eMins = crossesMidnight ? eRaw + 1440 : eRaw;
+            const midMins = sMins + (eMins - sMins) / 2;
+
+            if (sMins >= 150 && sMins < 180 && midMins >= 360) return 'morning';
+            if (sMins >= 960 && sMins < 1080 && midMins >= 1290) return 'night';
+            if (sMins >= 1080 && !crossesMidnight && eRaw < 1380) return 'noon';
+        }
+    }
+
+    if (sMins >= 180 && sMins < 600) return 'morning';
+    if (sMins >= 600 && sMins < 1080) return 'noon';
     return 'night';
 }
 
@@ -444,7 +458,7 @@ function matchesCalendarFilter(shift, filterKey = 'all', rawQuery = '', overlapp
             const nalt = (Number(shift.naltStartMinutes) || 0) + (Number(shift.naltEndMinutes) || 0);
             if (nalt <= 0) return false;
         } else if (filterKey === 'morning' || filterKey === 'noon' || filterKey === 'night') {
-            if (getShiftTypeByStart(shift.startTime) !== filterKey) return false;
+            if (getShiftTypeByStart(shift.startTime, shift.endTime) !== filterKey) return false;
         } else if (filterKey === 'notes') {
             if (!shift.notes || !shift.notes.trim()) return false;
         } else if (filterKey === 'issues') {
@@ -1103,7 +1117,7 @@ function matchesShiftSearch(shift, rawQuery) {
     let isNight = 'לילה'.startsWith(qNorm) && qNorm.length >= 2;
 
     if (shift.startTime && (isMorning || isNoon || isNight)) {
-        const sType = getShiftTypeByStart(shift.startTime);
+        const sType = getShiftTypeByStart(shift.startTime, shift.endTime);
         if (isMorning && sType === 'morning') return true;
         if (isNoon && sType === 'noon') return true;
         if (isNight && sType === 'night') return true;
@@ -1198,7 +1212,20 @@ function runAllTests() {
                 { desc: '18:00 הוא לילה (משמרת 18:00-06:00)', actual: getShiftTypeByStart("18:00"), expected: "night" },
                 { desc: '20:49 הוא לילה', actual: getShiftTypeByStart("20:49"), expected: "night" },
                 { desc: '00:02 אחרי חצות הוא לילה', actual: getShiftTypeByStart("00:02"), expected: "night" },
-                { desc: '02:59 הוא לילה (סוף טווח הלילה)', actual: getShiftTypeByStart("02:59"), expected: "night" },
+                { desc: '02:59 הוא לילה (סוף טווח הלילה ללא יציאה)', actual: getShiftTypeByStart("02:59"), expected: "night" },
+                { desc: '02:40-10:00 (בוקר חריג מוקדם, אמצע 06:20) מסווג כבוקר', actual: getShiftTypeByStart("02:40", "10:00"), expected: "morning" },
+                { desc: '02:30-09:30 (בוקר חריג, אמצע 06:00 בדיוק) מסווג כבוקר', actual: getShiftTypeByStart("02:30", "09:30"), expected: "morning" },
+                { desc: '02:30-06:30 (לילה קצר, אמצע 04:30) נשאר לילה', actual: getShiftTypeByStart("02:30", "06:30"), expected: "night" },
+                { desc: '02:30-07:30 (לילה קצר, אמצע 05:00) נשאר לילה', actual: getShiftTypeByStart("02:30", "07:30"), expected: "night" },
+                { desc: '02:29-10:30 (לפני 02:30) תמיד נשאר לילה', actual: getShiftTypeByStart("02:29", "10:30"), expected: "night" },
+                { desc: '02:00-10:00 (לפני 02:30) תמיד נשאר לילה', actual: getShiftTypeByStart("02:00", "10:00"), expected: "night" },
+                { desc: '17:40-02:00 (לילה שהוקדם, אמצע 21:50) מסווג כלילה', actual: getShiftTypeByStart("17:40", "02:00"), expected: "night" },
+                { desc: '17:30-22:30 (צהריים מאוחר, אמצע 20:00) נשאר צהריים', actual: getShiftTypeByStart("17:30", "22:30"), expected: "noon" },
+                { desc: '18:00-22:30 (משמרת ערב קצרה שנגמרת לפני 23:00) מסווגת כצהריים', actual: getShiftTypeByStart("18:00", "22:30"), expected: "noon" },
+                { desc: '18:00-22:59 (נגמרת לפני 23:00) מסווגת כצהריים', actual: getShiftTypeByStart("18:00", "22:59"), expected: "noon" },
+                { desc: '18:00-23:00 (נגמרת ב-23:00 בדיוק) מסווגת כלילה', actual: getShiftTypeByStart("18:00", "23:00"), expected: "night" },
+                { desc: '22:00-10:00 (לילה ארוך 12 שעות חוצה חצות) נשאר לילה', actual: getShiftTypeByStart("22:00", "10:00"), expected: "night" },
+                { desc: '02:40-02:40 (שעות זהות) נופל לכלל כניסה ונשאר לילה', actual: getShiftTypeByStart("02:40", "02:40"), expected: "night" },
                 { desc: 'שעה ריקה לא מקבלת סוג', actual: getShiftTypeByStart(""), expected: "" }
             ]
         },

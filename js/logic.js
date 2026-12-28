@@ -68,7 +68,7 @@ export function matchesCalendarFilter(shift, filterKey = 'all', rawQuery = '', o
             const nalt = (Number(shift.naltStartMinutes) || 0) + (Number(shift.naltEndMinutes) || 0);
             if (nalt <= 0) return false;
         } else if (filterKey === 'morning' || filterKey === 'noon' || filterKey === 'night') {
-            if (getShiftTypeByStart(shift.startTime) !== filterKey) return false;
+            if (getShiftTypeByStart(shift.startTime, shift.endTime) !== filterKey) return false;
         } else if (filterKey === 'notes') {
             if (!shift.notes || !shift.notes.trim()) return false;
         } else if (filterKey === 'issues') {
@@ -160,13 +160,32 @@ export function parseInputToMinutes(val) {
     return Math.min(720, h * 60 + m);
 }
 
-// Continuous 24h shift classification: morning 03:00-09:59 | noon 10:00-17:59 | night 18:00-02:59
-export function getShiftTypeByStart(startTime) {
+// Continuous 24h shift classification:
+// Base (startTime only): morning 03:00-09:59 | noon 10:00-17:59 | night 18:00-02:59
+// Smart border refinements when endTime is provided:
+// 1. 02:30-02:59 -> morning if shift midpoint >= 06:00 (e.g. 02:40-10:00), else night (e.g. 02:30-06:30)
+// 2. 16:00-17:59 -> night if shift midpoint >= 21:30 (e.g. 17:40-02:00), else noon
+// 3. 18:00-22:59 -> noon if shift ends before 23:00 on the same evening (e.g. 18:00-22:30)
+export function getShiftTypeByStart(startTime, endTime = '') {
     if (!startTime || !startTime.includes(':')) return '';
-    const mins = timeToMinutes(startTime);
-    if (isNaN(mins)) return '';
-    if (mins >= 180 && mins < 600) return 'morning';
-    if (mins >= 600 && mins < 1080) return 'noon';
+    const sMins = timeToMinutes(startTime);
+    if (isNaN(sMins)) return '';
+
+    if (endTime && endTime.includes(':')) {
+        const eRaw = timeToMinutes(endTime);
+        if (!isNaN(eRaw) && eRaw !== sMins) {
+            const crossesMidnight = eRaw < sMins;
+            const eMins = crossesMidnight ? eRaw + 1440 : eRaw;
+            const midMins = sMins + (eMins - sMins) / 2;
+
+            if (sMins >= 150 && sMins < 180 && midMins >= 360) return 'morning';
+            if (sMins >= 960 && sMins < 1080 && midMins >= 1290) return 'night';
+            if (sMins >= 1080 && !crossesMidnight && eRaw < 1380) return 'noon';
+        }
+    }
+
+    if (sMins >= 180 && sMins < 600) return 'morning';
+    if (sMins >= 600 && sMins < 1080) return 'noon';
     return 'night';
 }
 

@@ -45,8 +45,8 @@ function shiftMonthKey(mk, delta) {
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
 }
 
-function getPeriodMeta(startTime) {
-    const t = getShiftTypeByStart(startTime);
+function getPeriodMeta(startTime, endTime = '') {
+    const t = getShiftTypeByStart(startTime, endTime);
     if (t === 'morning') return { icon: ICONS.sunrise, cls: 'period-morning', label: 'בוקר' };
     if (t === 'noon') return { icon: ICONS.sun, cls: 'period-noon', label: 'צהריים' };
     if (t === 'night') return { icon: ICONS.moon, cls: 'period-night', label: 'לילה' };
@@ -810,7 +810,7 @@ function openDayDetailSheet(ymd, ctx, onRefreshCalendar) {
                 const isActive = checkIsShiftActive(s);
                 const isIncomplete = !isActive && (!s.startTime || !s.endTime);
                 const isOverlap = overlappingIds.has(String(s.id));
-                const period = getPeriodMeta(s.startTime);
+                const period = getPeriodMeta(s.startTime, s.endTime);
 
                 const workMins = (s.startTime && s.endTime) ? calculateDurationMinutes(s.startTime, s.endTime) : 0;
                 const premSeg = getShiftPremSegments(s);

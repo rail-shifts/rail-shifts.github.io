@@ -117,8 +117,8 @@ function clampManualStartTime(val) {
     return val > nowHm ? nowHm : val;
 }
 
-function getPeriodIcon(startTime) {
-    const type = getShiftTypeByStart(startTime);
+function getPeriodIcon(startTime, endTime = '') {
+    const type = getShiftTypeByStart(startTime, endTime);
     if (type === 'morning') return { icon: ICONS.sunrise, cls: 'period-morning', label: 'בוקר' };
     if (type === 'noon') return { icon: ICONS.sun, cls: 'period-noon', label: 'צהריים' };
     if (type === 'night') return { icon: ICONS.moon, cls: 'period-night', label: 'לילה' };
@@ -252,7 +252,7 @@ export function renderHomeView(root, ctx) {
     if (latestShift) {
         const isLatestActive = activeShift && String(activeShift.id) === String(latestShift.id);
         const isIncomplete = !isLatestActive && (!latestShift.endTime || !latestShift.startTime);
-        const period = getPeriodIcon(latestShift.startTime);
+        const period = getPeriodIcon(latestShift.startTime, latestShift.endTime);
         const durMins = (latestShift.startTime && latestShift.endTime)
             ? calculateDurationMinutes(latestShift.startTime, latestShift.endTime)
             : 0;
