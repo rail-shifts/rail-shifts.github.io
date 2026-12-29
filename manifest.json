@@ -1,10 +1,30 @@
 {
-  "name": "יומן משמרות",
-  "short_name": "יומן משמרות",
+  "name": "RailShift",
+  "short_name": "RailShift",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0b1329",
-  "theme_color": "#0b1329",
-  "orientation": "portrait"
+  "background_color": "#F3F5F9",
+  "theme_color": "#F3F5F9",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }
