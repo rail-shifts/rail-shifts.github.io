@@ -1,6 +1,6 @@
 {
-  "name": "RailShift",
-  "short_name": "RailShift",
+  "name": "RailShift Test",
+  "short_name": "RailShift Test",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
