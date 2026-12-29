@@ -5,7 +5,7 @@ import { escapeReportHtml } from '../logic.js';
 export const PRESET_AVATARS = [
     { id: 'driver_cab', label: 'נהג קטר', src: 'assets/avatars/driver_cab.jpg?v=1' },
     { id: 'shunter', label: 'עתק', src: 'assets/avatars/shunter.jpg?v=4' },
-    { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=4' },
+    { id: 'instructor', label: 'מדריך', src: 'assets/avatars/instructor.jpg?v=5' },
     { id: 'watchman', label: 'משגיח בטיחות', src: 'assets/avatars/watchman.jpg?v=4' },
     { id: 'car_inspector', label: 'בודק קרונות', src: 'assets/avatars/car_inspector.jpg?v=4' },
     { id: 'shift_manager', label: 'בדקן', src: 'assets/avatars/shift_manager.jpg?v=3' },
